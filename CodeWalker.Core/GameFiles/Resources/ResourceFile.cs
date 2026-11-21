@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -37,10 +37,7 @@ namespace CodeWalker.GameFiles
 
     [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceFileBase : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 16; }
-        }
+        public override long BlockLength => 16;
 
         // structure data
         public uint FileVFT { get; set; }
@@ -53,7 +50,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.FileVFT = reader.ReadUInt32();
@@ -69,7 +66,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.FilePagesInfoPointer = (ulong)(this.FilePagesInfo != null ? this.FilePagesInfo.FilePosition : 0);
@@ -92,7 +89,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourcePagesInfo : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourcePagesInfo : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -110,7 +107,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Unknown_0h = reader.ReadUInt32();
@@ -125,7 +122,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.Unknown_0h);

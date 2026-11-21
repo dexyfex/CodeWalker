@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,7 +8,7 @@ using EXP = System.ComponentModel.ExpandableObjectConverter;
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))] public class DistantLightsFile : GameFile, PackedFile
+    [TC(typeof(EXP))] public sealed class DistantLightsFile : GameFile, PackedFile
     {
         public bool HD { get; set; } = true;
         public uint GridSize { get; set; } = 32;
@@ -185,7 +185,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    [TC(typeof(EXP))] public class DistantLightsNode 
+    [TC(typeof(EXP))] public sealed class DistantLightsNode 
     {
         public short X { get; set; }
         public short Y { get; set; }
@@ -223,7 +223,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class DistantLightsPath 
+    [TC(typeof(EXP))] public sealed class DistantLightsPath 
     {
         public short CenterX { get; set; }
         public short CenterY { get; set; }
@@ -305,7 +305,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class DistantLightsCell 
+    [TC(typeof(EXP))] public sealed class DistantLightsCell 
     {
         public uint Index { get; set; }
         public uint CellX { get; set; }

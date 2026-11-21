@@ -90,7 +90,7 @@ namespace CodeWalker.World
         {
             //use a temporary ymap for entities?
 
-            var renderer = WorldForm?.Renderer;
+            var renderer = WorldForm?.renderer;
             if (renderer == null) return;
 
             if (Cutscene == null) return;

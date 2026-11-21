@@ -18,7 +18,7 @@ namespace CodeWalker.World
 
         private volatile bool AbortOperation = false;
 
-        private List<Archetype> ArchetypeResults = new List<Archetype>();
+        private List<BaseArchetype> ArchetypeResults = new List<BaseArchetype>();
         private List<YmapEntityDef> EntityResults = new List<YmapEntityDef>();
 
         public WorldSearchForm(WorldForm worldForm)
@@ -78,7 +78,7 @@ namespace CodeWalker.World
 
                 var rpfman = gfc.RpfMan;
                 var rpflist = loadedOnly ? gfc.ActiveMapRpfFiles.Values.ToList() : rpfman.AllRpfs;
-                var results = new List<Archetype>();
+                var results = new List<BaseArchetype>();
 
                 foreach (var rpf in rpflist)
                 {
@@ -140,7 +140,7 @@ namespace CodeWalker.World
             catch { }
         }
 
-        private void ArchetypeSearchAddResult(Archetype arch)
+        private void ArchetypeSearchAddResult(BaseArchetype arch)
         {
             try
             {

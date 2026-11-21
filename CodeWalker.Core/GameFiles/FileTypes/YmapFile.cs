@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -13,7 +13,7 @@ using CodeWalker.World;
 namespace CodeWalker.GameFiles
 {
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapFile : GameFile, PackedFile
+    public sealed class YmapFile : GameFile, PackedFile
     {
 
         public Meta Meta { get; set; }
@@ -257,6 +257,21 @@ namespace CodeWalker.GameFiles
 
 
 
+        //the entity type a CMapData.entities pointer points at, with the same checks as GetTypedPointerArray,
+        //or 0 when GetTypedPointerArray would have skipped the pointer.
+        private static MetaName EntityPointerType(Meta meta, MetaPOINTER ptr)
+        {
+            var blocks = meta.DataBlocks.Data;
+            var blockind = ptr.BlockIndex;
+            if ((blocks == null) || (blockind < 0) || (blockind >= blocks.Count)) return 0;
+            var block = blocks[blockind];
+            if (block?.Data == null) return 0;
+            var name = block.StructureNameHash;
+            int size = (name == MetaName.CMloInstanceDef) ? Marshal.SizeOf<CMloInstanceDef>() : Marshal.SizeOf<CEntityDef>();
+            if ((ptr.Offset < 0) || (ptr.Offset + size > block.Data.Length)) return 0;
+            return name;
+        }
+
         private void EnsureEntities(Meta Meta)
         {
             var eptrs = MetaTypes.GetPointerArray(Meta, _CMapData.entities);
@@ -284,27 +299,29 @@ namespace CodeWalker.GameFiles
                 List<YmapEntityDef> alldefs = new List<YmapEntityDef>(instcount);
                 List<YmapEntityDef> mlodefs = null;
 
-                if (CEntityDefs != null)
+                //keep the file's order of CEntityDefs and CMloInstanceDefs: parentIndex values index into it,
+                //and Save() writes AllEntities back in this order.
+                if (CMloInstanceDefs != null) mlodefs = new List<YmapEntityDef>();
+                int ei = 0, mi = 0;
+                foreach (var ptr in eptrs)
                 {
-                    for (int i = 0; i < CEntityDefs.Length; i++)
+                    var type = EntityPointerType(Meta, ptr);
+                    if ((type == MetaName.CEntityDef) && (CEntityDefs != null) && (ei < CEntityDefs.Length))
                     {
-                        YmapEntityDef d = new YmapEntityDef(this, i, ref CEntityDefs[i]);
+                        YmapEntityDef d = new YmapEntityDef(this, alldefs.Count, ref CEntityDefs[ei++]);
                         alldefs.Add(d);
                     }
-                }
-                if (CMloInstanceDefs != null)
-                {
-                    mlodefs = new List<YmapEntityDef>();
-                    for (int i = 0; i < CMloInstanceDefs.Length; i++)
+                    else if ((type == MetaName.CMloInstanceDef) && (CMloInstanceDefs != null) && (mi < CMloInstanceDefs.Length))
                     {
-                        YmapEntityDef d = new YmapEntityDef(this, i, ref CMloInstanceDefs[i]);
-                        uint[] defentsets = MetaTypes.GetUintArray(Meta, CMloInstanceDefs[i].defaultEntitySets);
+                        YmapEntityDef d = new YmapEntityDef(this, alldefs.Count, ref CMloInstanceDefs[mi]);
+                        MetaHash[] defentsets = MetaTypes.GetHashArray(Meta, CMloInstanceDefs[mi].defaultEntitySets);
                         if (d.MloInstance != null)
                         {
                             d.MloInstance.defaultEntitySets = defentsets;
                         }
                         alldefs.Add(d);
                         mlodefs.Add(d);
+                        mi++;
                     }
                 }
 
@@ -657,7 +674,7 @@ namespace CodeWalker.GameFiles
                         ent.MloInstance.UpdateDefaultEntitySets();
 
                         ent.MloInstance._Instance.CEntityDef = ent.CEntityDef; //overwrite with all the updated values..
-                        ent.MloInstance._Instance.defaultEntitySets = mb.AddUintArrayPtr(ent.MloInstance.defaultEntitySets);
+                        ent.MloInstance._Instance.defaultEntitySets = mb.AddHashArrayPtr(ent.MloInstance.defaultEntitySets);
 
                         ptrs[i] = mb.AddItemPtr(MetaName.CMloInstanceDef, ent.MloInstance.Instance);
                     }
@@ -1341,7 +1358,6 @@ namespace CodeWalker.GameFiles
             if (RpfFileEntry != null)
             {
                 RpfFileEntry.Name = newnamex;
-                RpfFileEntry.NameLower = newnamexl;
                 RpfFileEntry.NameHash = JenkHash.GenHash(newnamexl);
                 RpfFileEntry.ShortNameHash = newhash;
             }
@@ -1665,9 +1681,9 @@ namespace CodeWalker.GameFiles
 
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapEntityDef
+    public sealed class YmapEntityDef
     {
-        public Archetype Archetype { get; set; } //cached by GameFileCache on loading...
+        public BaseArchetype Archetype { get; set; } //cached by GameFileCache on loading...
         public Vector3 BBMin;//oriented archetype AABBmin
         public Vector3 BBMax;//oriented archetype AABBmax
         public Vector3 BBCenter; //oriented archetype AABB center
@@ -1802,7 +1818,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        public void SetArchetype(Archetype arch)
+        public void SetArchetype(BaseArchetype arch)
         {
             Archetype = arch;
             if (Archetype != null)
@@ -1813,8 +1829,13 @@ namespace CodeWalker.GameFiles
                 {
                     //transform interior entities into world space...
                     var mloa = Archetype as MloArchetype;
+                    var mloi = MloInstance;
                     MloInstance = new MloInstanceData(this, mloa);
-                    MloInstance._Instance = new CMloInstanceDef { CEntityDef = _CEntityDef };
+                    if (mloi != null)
+                    {
+                        MloInstance.Instance = mloi.Instance;
+                        MloInstance.defaultEntitySets = mloi.defaultEntitySets;
+                    }
                     if (mloa != null)
                     {
                         if (!IsMlo)
@@ -2339,7 +2360,7 @@ namespace CodeWalker.GameFiles
 
 
         [TypeConverter(typeof(ExpandableObjectConverter))]
-        public class LightInstance
+        public sealed class LightInstance
         {
             public LightAttributes Attributes { get; set; } //just for display purposes!
             public uint Hash { get; set; }
@@ -2355,11 +2376,11 @@ namespace CodeWalker.GameFiles
 
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapGrassInstanceBatch
+    public sealed class YmapGrassInstanceBatch
     {
         private const float BatchVertMultiplier = 0.00001525878f;
 
-        public Archetype Archetype { get; set; } //cached by GameFileCache on loading...
+        public BaseArchetype Archetype { get; set; } //cached by GameFileCache on loading...
         public rage__fwGrassInstanceListDef Batch { get; set; }
         public rage__fwGrassInstanceListDef__InstanceData[] Instances { get; set; }
         public Vector3 Position { get; set; } //calculated from AABB
@@ -2845,14 +2866,14 @@ namespace CodeWalker.GameFiles
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapPropInstanceBatch
+    public sealed class YmapPropInstanceBatch
     {
         public YmapFile Ymap { get; set; }
 
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapDistantLODLights
+    public sealed class YmapDistantLODLights
     {
         public CDistantLODLight CDistantLODLight { get; set; }
         public uint[] colours { get; set; }
@@ -2920,7 +2941,7 @@ namespace CodeWalker.GameFiles
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapLODLights
+    public sealed class YmapLODLights
     {
         public CLODLight CLODLight { get; set; }
         public MetaVECTOR3[] direction { get; set; }
@@ -3006,7 +3027,11 @@ namespace CodeWalker.GameFiles
 
         public void RebuildFromLodLights()
         {
-            var n = LodLights?.Length ?? 0;
+            //LodLights are only built once linked to the parent distant lights ymap. Until then the
+            //arrays loaded from the file are still current, so keep them rather than saving no lights.
+            if (LodLights == null) return;
+
+            var n = LodLights.Length;
             if (n <= 0)
             {
                 direction = null;
@@ -3057,7 +3082,7 @@ namespace CodeWalker.GameFiles
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapLODLight : BasePathNode
+    public sealed class YmapLODLight : BasePathNode
     {
         public YmapFile Ymap { get { return LodLights?.Ymap ?? DistLodLights?.Ymap; } }
         public YmapLODLights LodLights { get; set; }
@@ -3082,47 +3107,23 @@ namespace CodeWalker.GameFiles
 
         public LightType Type
         {
-            get
-            {
-                return (LightType)((TimeAndStateFlags >> 26) & 7);
-            }
-            set
-            {
-                TimeAndStateFlags = (TimeAndStateFlags & 0xE3FFFFFF) + (((uint)value & 7) << 26);
-            }
+            get => (LightType)((TimeAndStateFlags >> 26) & 7);
+            set => TimeAndStateFlags = (TimeAndStateFlags & 0xE3FFFFFF) + (((uint)value & 7) << 26);
         }
         public FlagsUint TimeFlags
         {
-            get
-            {
-                return (TimeAndStateFlags & 0xFFFFFF);
-            }
-            set
-            {
-                TimeAndStateFlags = (TimeAndStateFlags & 0xFF000000) + (value & 0xFFFFFF);
-            }
+            get => (TimeAndStateFlags & 0xFFFFFF);
+            set => TimeAndStateFlags = (TimeAndStateFlags & 0xFF000000) + (value & 0xFFFFFF);
         }
         public uint StateFlags1
         {
-            get
-            {
-                return (TimeAndStateFlags >> 24) & 3;
-            }
-            set
-            {
-                TimeAndStateFlags = (TimeAndStateFlags & 0xFCFFFFFF) + ((value & 3) << 24);
-            }
+            get => (TimeAndStateFlags >> 24) & 3;
+            set => TimeAndStateFlags = (TimeAndStateFlags & 0xFCFFFFFF) + ((value & 3) << 24);
         }
         public uint StateFlags2
         {
-            get
-            {
-                return (TimeAndStateFlags >> 29) & 7;
-            }
-            set
-            {
-                TimeAndStateFlags = (TimeAndStateFlags & 0x1FFFFFFF) + ((value & 7) << 29);
-            }
+            get => (TimeAndStateFlags >> 29) & 7;
+            set => TimeAndStateFlags = (TimeAndStateFlags & 0x1FFFFFFF) + ((value & 7) << 29);
         }
 
         public bool Enabled { get; set; } = true;
@@ -3133,8 +3134,11 @@ namespace CodeWalker.GameFiles
             DistLodLights = p;
             Index = i;
 
-            if (p.colours == null) return;
-            if ((i < 0) || (i >= p.colours.Length)) return;
+            if (p.colours is null)
+                return;
+            
+            if ((i < 0) || (i >= p.colours.Length))
+                return;
 
             Colour = Color.FromBgra(p.colours[i]);
             Position = p.positions[i].ToVector3();
@@ -3178,10 +3182,12 @@ namespace CodeWalker.GameFiles
             }
             else
             {
-                var m = new Matrix();
-                m.Row1 = new Vector4(TangentX, 0);
-                m.Row2 = new Vector4(TangentY, 0);
-                m.Row3 = new Vector4(Direction, 0);
+                var m = new Matrix
+                {
+                    Row1 = new Vector4(TangentX, 0),
+                    Row2 = new Vector4(TangentY, 0),
+                    Row3 = new Vector4(Direction, 0)
+                };
                 Orientation = Quaternion.RotationMatrix(m);
             }
         }
@@ -3253,14 +3259,11 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public override string ToString()
-        {
-            return Index.ToString() + ": " + Position.ToString();
-        }
+        public override string ToString() => $"{Index}: {Position}";
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapTimeCycleModifier
+    public sealed class YmapTimeCycleModifier
     {
         public CTimeCycleModifier CTimeCycleModifier { get; set; }
         public World.TimecycleMod TimeCycleModData { get; set; }
@@ -3273,7 +3276,7 @@ namespace CodeWalker.GameFiles
 
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapCarGen
+    public sealed class YmapCarGen
     {
         public CCarGen _CCarGen;
         public CCarGen CCarGen { get { return _CCarGen; } set { _CCarGen = value; } }
@@ -3349,15 +3352,12 @@ namespace CodeWalker.GameFiles
             return mh.ToString();
         }
 
-        public override string ToString()
-        {
-            return _CCarGen.carModel.ToString() + ", " + Position.ToString() + ", " + _CCarGen.popGroup.ToString() + ", " + _CCarGen.livery.ToString();
-        }
+        public override string ToString() => $"{_CCarGen.carModel}, {Position}, {_CCarGen.popGroup}, {_CCarGen.livery}";
     }
 
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapOccludeModel : BasePathData
+    public sealed class YmapOccludeModel : BasePathData
     {
         public OccludeModel _OccludeModel;
         public OccludeModel OccludeModel { get { return _OccludeModel; } set { _OccludeModel = value; } }
@@ -3365,23 +3365,17 @@ namespace CodeWalker.GameFiles
         public YmapFile Ymap { get; set; }
 
         public byte[] Data { get; set; }
-        public Vector3[] Vertices { get; set; }
-        public byte[] Indices { get; set; }
+        public Vector3[]? Vertices { get; set; }
+        public byte[]? Indices { get; set; }
         public int Index { get; set; }
 
-        public YmapOccludeModelTriangle[] Triangles { get; set; }
-        public TriangleBVH BVH { get; set; }
+        public YmapOccludeModelTriangle[]? Triangles { get; set; }
+        public TriangleBVH? BVH { get; set; }
 
         public FlagsUint Flags
         {
-            get
-            {
-                return _OccludeModel.flags;
-            }
-            set
-            {
-                _OccludeModel.flags = value;
-            }
+            get => _OccludeModel.flags;
+            set => _OccludeModel.flags = value;
         }
 
         public YmapOccludeModel(YmapFile ymap, OccludeModel model)
@@ -3399,7 +3393,7 @@ namespace CodeWalker.GameFiles
             var vertexCount = indicesOffset / 12;
             var indexCount = (int)(dataSize - indicesOffset);// / 4;
             Data = MetaTypes.GetByteArray(meta, vptr, dataSize);
-            Vertices = MetaTypes.ConvertDataArray<Vector3>(Data, 0, vertexCount);
+            Vertices = MetaTypes.ConvertDataArray<Vector3>(Data, 0, vertexCount).ToArray();
             Indices = new byte[indexCount];
             Buffer.BlockCopy(Data, indicesOffset, Indices, 0, indexCount);
             BuildTriangles();
@@ -3408,30 +3402,33 @@ namespace CodeWalker.GameFiles
 
         public void BuildTriangles()
         {
-            if ((Vertices == null) || (Indices == null))
+            if (Vertices is null || Indices is null)
             {
                 Triangles = null;
                 return;
             }
-            var tris = new List<YmapOccludeModelTriangle>();
-            for (int i = 0; i < Indices.Length; i += 3)
+
+            var length = Indices.Length;
+            var tris = new List<YmapOccludeModelTriangle>(length / 3);
+            for (int i = 0; i < length; i += 3)
             {
                 var tri = new YmapOccludeModelTriangle(this, Vertices[Indices[i]], Vertices[Indices[i+1]], Vertices[Indices[i+2]], tris.Count);
                 tris.Add(tri);
             }
-            Triangles = tris.ToArray();
+            Triangles = [.. tris];
         }
+        
         public void BuildBVH()
         {
-            if (Triangles == null)
+            if (Triangles is null)
             {
                 BVH = null;
                 return;
             }
 
             BVH = new TriangleBVH(Triangles);
-
         }
+        
         public void BuildVertices()
         {
             //create vertices and indices arrays from Triangles
@@ -3466,8 +3463,8 @@ namespace CodeWalker.GameFiles
                 inds.Add(ensureVert(tri.Corner2));
                 inds.Add(ensureVert(tri.Corner3));
             }
-            Vertices = verts.ToArray();
-            Indices = inds.ToArray();
+            Vertices = [.. verts];
+            Indices = [.. inds];
         }
         public void BuildData()
         {
@@ -3483,10 +3480,10 @@ namespace CodeWalker.GameFiles
             Data = d;
             var min = new Vector3(float.MaxValue);
             var max = new Vector3(float.MinValue);
-            for (int i = 0; i < Vertices.Length; i++)
+            foreach(ref var vert in Vertices.AsSpan())
             {
-                min = Vector3.Min(min, Vertices[i]);
-                max = Vector3.Max(max, Vertices[i]);
+                Vector3.Min(ref min, ref vert, out min);
+                Vector3.Max(ref max, ref vert, out max);
             }
             _OccludeModel.bmin = min;
             _OccludeModel.bmax = max;
@@ -3498,7 +3495,7 @@ namespace CodeWalker.GameFiles
             //_OccludeModel.flags = ...
         }
 
-        public YmapOccludeModelTriangle RayIntersect(ref Ray ray, ref float hitdist)
+        public YmapOccludeModelTriangle? RayIntersect(ref Ray ray, ref float hitdist)
         {
             if (Triangles == null)
             {
@@ -3513,39 +3510,40 @@ namespace CodeWalker.GameFiles
             return BVH.RayIntersect(ref ray, ref hitdist) as YmapOccludeModelTriangle;
         }
 
-        public EditorVertex[] GetTriangleVertices()
+        public EditorVertex[]? GetTriangleVertices()
         {
-            if ((Vertices == null) || (Indices == null)) return null;
+            if (Vertices is null || Indices is null)
+                return null;
+            
             EditorVertex[] res = new EditorVertex[Indices.Length];//changing from indexed to nonindexed triangle list
             var colour = new Color4(1.0f, 0.0f, 0.0f, 0.8f); //todo: colours for occluders?
             var colourval = (uint)colour.ToRgba();
             for (int i = 0; i < Indices.Length; i++)
             {
-                res[i].Position = Vertices[Indices[i]];
-                res[i].Colour = colourval;
+                ref var entry = ref res[i];
+                entry.Position = Vertices[Indices[i]];
+                entry.Colour = colourval;
             }
             return res;
         }
-        public EditorVertex[] GetPathVertices()
+        public EditorVertex[]? GetPathVertices()
         {
             return null;
         }
-        public Vector4[] GetNodePositions()
+        public Vector4[]? GetNodePositions()
         {
             return null;
         }
 
-        public override string ToString()
-        {
-            return Index.ToString() + ": " + (Vertices?.Length ?? 0).ToString() + " vertices, " + (Triangles?.Length ?? 0).ToString() + " triangles";
-        }
+        public override string ToString() =>
+            $"{Index}: {Vertices?.Length ?? 0} vertices, {Triangles?.Length ?? 0} triangles";
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapOccludeModelTriangle : TriangleBVHItem
+    public sealed class YmapOccludeModelTriangle : TriangleBVHItem
     {
-        public YmapOccludeModel Model { get; set; }
-        public YmapFile Ymap { get { return Model?.Ymap; } }
+        public YmapOccludeModel? Model { get; set; }
+        public YmapFile? Ymap => Model?.Ymap;
         public int Index { get; set; }
 
         public YmapOccludeModelTriangle(YmapOccludeModel model, Vector3 v1, Vector3 v2, Vector3 v3, int i)
@@ -3559,10 +3557,13 @@ namespace CodeWalker.GameFiles
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YmapBoxOccluder : BasePathData
+    public sealed class YmapBoxOccluder : BasePathData
     {
         public BoxOccluder _Box;
-        public BoxOccluder Box { get { return _Box; } set { _Box = value; } }
+        public BoxOccluder Box {
+            get => _Box;
+            set => _Box = value;
+        }
 
         public YmapFile Ymap { get; set; }
 
@@ -3619,10 +3620,6 @@ namespace CodeWalker.GameFiles
 
         public EditorVertex[] GetTriangleVertices()
         {
-            Vector3 xform(float x, float y, float z)
-            {
-                return Orientation.Multiply(new Vector3(x, y, z)) + Position;
-            }
             EditorVertex[] res = new EditorVertex[36];
             var colour = new Color4(0.0f, 0.0f, 1.0f, 0.8f); //todo: colours for occluders?
             var c = (uint)colour.ToRgba();
@@ -3642,19 +3639,24 @@ namespace CodeWalker.GameFiles
             res[24] = v4; res[25] = v5; res[26] = v0; res[27] = v0; res[28] = v5; res[29] = v1;
             res[30] = v2; res[31] = v6; res[32] = v0; res[33] = v0; res[34] = v6; res[35] = v4;
             return res;
+
+            Vector3 xform(float x, float y, float z)
+            {
+                return Orientation.Multiply(new Vector3(x, y, z)) + Position;
+            }
         }
-        public EditorVertex[] GetPathVertices()
+        public EditorVertex[]? GetPathVertices()
         {
             return null;
         }
-        public Vector4[] GetNodePositions()
+        public Vector4[]? GetNodePositions()
         {
             return null;
         }
 
         public override string ToString()
         {
-            return Index.ToString() + ": " + FloatUtil.GetVector3String(Position);
+            return $"{Index}: {FloatUtil.GetVector3String(Position)}";
         }
     }
 

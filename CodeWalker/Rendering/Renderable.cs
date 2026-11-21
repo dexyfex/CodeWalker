@@ -1906,7 +1906,11 @@ namespace CodeWalker.Rendering
             {
                 var rgeom = new RenderableBoundGeometry(this);
                 var xform = Matrix.Identity;
-                if (bound is BoundBox boundbox)
+                if (bound is BoundGeometry bgeom)
+                {
+                    rgeom.Init(bgeom);
+                }
+                else if (bound is BoundBox boundbox)
                 {
                     rgeom.Init(boundbox, ref xform);
                 }

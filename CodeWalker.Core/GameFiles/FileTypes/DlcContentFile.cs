@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,7 +7,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    public class DlcContentFile
+    public sealed class DlcContentFile
     {
 
         public List<DlcContentDataFile> dataFiles { get; set; } = new List<DlcContentDataFile>();
@@ -119,7 +119,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    public class DlcContentDataFile
+    public sealed class DlcContentDataFile
     {
         public string filename { get; set; }
         public string fileType { get; set; }
@@ -185,7 +185,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    public class DlcContentChangeSet
+    public sealed class DlcContentChangeSet
     {
         public string changeSetName { get; set; }
         public List<string> filesToInvalidate { get; set; }
@@ -299,7 +299,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class DlcContentChangeSetExecutionConditions
+    public sealed class DlcContentChangeSetExecutionConditions
     {
         public string activeChangesetConditions { get; set; }
         public string genericConditions { get; set; }
@@ -335,7 +335,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class DlcExtraFolderMountFile
+    public sealed class DlcExtraFolderMountFile
     {
         public List<DlcExtraFolderMount> FolderMounts { get; set; } = new List<DlcExtraFolderMount>();
 
@@ -360,7 +360,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    public class DlcExtraFolderMount
+    public sealed class DlcExtraFolderMount
     {
         public string type { get; set; }
         public string platform { get; set; }
@@ -382,7 +382,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class DlcExtraTitleUpdateFile
+    public sealed class DlcExtraTitleUpdateFile
     {
         public List<DlcExtraTitleUpdateMount> Mounts { get; set; } = new List<DlcExtraTitleUpdateMount>();
 
@@ -407,7 +407,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    public class DlcExtraTitleUpdateMount
+    public sealed class DlcExtraTitleUpdateMount
     {
         public string type { get; set; }
         public string deviceName { get; set; }

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
+using System.Runtime.CompilerServices;
 
 
 namespace CodeWalker.GameFiles
@@ -290,6 +291,13 @@ namespace CodeWalker.GameFiles
 
 
         public static PsoStructureInfo GetStructureInfo(MetaName name)
+        {
+            var info = GetBuiltinStructureInfo(name);
+            info?.RestoreLargeOffsets(GetBuiltinStructureInfo);
+            return info;
+        }
+
+        private static PsoStructureInfo GetBuiltinStructureInfo(MetaName name)
         {
             //to generate structinfos
             switch (name)
@@ -15816,46 +15824,38 @@ namespace CodeWalker.GameFiles
         }
 
 
+        public static bool TryConvertDataRaw<T>(byte[] data, int offset, out T result) where T : struct
+        {
+            return MemoryMarshal.TryRead<T>(data.AsSpan(offset), out result);
+        }
 
         public static T ConvertDataRaw<T>(byte[] data) where T : struct
         {
-            GCHandle handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            var r = Marshal.PtrToStructure<T>(h);
-            handle.Free();
-            return r;
+            return MemoryMarshal.Read<T>(data);
         }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T ConvertDataRaw<T>(byte[] data, int offset) where T : struct
         {
-            GCHandle handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            var r = Marshal.PtrToStructure<T>(h + offset);
-            handle.Free();
-            return r;
+            return MemoryMarshal.Read<T>(data.AsSpan(offset));
         }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T ConvertData<T>(byte[] data, int offset) where T : struct, IPsoSwapEnd
         {
-            GCHandle handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            var r = Marshal.PtrToStructure<T>(h + offset);
-            handle.Free();
+            var r = MemoryMarshal.Read<T>(data.AsSpan(offset));
             r.SwapEnd();
             return r;
         }
         public static T[] ConvertDataArrayRaw<T>(byte[] data, int offset, int count) where T : struct
         {
             T[] items = new T[count];
-            int itemsize = Marshal.SizeOf(typeof(T));
+            int itemsize = Marshal.SizeOf<T>();
             //for (int i = 0; i < count; i++)
             //{
             //    int off = offset + i * itemsize;
             //    items[i] = ConvertDataRaw<T>(data, off);
             //}
 
-            GCHandle handle = GCHandle.Alloc(items, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            Marshal.Copy(data, offset, h, itemsize * count);
-            handle.Free();
+            MemoryMarshal.Cast<byte, T>(data.AsSpan(offset, itemsize * count)).CopyTo(items);
 
             return items;
         }

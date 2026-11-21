@@ -3,69 +3,70 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace CodeWalker.GameFiles
 {
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class Archetype
+    public abstract class BaseArchetype
     {
         public virtual MetaName Type => MetaName.CBaseArchetypeDef;
 
-        public CBaseArchetypeDef _BaseArchetypeDef;
-        public CBaseArchetypeDef BaseArchetypeDef => _BaseArchetypeDef; // for browsing.
+        public abstract ref CBaseArchetypeDef BaseArchetypeDef { get; } // for browsing.
 
-        public MetaHash Hash { get; set; }
         public YtypFile Ytyp { get; set; }
-        public MetaHash DrawableDict { get; set; }
+
+        public MetaHash Hash { get => BaseArchetypeDef.assetName; set => BaseArchetypeDef.assetName = value; }
+        public MetaHash DrawableDict { get => BaseArchetypeDef.drawableDictionary; set => BaseArchetypeDef.drawableDictionary = value; }
         public MetaHash TextureDict { get; set; }
         public MetaHash ClipDict { get; set; }
-        public Vector3 BBMin { get; set; }
-        public Vector3 BBMax { get; set; }
-        public Vector3 BSCenter { get; set; }
-        public float BSRadius { get; set; }
-        public float LodDist { get; set; }
+        public ref Vector3 BBMin => ref BaseArchetypeDef.bbMin;
+        public ref Vector3 BBMax => ref BaseArchetypeDef.bbMax;
+        public ref Vector3 BSCenter => ref BaseArchetypeDef.bsCentre;
+        public float BSRadius { get => BaseArchetypeDef.bsRadius; set => BaseArchetypeDef.bsRadius = value; }
+        public float LodDist { get => BaseArchetypeDef.lodDist; set => BaseArchetypeDef.lodDist = value; }
         public MetaWrapper[] Extensions { get; set; }
 
 
 
 
-        public string Name 
-        {
-            get 
-            {
-                return _BaseArchetypeDef.name.ToString();
-            }
-        }
-        public string AssetName 
-        {
-            get 
-            {
-                return _BaseArchetypeDef.assetName.ToString();
-            }
-        }
+        public string Name => BaseArchetypeDef.name.ToString();
+        public string AssetName => BaseArchetypeDef.assetName.ToString();
 
 
-        protected void InitVars(ref CBaseArchetypeDef arch)
+        protected void InitVars(in CBaseArchetypeDef arch)
         {
-            _BaseArchetypeDef = arch;
-            Hash = arch.assetName;
-            if (Hash.Hash == 0) Hash = arch.name;
-            DrawableDict = arch.drawableDictionary;
-            TextureDict = arch.textureDictionary;
-            ClipDict = arch.clipDictionary;
-            BBMin = arch.bbMin;
-            BBMax = arch.bbMax;
-            BSCenter = arch.bsCentre;
-            BSRadius = arch.bsRadius;
-            LodDist = arch.lodDist;
+            BaseArchetypeDef = arch;
+            InitVars();
         }
 
-        public void Init(YtypFile ytyp, ref CBaseArchetypeDef arch)
+        protected void InitVars()
+        {
+            Hash = BaseArchetypeDef.assetName;
+            if (Hash.Hash == 0)
+                Hash = BaseArchetypeDef.name;
+            DrawableDict = BaseArchetypeDef.drawableDictionary;
+            TextureDict = BaseArchetypeDef.textureDictionary;
+            ClipDict = BaseArchetypeDef.clipDictionary;
+            BBMin = BaseArchetypeDef.bbMin;
+            BBMax = BaseArchetypeDef.bbMax;
+            BSCenter = BaseArchetypeDef.bsCentre;
+            BSRadius = BaseArchetypeDef.bsRadius;
+            LodDist = BaseArchetypeDef.lodDist;
+        }
+
+        public void Init(YtypFile ytyp, in CBaseArchetypeDef arch)
         {
             Ytyp = ytyp;
-            InitVars(ref arch);
+            InitVars(in arch);
+        }
+
+        public virtual void Init(YtypFile ytyp)
+        {
+            Ytyp = ytyp;
+            InitVars();
         }
 
         public virtual bool IsActive(float hour)
@@ -75,16 +76,24 @@ namespace CodeWalker.GameFiles
 
         public override string ToString()
         {
-            return _BaseArchetypeDef.ToString();
+            return BaseArchetypeDef.ToString();
         }
     }
 
+    public sealed class Archetype : BaseArchetype
+    {
+        public CBaseArchetypeDef _BaseArchetypeDef;
+        public override ref CBaseArchetypeDef BaseArchetypeDef => ref _BaseArchetypeDef;
+    }
+
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class TimeArchetype : Archetype
+    public sealed class TimeArchetype : BaseArchetype
     {
         public override MetaName Type => MetaName.CTimeArchetypeDef;
         public CTimeArchetypeDef _TimeArchetypeDef;
-        public CTimeArchetypeDef TimeArchetypeDef => _TimeArchetypeDef; // for browsing.
+        public ref CTimeArchetypeDef TimeArchetypeDef => ref _TimeArchetypeDef; // for browsing.
+
+        public override ref CBaseArchetypeDef BaseArchetypeDef => ref _TimeArchetypeDef._BaseArchetypeDef;
 
         public uint TimeFlags { get; set; }
         public bool[] ActiveHours { get; set; }
@@ -95,10 +104,19 @@ namespace CodeWalker.GameFiles
         public void Init(YtypFile ytyp, ref CTimeArchetypeDef arch)
         {
             Ytyp = ytyp;
-            InitVars(ref arch._BaseArchetypeDef);
             _TimeArchetypeDef = arch;
+            InitVars();
 
             TimeFlags = arch.TimeArchetypeDef.timeFlags;
+
+            UpdateActiveHours();
+        }
+
+        public override void Init(YtypFile ytyp)
+        {
+            base.Init(ytyp);
+
+            TimeFlags = _TimeArchetypeDef.TimeArchetypeDef.timeFlags;
 
             UpdateActiveHours();
         }
@@ -141,14 +159,15 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class MloArchetype : Archetype
+    public sealed class MloArchetype : BaseArchetype
     {
         public override MetaName Type => MetaName.CMloArchetypeDef;
-
-
-        public CMloArchetypeDef MloArchetypeDef => _MloArchetypeDef; // for browsing.
         public CMloArchetypeDef _MloArchetypeDef;
-        public CMloArchetypeDefData _MloArchetypeDefData;
+        public ref CMloArchetypeDef MloArchetypeDef => ref _MloArchetypeDef; // for browsing.
+
+        public ref CMloArchetypeDefData MloArchetypeDefData => ref _MloArchetypeDef._MloArchetypeDef;
+
+        public override ref CBaseArchetypeDef BaseArchetypeDef => ref _MloArchetypeDef._BaseArchetypeDef;
 
         public MCEntityDef[] entities { get; set; }
         public MCMloRoomDef[] rooms { get; set; }
@@ -160,9 +179,8 @@ namespace CodeWalker.GameFiles
         public void Init(YtypFile ytyp, ref CMloArchetypeDef arch)
         {
             Ytyp = ytyp;
-            InitVars(ref arch._BaseArchetypeDef);
             _MloArchetypeDef = arch;
-            _MloArchetypeDefData = arch.MloArchetypeDef;
+            InitVars();
         }
 
         public bool AddEntity(YmapEntityDef ent, int roomIndex, int portalIndex = -1, int entsetIndex = -1)
@@ -417,6 +435,7 @@ namespace CodeWalker.GameFiles
         private void UpdateAllEntityIndexes()
         {
             var index = 0;
+            var entities = this.entities;
             if (entities != null)
             {
                 for (int i = 0; i < entities.Length; i++)
@@ -424,6 +443,7 @@ namespace CodeWalker.GameFiles
                     entities[i].Index = index++;
                 }
             }
+            var entitySets = this.entitySets;
             if (entitySets != null)
             {
                 for (int e = 0; e < entitySets.Length; e++)
@@ -440,6 +460,8 @@ namespace CodeWalker.GameFiles
 
         public void UpdatePortalCounts()
         {
+            var rooms = this.rooms;
+            var portals = this.portals;
             if ((rooms == null) || (portals == null)) return;
 
             foreach (var room in rooms)
@@ -460,7 +482,7 @@ namespace CodeWalker.GameFiles
 
         public void LoadChildren(Meta meta)
         {
-            var centities = MetaTypes.ConvertDataArray<CEntityDef>(meta, MetaName.CEntityDef, _MloArchetypeDefData.entities);
+            var centities = MetaTypes.ConvertDataArray<CEntityDef>(meta, MetaName.CEntityDef, MloArchetypeDefData.entities);
             if (centities != null)
             {
                 entities = new MCEntityDef[centities.Length];
@@ -470,7 +492,7 @@ namespace CodeWalker.GameFiles
                 }
             }
 
-            var crooms = MetaTypes.ConvertDataArray<CMloRoomDef>(meta, MetaName.CMloRoomDef, _MloArchetypeDefData.rooms);
+            var crooms = MetaTypes.ConvertDataArray<CMloRoomDef>(meta, MetaName.CMloRoomDef, MloArchetypeDefData.rooms);
             if (crooms != null)
             {
                 rooms = new MCMloRoomDef[crooms.Length];
@@ -480,7 +502,7 @@ namespace CodeWalker.GameFiles
                 }
             }
 
-            var cportals = MetaTypes.ConvertDataArray<CMloPortalDef>(meta, MetaName.CMloPortalDef, _MloArchetypeDefData.portals);
+            var cportals = MetaTypes.ConvertDataArray<CMloPortalDef>(meta, MetaName.CMloPortalDef, MloArchetypeDefData.portals);
             if (cportals != null)
             {
                 portals = new MCMloPortalDef[cportals.Length];
@@ -490,7 +512,7 @@ namespace CodeWalker.GameFiles
                 }
             }
 
-            var centitySets = MetaTypes.ConvertDataArray<CMloEntitySet>(meta, MetaName.CMloEntitySet, _MloArchetypeDefData.entitySets);
+            var centitySets = MetaTypes.ConvertDataArray<CMloEntitySet>(meta, MetaName.CMloEntitySet, MloArchetypeDefData.entitySets);
             if (centitySets != null)
             {
                 entitySets = new MCMloEntitySet[centitySets.Length];
@@ -502,7 +524,7 @@ namespace CodeWalker.GameFiles
             }
 
 
-            timeCycleModifiers = MetaTypes.ConvertDataArray<CMloTimeCycleModifier>(meta, MetaName.CMloTimeCycleModifier, _MloArchetypeDefData.timeCycleModifiers);
+            timeCycleModifiers = MetaTypes.ConvertDataArray<CMloTimeCycleModifier>(meta, MetaName.CMloTimeCycleModifier, MloArchetypeDefData.timeCycleModifiers);
 
         }
 
@@ -594,13 +616,13 @@ namespace CodeWalker.GameFiles
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class MloInstanceData
+    public sealed class MloInstanceData
     {
         public YmapEntityDef Owner { get; set; }
         public MloArchetype MloArch { get; set; }
         public CMloInstanceDef _Instance;
         public CMloInstanceDef Instance { get { return _Instance; } set { _Instance = value; } }
-        public uint[] defaultEntitySets { get; set; }
+        public MetaHash[] defaultEntitySets { get; set; }
 
         public YmapEntityDef[] Entities { get; set; }
         public MloInstanceEntitySet[] EntitySets { get; set; }
@@ -652,10 +674,15 @@ namespace CodeWalker.GameFiles
             {
                 for (var i = 0; i < defaultEntitySets.Length; i++)
                 {
-                    uint index = defaultEntitySets[i];
-                    if (index >= EntitySets.Length) continue;
-                    var instset = EntitySets[index];
-                    instset.Visible = true;
+                    string defentsetsName = defaultEntitySets[i].ToString();
+                    for (var j = 0; j < EntitySets.Length; j++)
+                    {
+                        if (defentsetsName == EntitySets[j].EntitySet.Name)
+                        {
+                            EntitySets[j].Visible = true;
+                            break;
+                        }
+                    }
                 }
             }
 
@@ -703,7 +730,7 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public void UpdateBBs(Archetype arch)
+        public void UpdateBBs(BaseArchetype arch)
         {
             //update archetype room AABB's.. bad to have this here? where else to put it?
             var mloa = arch as MloArchetype;
@@ -731,7 +758,7 @@ namespace CodeWalker.GameFiles
                                 {
                                     var earch = rooment.Archetype;
                                     var pos = rooment._CEntityDef.position;
-                                    var ori = rooment.Orientation;
+                                    var ori = rooment._CEntityDef.rotation.ToQuaternion();
                                     Vector3 abmin = earch.BBMin * rooment.Scale; //entity box
                                     Vector3 abmax = earch.BBMax * rooment.Scale;
                                     c[0] = abmin;
@@ -742,9 +769,10 @@ namespace CodeWalker.GameFiles
                                     c[5] = new Vector3(abmax.X, abmin.Y, abmax.Z);
                                     c[6] = new Vector3(abmax.X, abmax.Y, abmin.Z);
                                     c[7] = abmax;
+                                    Vector3 center = (abmin + abmax) * 0.5f;
                                     for (int n = 0; n < 8; n++)
                                     {
-                                        Vector3 corn = ori.Multiply(c[n]) + pos;
+                                        Vector3 corn = ori.Multiply(c[n] - center) + center + pos;
                                         min = Vector3.Min(min, corn);
                                         max = Vector3.Max(max, corn);
                                     }
@@ -958,20 +986,16 @@ namespace CodeWalker.GameFiles
 
         public void UpdateDefaultEntitySets()
         {
-            var list = new List<uint>();
+            if (EntitySets == null) return;
+            var list = new List<MetaHash>();
 
-            if (EntitySets != null)
+            for (int i = 0; i < EntitySets.Length; i++)
             {
-                for (uint i = 0; i < EntitySets.Length; i++)
+                if (EntitySets[i].Visible)
                 {
-                    var entset = EntitySets[i];
-                    if (entset != null)
-                    {
-                        if (entset.Visible)
-                        {
-                            list.Add(i);
-                        }
-                    }
+                    string entsetName = EntitySets[i].EntitySet.Name;
+                    uint nameHash = JenkHash.GenHash(entsetName);
+                    list.Add(new MetaHash(nameHash));
                 }
             }
 
@@ -1004,7 +1028,7 @@ namespace CodeWalker.GameFiles
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class MloInstanceEntitySet
+    public sealed class MloInstanceEntitySet
     {
         public MloInstanceEntitySet(MCMloEntitySet entSet, MloInstanceData instance)
         {

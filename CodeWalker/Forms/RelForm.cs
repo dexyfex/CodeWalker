@@ -1,7 +1,9 @@
-﻿using CodeWalker.GameFiles;
+﻿using CodeWalker.Core.GameFiles.Utils;
+using CodeWalker.GameFiles;
 using CodeWalker.Utils;
-
 using FastColoredTextBoxNS;
+using OxyPlot;
+using OxyPlot.Series;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -10,10 +12,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using OxyPlot;
-using OxyPlot.Series;
 using System.Xml;
 using Range = FastColoredTextBoxNS.Range;
 using TextStyle = FastColoredTextBoxNS.TextStyle;
@@ -23,6 +22,8 @@ namespace CodeWalker.Forms
     public partial class RelForm : Form
     {
         private string xml;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string Xml
         {
             get { return xml; }
@@ -35,6 +36,8 @@ namespace CodeWalker.Forms
 
 
         private string fileName;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FileName
         {
             get { return fileName; }
@@ -44,6 +47,8 @@ namespace CodeWalker.Forms
                 UpdateFormTitle();
             }
         }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FilePath { get; set; }
 
         private RelFile CurrentFile { get; set; }
@@ -54,6 +59,8 @@ namespace CodeWalker.Forms
         private bool DelayHighlight = false;
 
         private ExploreForm exploreForm = null;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public RpfFileEntry rpfFileEntry { get; private set; } = null;
         private MetaFormat metaFormat = MetaFormat.XML;
 
@@ -364,7 +371,7 @@ namespace CodeWalker.Forms
         {
             if ((metaFormat != MetaFormat.XML) && (saveAs == false))
             {
-                var doc = new XmlDocument();
+                var doc = new XmlDocument(XmlUtils.NameTable);
                 try
                 {
                     doc.LoadXml(xml);

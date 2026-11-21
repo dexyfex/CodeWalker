@@ -241,3 +241,9 @@ ModelManifest.xml
 # FAKE - F# Make
 .fake/
 /Toolbar/cammodes.psd
+
+# Local game-data test settings and snapshots
+CodeWalker.Core.Tests/testsettings.local.json
+.test-baselines/
+.bench-results/
+BenchmarkDotNet.Artifacts/

@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2016 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -36,7 +36,7 @@ namespace CodeWalker.GameFiles
 {
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class NavMesh : ResourceFileBase
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class NavMesh : ResourceFileBase
     {
         public override long BlockLength
         {
@@ -126,7 +126,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -213,7 +213,7 @@ namespace CodeWalker.GameFiles
             //UpdateCounts();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -504,7 +504,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class NavMeshList<T> : ResourceSystemBlock where T : struct
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class NavMeshList<T> : ResourceSystemBlock where T : unmanaged
     {
         public override long BlockLength
         {
@@ -538,7 +538,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             VFT = reader.ReadUInt32();
             Unknown_04h = reader.ReadUInt32();
@@ -556,7 +556,7 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             ListPartsPointer = (ulong)(ListParts != null ? ListParts.FilePosition : 0);
             ListOffsetsPointer = (ulong)(ListOffsetsBlock?.FilePosition ?? 0);
@@ -650,7 +650,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class NavMeshListPart<T> : ResourceSystemBlock where T : struct
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class NavMeshListPart<T> : ResourceSystemBlock where T : unmanaged
     {
         public override long BlockLength
         {
@@ -666,7 +666,7 @@ namespace CodeWalker.GameFiles
         private ResourceSystemStructBlock<T> ItemsBlock = null;
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             Pointer = reader.ReadUInt64();
             Count = reader.ReadUInt32();
@@ -676,7 +676,7 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             Pointer = (ulong)(ItemsBlock?.FilePosition ?? 0);
             Count = (uint)(Items?.Length ?? 0);
@@ -845,6 +845,7 @@ namespace CodeWalker.GameFiles
         public byte Flags2 { get { return (byte)((PolyFlags1 >> 0) & 0xFF); } set { PolyFlags1 = ((PolyFlags1 & 0xFFFFFF00u) | ((value & 0xFFu) << 0)); } }
         public byte Flags3 { get { return (byte)((PolyFlags1 >> 9) & 0xFF); } set { PolyFlags1 = ((PolyFlags1 & 0xFFFE01FFu) | ((value & 0xFFu) << 9)); } }
         public byte Flags4 { get { return (byte)((PolyFlags2 >> 16) & 0xFF); } set { PolyFlags2 = ((PolyFlags2 & 0xFF00FFFFu) | ((value & 0xFFu) << 16)); } }
+        public byte Flags5 { get { return (byte)((PolyFlags1 >> 8) & 0x1); } set { PolyFlags1 = ((PolyFlags1 & 0xFFFFFEFFu) | ((value & 0x1u) << 8)); } }
 
         //public uint UnkFlags0 { get { return (uint)((PolyFlags0 >> 8) & 0xFF); } } //always 0
         //public uint UnkFlags1 { get { return (uint)((PolyFlags1 >> 17) & 0xFFFF); } } //always 0
@@ -870,7 +871,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class NavMeshSector : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class NavMeshSector : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -918,7 +919,7 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             AABBMin = reader.ReadVector4();
             AABBMax = reader.ReadVector4();
@@ -939,7 +940,7 @@ namespace CodeWalker.GameFiles
             SubTree4 = reader.ReadBlockAt<NavMeshSector>(SubTree4Pointer);
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             DataPointer = (ulong)(Data != null ? Data.FilePosition : 0);
             SubTree1Pointer = (ulong)(SubTree1 != null ? SubTree1.FilePosition : 0);
@@ -980,13 +981,10 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public override string ToString()
-        {
-            return "[Min: "+AABBMin.ToString() + "], [Max:" + AABBMax.ToString() + "]";
-        }
+        public override string ToString() => $"[Min: {AABBMin}], [Max:{AABBMax}]";
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class NavMeshSectorData : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class NavMeshSectorData : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -1007,7 +1005,7 @@ namespace CodeWalker.GameFiles
         public ResourceSystemStructBlock<ushort> PolyIDsBlock = null;
         public ResourceSystemStructBlock<NavMeshPoint> PointsBlock = null;
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             PointsStartID = reader.ReadUInt32();
             Unused_04h = reader.ReadUInt32();
@@ -1022,7 +1020,7 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             PolyIDsPointer = (ulong)(PolyIDsBlock?.FilePosition ?? 0);
             PolyIDsCount = (ushort)(PolyIDs?.Length ?? 0);

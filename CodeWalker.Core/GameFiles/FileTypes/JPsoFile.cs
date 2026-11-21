@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.GameFiles
 {
-    public class JPsoFile : PackedFile
+    public sealed class JPsoFile : PackedFile
     {
         public RpfFileEntry FileEntry { get; set; }
         public PsoFile Pso { get; set; }

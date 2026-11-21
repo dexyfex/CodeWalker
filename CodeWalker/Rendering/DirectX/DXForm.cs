@@ -18,6 +18,7 @@ namespace CodeWalker.Rendering
         //and a couple of extra methods (these callbacks) are needed by DXManager.
 
         Form Form { get; }
+        Renderer Renderer { get; }
 
 
         void InitScene(Device device);

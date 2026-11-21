@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.GameFiles
 {
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class Gxt2File : PackedFile
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class Gxt2File : PackedFile
     {
         public string Name { get; set; }
         public RpfFileEntry FileEntry { get; set; }
@@ -150,7 +150,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class Gxt2Entry
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class Gxt2Entry
     {
         public uint Hash { get; set; }
         public uint Offset { get; set; }
@@ -190,9 +190,8 @@ namespace CodeWalker.GameFiles
             if (hash == 0) return true;
             lock (syncRoot)
             {
-                if (!Index.ContainsKey(hash))
+                if (Index.TryAdd(hash, str))
                 {
-                    Index.Add(hash, str);
                     return false;
                 }
             }
@@ -204,9 +203,8 @@ namespace CodeWalker.GameFiles
             if (hash == 0) return true;
             lock (syncRoot)
             {
-                if (!Index.ContainsKey(hash))
+                if (Index.TryAdd(hash, str))
                 {
-                    Index.Add(hash, str);
                     return false;
                 }
             }

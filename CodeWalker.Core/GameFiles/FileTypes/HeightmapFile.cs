@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using TC = System.ComponentModel.TypeConverterAttribute;
@@ -10,7 +10,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
     [TC(typeof(EXP))]
-    public class HeightmapFile : GameFile, PackedFile
+    public sealed class HeightmapFile : GameFile, PackedFile
     {
         public byte[] RawFileData { get; set; }
         public Endianess Endianess { get; set; } = Endianess.BigEndian;
@@ -311,7 +311,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class HmapXml : MetaXmlBase
+    public sealed class HmapXml : MetaXmlBase
     {
 
         public static string GetXml(HeightmapFile hmf)
@@ -337,7 +337,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class XmlHmap
+    public sealed class XmlHmap
     {
 
         public static HeightmapFile GetHeightmap(string xml)

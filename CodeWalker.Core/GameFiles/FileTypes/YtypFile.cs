@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -13,22 +14,24 @@ namespace CodeWalker.GameFiles
     {
 
 
-        public Meta Meta { get; set; }
-        public PsoFile Pso { get; set; }
-        public RbfFile Rbf { get; set; }
+        public Meta? Meta { get; set; }
+        public PsoFile? Pso { get; set; }
+        public RbfFile? Rbf { get; set; }
 
 
         public uint NameHash { get; set; }
-        public string[] Strings { get; set; }
+        public string[]? Strings { get; set; }
 
         public CMapTypes _CMapTypes;
-        public CMapTypes CMapTypes { get { return _CMapTypes; } set { _CMapTypes = value; } }
+        public CMapTypes CMapTypes { get => _CMapTypes; set => _CMapTypes = value; }
 
-        public Archetype[] AllArchetypes { get; set; }
+        public BaseArchetype[] AllArchetypes { get; set; } = [];
 
-        public MetaWrapper[] Extensions { get; set; }
+        public MetaWrapper[]? Extensions { get; set; }
 
-        public CCompositeEntityType[] CompositeEntityTypes { get; set; }
+        public CCompositeEntityType[]? CompositeEntityTypes { get; set; }
+        public CCompEntityAnims[]?[]? CompositeEntityAnims { get; set; } //per CompositeEntityTypes item
+        public CCompEntityEffectsData[]?[]?[]? CompositeEntityEffects { get; set; } //per CompositeEntityAnims item
 
 
         //fields used by the editor:
@@ -40,7 +43,7 @@ namespace CodeWalker.GameFiles
         public YtypFile() : base(null, GameFileType.Ytyp)
         {
         }
-        public YtypFile(RpfFileEntry entry) : base(entry, GameFileType.Ytyp)
+        public YtypFile(RpfFileEntry? entry) : base(entry, GameFileType.Ytyp)
         {
         }
 
@@ -56,21 +59,21 @@ namespace CodeWalker.GameFiles
 
             var mdb = mb.EnsureBlock(MetaName.CMapTypes);
 
-            CMapTypes mapTypes = _CMapTypes;
+            CMapTypes mapTypes = CMapTypes;
 
-            if (Extensions == null || Extensions.Length <= 0)
+            if (Extensions is not { Length: > 0 })
                 mapTypes.extensions = new Array_StructurePointer();
             else
                 mapTypes.extensions = mb.AddWrapperArrayPtr(Extensions);
 
-            if ((AllArchetypes != null) && (AllArchetypes.Length > 0))
+            if (AllArchetypes.Length > 0)
             {
                 for (int i = 0; i < AllArchetypes.Length; i++)
                 {
                     var arch = AllArchetypes[i]; //save the extensions first..
-                    if (arch._BaseArchetypeDef.extensions.Count1 > 0)
+                    if (arch.BaseArchetypeDef.extensions.Count1 > 0)
                     {
-                        arch._BaseArchetypeDef.extensions = mb.AddWrapperArrayPtr(arch.Extensions);
+                        arch.BaseArchetypeDef.extensions = mb.AddWrapperArrayPtr(arch.Extensions);
                     }
                 }
 
@@ -98,8 +101,8 @@ namespace CodeWalker.GameFiles
                             }
                             ptrs[i] = mb.AddItemPtr(MetaName.CMloArchetypeDef, m._MloArchetypeDef);
                             break;
-                        case Archetype a:
-                            ptrs[i] = mb.AddItemPtr(MetaName.CBaseArchetypeDef, a._BaseArchetypeDef);
+                        case BaseArchetype a:
+                            ptrs[i] = mb.AddItemPtr(MetaName.CBaseArchetypeDef, a.BaseArchetypeDef);
                             break;
                     }
                 }
@@ -112,14 +115,27 @@ namespace CodeWalker.GameFiles
 
             if (CompositeEntityTypes != null && CompositeEntityTypes.Length > 0)
             {
-                var cptrs = new MetaPOINTER[CompositeEntityTypes.Length];
-
-                for (int i = 0; i < cptrs.Length; i++)
+                //compositeEntityTypes is an inline array of structs (not pointers), and each one holds its own arrays
+                var cets = new CCompositeEntityType[CompositeEntityTypes.Length];
+                for (int i = 0; i < cets.Length; i++)
                 {
                     var cet = CompositeEntityTypes[i];
-                    cptrs[i] = mb.AddItemPtr(MetaName.CCompositeEntityType, cet);
+                    var anims = (CCompEntityAnims[]?)CompositeEntityAnims?[i]?.Clone();
+                    if (anims != null)
+                    {
+                        for (int j = 0; j < anims.Length; j++)
+                        {
+                            anims[j].effectsData = mb.AddItemArrayPtr(MetaName.CCompEntityEffectsData, CompositeEntityEffects?[i]?[j]);
+                        }
+                    }
+                    cet.Animations = mb.AddItemArrayPtr(MetaName.CCompEntityAnims, anims);
+                    cets[i] = cet;
                 }
-                mapTypes.compositeEntityTypes = mb.AddItemArrayPtr(MetaName.CCompositeEntityType, cptrs);
+                mapTypes.compositeEntityTypes = mb.AddItemArrayPtr(MetaName.CCompositeEntityType, cets);
+            }
+            else
+            {
+                mapTypes.compositeEntityTypes = new Array_Structure();
             }
 
             mapTypes.name = NameHash;
@@ -157,6 +173,14 @@ namespace CodeWalker.GameFiles
             if (CompositeEntityTypes?.Length > 0)
             {
                 mb.AddStructureInfo(MetaName.CCompositeEntityType);
+                if (CompositeEntityAnims?.Any(a => a?.Length > 0) == true)
+                {
+                    mb.AddStructureInfo(MetaName.CCompEntityAnims);
+                }
+                if (CompositeEntityEffects?.Any(c => c?.Any(e => e?.Length > 0) == true) == true)
+                {
+                    mb.AddStructureInfo(MetaName.CCompEntityEffectsData);
+                }
             }
 
 
@@ -183,8 +207,7 @@ namespace CodeWalker.GameFiles
         {
             Name = entry.Name;
             RpfFileEntry = entry;
-            RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
-            if (resentry == null)
+            if (entry is not RpfResourceFileEntry resentry)
             {
                 MemoryStream ms = new MemoryStream(data);
                 if (RbfFile.IsRBF(ms))
@@ -198,9 +221,6 @@ namespace CodeWalker.GameFiles
                     Pso.Load(ms);
                     //PsoTypes.EnsurePsoTypes(Pso);
                 }
-                else
-                {
-                }
                 return;
             }
 
@@ -213,45 +233,52 @@ namespace CodeWalker.GameFiles
             Meta = rd.ReadBlock<Meta>();
 
 
-            _CMapTypes = MetaTypes.GetTypedData<CMapTypes>(Meta, MetaName.CMapTypes);
+            CMapTypes = MetaTypes.GetTypedData<CMapTypes>(Meta, MetaName.CMapTypes);
 
 
-            List<Archetype> allarchs = new List<Archetype>();
+            List<BaseArchetype> allarchs = new List<BaseArchetype>();
 
-            var ptrs = MetaTypes.GetPointerArray(Meta, _CMapTypes.archetypes);
-            if (ptrs != null)
+            var ptrs = MetaTypes.GetPointerArray(Meta, CMapTypes.archetypes);
+            if (ptrs is not null)
             {
                 for (int i = 0; i < ptrs.Length; i++)
                 {
-                    var ptr = ptrs[i];
+                    ref readonly var ptr = ref ptrs[i];
                     var offset = ptr.Offset;
                     var block = Meta.GetBlock(ptr.BlockID);
-                    if (block == null)
-                    { continue; }
-                    if ((offset < 0) || (block.Data == null) || (offset >= block.Data.Length))
-                    { continue; }
+                    if (block is null)
+                    {
+                        continue;
+                    }
 
-                    Archetype a = null;
+                    if (offset < 0 || block.Data is null || offset >= block.Data.Length)
+                    {
+                        continue;
+                    }
+
+                    BaseArchetype a;
                     switch (block.StructureNameHash)
                     {
                         case MetaName.CBaseArchetypeDef:
-                            var basearch = PsoTypes.ConvertDataRaw<CBaseArchetypeDef>(block.Data, offset);
                             a = new Archetype();
-                            a.Init(this, ref basearch);
-                            a.Extensions = MetaTypes.GetExtensions(Meta, basearch.extensions);
+                            PsoTypes.TryConvertDataRaw<CBaseArchetypeDef>(block.Data, offset, out a.BaseArchetypeDef);
+
+                            a.Init(this);
+                            a.Extensions = MetaTypes.GetExtensions(Meta, a.BaseArchetypeDef.extensions);
                             break;
                         case MetaName.CTimeArchetypeDef:
-                            var timearch = PsoTypes.ConvertDataRaw<CTimeArchetypeDef>(block.Data, offset);
                             var ta = new TimeArchetype();
-                            ta.Init(this, ref timearch);
-                            ta.Extensions = MetaTypes.GetExtensions(Meta, timearch._BaseArchetypeDef.extensions);
+                            PsoTypes.TryConvertDataRaw<CTimeArchetypeDef>(block.Data, offset, out ta.TimeArchetypeDef);
+                            ta.Init(this);
+                            ta.Extensions = MetaTypes.GetExtensions(Meta, ta.BaseArchetypeDef.extensions);
                             a = ta;
                             break;
                         case MetaName.CMloArchetypeDef:
-                            var mloarch = PsoTypes.ConvertDataRaw<CMloArchetypeDef>(block.Data, offset);
                             var ma = new MloArchetype();
-                            ma.Init(this, ref mloarch);
-                            ma.Extensions = MetaTypes.GetExtensions(Meta, mloarch._BaseArchetypeDef.extensions);
+                            PsoTypes.TryConvertDataRaw<CMloArchetypeDef>(block.Data, offset, out ma._MloArchetypeDef);
+                            
+                            ma.Init(this);
+                            ma.Extensions = MetaTypes.GetExtensions(Meta, ma._MloArchetypeDef._BaseArchetypeDef.extensions);
 
                             ma.LoadChildren(Meta);
 
@@ -270,7 +297,7 @@ namespace CodeWalker.GameFiles
             AllArchetypes = allarchs.ToArray();
 
 
-            Extensions = MetaTypes.GetExtensions(Meta, _CMapTypes.extensions);
+            Extensions = MetaTypes.GetExtensions(Meta, CMapTypes.extensions);
 
             if (Extensions != null)
             { }
@@ -283,113 +310,69 @@ namespace CodeWalker.GameFiles
             //CEntityDefs = MetaTypes.GetTypedDataArray<CEntityDef>(Meta, MetaName.CEntityDef);
 
 
-            CompositeEntityTypes = MetaTypes.ConvertDataArray<CCompositeEntityType>(Meta, MetaName.CCompositeEntityType, _CMapTypes.compositeEntityTypes);
+            CompositeEntityTypes = MetaTypes.ConvertDataArray<CCompositeEntityType>(Meta, MetaName.CCompositeEntityType, CMapTypes.compositeEntityTypes);
             if (CompositeEntityTypes != null)
-            { }
-
-            NameHash = _CMapTypes.name;
-            if ((NameHash == 0) && (entry.NameLower != null))
             {
-                int ind = entry.NameLower.LastIndexOf('.');
+                CompositeEntityAnims = new CCompEntityAnims[]?[CompositeEntityTypes.Length];
+                CompositeEntityEffects = new CCompEntityEffectsData[]?[]?[CompositeEntityTypes.Length];
+                for (int i = 0; i < CompositeEntityTypes.Length; i++)
+                {
+                    var anims = MetaTypes.ConvertDataArray<CCompEntityAnims>(Meta, MetaName.CCompEntityAnims, CompositeEntityTypes[i].Animations);
+                    CompositeEntityAnims[i] = anims;
+                    CompositeEntityEffects[i] = anims?.Select(a => MetaTypes.ConvertDataArray<CCompEntityEffectsData>(Meta, MetaName.CCompEntityEffectsData, a.effectsData)).ToArray();
+                }
+            }
+
+            NameHash = CMapTypes.name;
+            if (NameHash == 0 && entry.Name is not null)
+            {
+                var ind = entry.Name.LastIndexOf('.');
                 if (ind > 0)
                 {
-                    NameHash = JenkHash.GenHash(entry.NameLower.Substring(0, ind));
+                    NameHash = JenkHash.GenHashLower(entry.Name.AsSpan()[..ind]);
                 }
                 else
                 {
-                    NameHash = JenkHash.GenHash(entry.NameLower);
+                    NameHash = JenkHash.GenHashLower(entry.Name);
                 }
             }
 
             Strings = MetaTypes.GetStrings(Meta);
-            if (Strings != null)
+            if (Strings is not null)
             {
                 foreach (string str in Strings)
                 {
                     JenkIndex.Ensure(str); //just shove them in there
                 }
             }
-
-
-            //foreach (var block in Meta.DataBlocks)
-            //{
-            //    switch(block.StructureNameHash)
-            //    {
-            //        case MetaName.CMapTypes:
-            //        case MetaName.CTimeArchetypeDef:
-            //        case MetaName.CBaseArchetypeDef:
-            //        case MetaName.CMloArchetypeDef:
-            //        case MetaName.CMloTimeCycleModifier:
-            //        case MetaName.CMloRoomDef:
-            //        case MetaName.CMloPortalDef:
-            //        case MetaName.CMloEntitySet:
-            //        case MetaName.CEntityDef:
-            //        case MetaName.CExtensionDefParticleEffect:
-            //        case MetaName.CExtensionDefAudioCollisionSettings:
-            //        case MetaName.CExtensionDefSpawnPoint:
-            //        case MetaName.CExtensionDefSpawnPointOverride:
-            //        case MetaName.CExtensionDefExplosionEffect:
-            //        case MetaName.CExtensionDefAudioEmitter:
-            //        case MetaName.CExtensionDefLadder:
-            //        case MetaName.CExtensionDefBuoyancy:
-            //        case MetaName.CExtensionDefExpression:
-            //        case MetaName.CExtensionDefLightShaft:
-            //        case MetaName.CExtensionDefLightEffect:
-            //        case MetaName.CExtensionDefDoor:
-            //        case MetaName.CExtensionDefWindDisturbance:
-            //        case MetaName.CExtensionDefProcObject:
-            //        case MetaName.CLightAttrDef:
-            //        case (MetaName)MetaTypeName.STRING:
-            //        case (MetaName)MetaTypeName.POINTER:
-            //        case (MetaName)MetaTypeName.UINT:
-            //        case (MetaName)MetaTypeName.VECTOR4:
-            //            break;
-            //        default:
-            //            break;
-            //    }
-            //}
-
-
-
-
-            //MetaTypes.ParseMetaData(Meta);
-
-
-
-
-
-
         }
 
 
-        public void AddArchetype(Archetype archetype)
+        public void AddArchetype(BaseArchetype archetype)
         {
-            if (AllArchetypes == null)
-                AllArchetypes = new Archetype[0];
-
-            List<Archetype> archetypes = AllArchetypes.ToList();
-            archetype.Ytyp = this;
-            archetypes.Add(archetype);
-            AllArchetypes = archetypes.ToArray();
+            if (AllArchetypes is null)
+                AllArchetypes = [];
+            
+            AllArchetypes = [..AllArchetypes, archetype];
         }
 
-        public Archetype AddArchetype()
+        public BaseArchetype AddArchetype()
         {
             var a = new Archetype();
-            a._BaseArchetypeDef.assetType = rage__fwArchetypeDef__eAssetType.ASSET_TYPE_DRAWABLE;
-            a._BaseArchetypeDef.lodDist = 60;
-            a._BaseArchetypeDef.hdTextureDist = 15;
+            a.BaseArchetypeDef.assetType = rage__fwArchetypeDef__eAssetType.ASSET_TYPE_DRAWABLE;
+            a.BaseArchetypeDef.lodDist = 60;
+            a.BaseArchetypeDef.hdTextureDist = 15;
             a.Ytyp = this;
             AddArchetype(a);
             return a;
         }
 
-        public bool RemoveArchetype(Archetype archetype)
+        public bool RemoveArchetype(BaseArchetype archetype)
         {
-            List<Archetype> archetypes = AllArchetypes.ToList();
+            List<BaseArchetype> archetypes = AllArchetypes.ToList();
             if (archetypes.Remove(archetype))
             {
-                AllArchetypes = archetypes.ToArray();
+                AllArchetypes = [.. archetypes];
                 return true;
             }
             return false;

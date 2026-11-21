@@ -1,6 +1,8 @@
-﻿using SharpDX;
+using CodeWalker.Core.GameFiles.Utils;
+using SharpDX;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -8,7 +10,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    public class VehiclesFile : GameFile, PackedFile
+    public sealed class VehiclesFile : GameFile, PackedFile
     {
 
 
@@ -27,7 +29,6 @@ namespace CodeWalker.GameFiles
         }
 
 
-
         public void Load(byte[] data, RpfFileEntry entry)
         {
             RpfFileEntry = entry;
@@ -37,10 +38,10 @@ namespace CodeWalker.GameFiles
 
             if (entry.NameLower.EndsWith(".meta"))
             {
-                string xml = TextUtil.GetUTF8Text(data);
+                var xml = TextUtil.GetUTF8StringReader(data);
 
-                XmlDocument xmldoc = new XmlDocument();
-                xmldoc.LoadXml(xml);
+                XmlDocument xmldoc = new XmlDocument(XmlUtils.NameTable);
+                xmldoc.Load(xml);
 
 
                 ResidentTxd = Xml.GetChildInnerText(xmldoc.SelectSingleNode("CVehicleModelInfo__InitDataList"), "residentTxd");
@@ -58,7 +59,7 @@ namespace CodeWalker.GameFiles
         {
             XmlNodeList items = xmldoc.SelectNodes("CVehicleModelInfo__InitDataList/InitDatas/Item | CVehicleModelInfo__InitDataList/InitDatas/item");
 
-            InitDatas = new List<VehicleInitData>();
+            InitDatas = new List<VehicleInitData>(items.Count);
             for (int i = 0; i < items.Count; i++)
             {
                 var node = items[i];
@@ -72,7 +73,7 @@ namespace CodeWalker.GameFiles
         {
             XmlNodeList items = xmldoc.SelectNodes("CVehicleModelInfo__InitDataList/txdRelationships/Item | CVehicleModelInfo__InitDataList/txdRelationships/item");
 
-            TxdRelationships = new Dictionary<string, string>();
+            TxdRelationships = new Dictionary<string, string>(items.Count);
             for (int i = 0; i < items.Count; i++)
             {
                 string parentstr = Xml.GetChildInnerText(items[i], "parent");
@@ -94,7 +95,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class VehicleInitData
+    public sealed class VehicleInitData
     {
         
         public string modelName { get; set; }                   //<modelName>impaler3</modelName>
@@ -313,61 +314,48 @@ namespace CodeWalker.GameFiles
         {
             var cnode = node.SelectSingleNode(childName);
             if (cnode == null) return null;
-            var items = cnode.SelectNodes("Item");
-            if (items == null) return null;
-            getStringArrayList.Clear();
-            foreach (XmlNode inode in items)
-            {
-                var istr = inode.InnerText;
-                if (!string.IsNullOrEmpty(istr))
-                {
-                    getStringArrayList.Add(istr);
-                }
-            }
-            if (getStringArrayList.Count == 0) return null;
-            return getStringArrayList.ToArray();
+            var items = cnode
+                .SelectNodes("Item")
+                .OfType<XmlNode>()
+                .Select(p => p.InnerText)
+                .Where(p => !string.IsNullOrEmpty(p))
+                .ToArray();
+            if (items == null || items.Length == 0) return null;
+
+            return items;
         }
         private string[] GetStringArray(XmlNode node, string childName, char delimiter)
         {
             var ldastr = Xml.GetChildInnerText(node, childName);
-            var ldarr = ldastr?.Split(delimiter);
-            if (ldarr == null) return null;
-            getStringArrayList.Clear();
-            foreach (var ldstr in ldarr)
-            {
-                var ldt = ldstr?.Trim();
-                if (!string.IsNullOrEmpty(ldt))
-                {
-                    getStringArrayList.Add(ldt);
-                }
-            }
-            if (getStringArrayList.Count == 0) return null;
-            return getStringArrayList.ToArray();
+            var ldarr = ldastr?.Split(delimiter, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (ldarr == null || ldarr.Length == 0) return null;
+
+            return ldarr;
         }
         private float[] GetFloatArray(XmlNode node, string childName, char delimiter)
         {
             var ldastr = Xml.GetChildInnerText(node, childName);
-            var ldarr = ldastr?.Split(delimiter);
-            if (ldarr == null) return null;
-            getFloatArrayList.Clear();
-            foreach (var ldstr in ldarr)
+            var ldarr = ldastr?.Split(delimiter, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (ldarr == null || ldarr.Length == 0) return null;
+            var result = new float[ldarr.Length];
+            for (int i = 0; i < ldarr.Length; i++)
             {
-                var ldt = ldstr?.Trim();
-                if (!string.IsNullOrEmpty(ldt))
+                if (FloatUtil.TryParse(ldarr[i], out float f))
                 {
-                    float f;
-                    if (FloatUtil.TryParse(ldt, out f))
-                    {
-                        getFloatArrayList.Add(f);
-                    }
+                    result[i] = f;
+                }
+                else
+                {
+                    Trace.TraceError("Failed to parse float in array: {0} in {1} for model {2}", ldarr[i], childName, modelName);
                 }
             }
-            if (getFloatArrayList.Count == 0) return null;
-            return getFloatArrayList.ToArray();
+            return result;
         }
 
-        private static List<string> getStringArrayList = new List<string>(); //kinda hacky..
-        private static List<float> getFloatArrayList = new List<float>(); //kinda hacky..
+        [ThreadStatic]
+        private static List<string>? getStringArrayList; //kinda hacky..
+        [ThreadStatic]
+        private static List<float>? getFloatArrayList; //kinda hacky..
 
 
         public override string ToString()
@@ -376,7 +364,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    public class VehicleOverrideRagdollThreshold
+    public sealed class VehicleOverrideRagdollThreshold
     {
         public int MinComponent { get; set; }
         public int MaxComponent { get; set; }
@@ -387,7 +375,7 @@ namespace CodeWalker.GameFiles
             return MinComponent.ToString() + ", " + MaxComponent.ToString() + ", " + ThresholdMult.ToString();
         }
     }
-    public class VehicleDriver
+    public sealed class VehicleDriver
     {
         public string driverName { get; set; }
         public string npcName { get; set; }

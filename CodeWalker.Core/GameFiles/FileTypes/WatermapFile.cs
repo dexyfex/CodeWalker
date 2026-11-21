@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using TC = System.ComponentModel.TypeConverterAttribute;
@@ -10,7 +10,7 @@ using SharpDX;
 namespace CodeWalker.GameFiles
 {
     [TC(typeof(EXP))]
-    public class WatermapFile : GameFile, PackedFile
+    public sealed class WatermapFile : GameFile, PackedFile
     {
         public byte[] RawFileData { get; set; }
 
@@ -402,7 +402,7 @@ namespace CodeWalker.GameFiles
                 return string.Format("{0} - Size: {1},  Pos: {2}", Type, Size, Position);
             }
         }
-        public class WaterFlow : WaterItem
+        public sealed class WaterFlow : WaterItem
         {
             //length:48 (including base)
             public byte VectorCount { get; set; }
@@ -453,7 +453,7 @@ namespace CodeWalker.GameFiles
                 return base.ToString() + " : " + VectorCount.ToString();
             }
         }
-        public class WaterPool : WaterItem
+        public sealed class WaterPool : WaterItem
         {
             //length:32 (from base)
 
@@ -501,7 +501,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class WatermapXml : MetaXmlBase
+    public sealed class WatermapXml : MetaXmlBase
     {
 
         public static string GetXml(WatermapFile wmf)
@@ -527,7 +527,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class XmlWatermap
+    public sealed class XmlWatermap
     {
 
         public static WatermapFile GetWatermap(string xml)

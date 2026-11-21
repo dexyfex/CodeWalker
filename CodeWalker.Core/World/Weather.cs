@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -9,7 +9,7 @@ using System.Xml;
 
 namespace CodeWalker.World
 {
-    public class Weather
+    public sealed class Weather
     {
 
         public Dictionary<string, WeatherGpuFx> WeatherGpuFx { get; set; } = new Dictionary<string, WeatherGpuFx>();
@@ -205,7 +205,7 @@ namespace CodeWalker.World
 
     }
 
-    public class WeatherGpuFx
+    public sealed class WeatherGpuFx
     {
         public string Name { get; set; }
         public string SystemType { get; set; }
@@ -238,7 +238,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class WeatherType
+    public sealed class WeatherType
     {
         public MetaHash NameHash { get; set; }
         public string Name { get; set; }
@@ -344,6 +344,7 @@ namespace CodeWalker.World
 
                 foreach (XmlNode cycle in tcxml.DocumentElement.ChildNodes)
                 {
+                    if (cycle.NodeType != XmlNodeType.Element) continue;
                     TimeCycleData = new WeatherCycleKeyframeData();
                     TimeCycleData.Init(cycle);
                 }
@@ -371,7 +372,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class WeatherCycle
+    public sealed class WeatherCycle
     {
         public string CycleName { get; set; }
         public float TimeMult { get; set; }
@@ -388,7 +389,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class WeatherCycleKeyframeData
+    public sealed class WeatherCycleKeyframeData
     {
         public string Name { get; set; }
         public int RegionCount { get; set; }
@@ -402,6 +403,7 @@ namespace CodeWalker.World
             Regions = new Dictionary<string, WeatherCycleKeyframeRegion>();
             foreach (XmlNode child in node.ChildNodes)
             {
+                if (child.NodeType != XmlNodeType.Element) continue;
                 WeatherCycleKeyframeRegion r = new WeatherCycleKeyframeRegion();
                 r.Init(child);
                 Regions[r.Name] = r;
@@ -413,7 +415,7 @@ namespace CodeWalker.World
             return Name;
         }
     }
-    public class WeatherCycleKeyframeRegion
+    public sealed class WeatherCycleKeyframeRegion
     {
         public string Name { get; set; }
         public Dictionary<string, WeatherCycleKeyframeDataEntry> Data { get; set; }
@@ -425,6 +427,7 @@ namespace CodeWalker.World
             Data = new Dictionary<string, WeatherCycleKeyframeDataEntry>();
             foreach (XmlNode child in node.ChildNodes)
             {
+                if (child.NodeType != XmlNodeType.Element) continue;
                 if (child != null)
                 {
                     WeatherCycleKeyframeDataEntry d = new WeatherCycleKeyframeDataEntry();
@@ -458,7 +461,7 @@ namespace CodeWalker.World
             return Name;
         }
     }
-    public class WeatherCycleKeyframeDataEntry
+    public sealed class WeatherCycleKeyframeDataEntry
     {
         public string Name { get; set; }
         public float[] Values { get; set; }

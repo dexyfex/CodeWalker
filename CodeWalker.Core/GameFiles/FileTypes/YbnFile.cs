@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -10,7 +10,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YbnFile : GameFile, PackedFile
+    public sealed class YbnFile : GameFile, PackedFile
     {
         public Bounds Bounds { get; set; }
 
@@ -18,7 +18,7 @@ namespace CodeWalker.GameFiles
         //used by the editor:
         public bool HasChanged { get; set; } = false;
 
-#if DEBUG
+#if RESOURCE_ANALYZER
         public ResourceAnalyzer Analyzer { get; set; }
 #endif
 
@@ -59,7 +59,7 @@ namespace CodeWalker.GameFiles
             Bounds.OwnerYbn = this;
             Bounds.OwnerName = entry.Name;
 
-#if DEBUG
+#if RESOURCE_ANALYZER
             Analyzer = new ResourceAnalyzer(rd);
 #endif
 
@@ -100,7 +100,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class YbnXml : MetaXmlBase
+    public sealed class YbnXml : MetaXmlBase
     {
 
         public static string GetXml(YbnFile ybn)
@@ -129,7 +129,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlYbn
+    public sealed class XmlYbn
     {
 
         public static YbnFile GetYbn(string xml)

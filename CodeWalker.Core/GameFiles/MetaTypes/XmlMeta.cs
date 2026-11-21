@@ -1,13 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Xml;
 using SharpDX;
 
 namespace CodeWalker.GameFiles
 {
-    public class XmlMeta
+    public sealed partial class XmlMeta
     {
 
 
@@ -665,9 +667,8 @@ namespace CodeWalker.GameFiles
 
             var ns = NumberStyles.Any;
             var ic = CultureInfo.InvariantCulture;
-            var sa = new[] { ' ' };
-            var so = StringSplitOptions.RemoveEmptyEntries;
-            var split = node.InnerText.Trim().Split(sa, so); //split = Split(node.InnerText, 2); to read as unsplitted HEX
+            var so = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
+            var split = node.InnerText.Trim().Split(' ', so); //split = Split(node.InnerText, 2); to read as unsplitted HEX
 
             switch (arrEntry.DataType)
             {
@@ -684,7 +685,7 @@ namespace CodeWalker.GameFiles
                     for (int j = 0; j < split.Length; j++)
                     {
                         sbyte val;// = Convert.ToSByte(split[j], 10);
-                        if (sbyte.TryParse(split[j].Trim(), ns, ic, out val))
+                        if (sbyte.TryParse(split[j], ns, ic, out val))
                         {
                             data[offset] = (byte)val;
                             offset += sizeof(sbyte);
@@ -695,7 +696,7 @@ namespace CodeWalker.GameFiles
                     for (int j = 0; j < split.Length; j++)
                     {
                         byte val;// = Convert.ToByte(split[j], 10);
-                        if (byte.TryParse(split[j].Trim(), ns, ic, out val))
+                        if (byte.TryParse(split[j], ns, ic, out val))
                         {
                             data[offset] = val;
                             offset += sizeof(byte);
@@ -706,7 +707,7 @@ namespace CodeWalker.GameFiles
                     for (int j = 0; j < split.Length; j++)
                     {
                         short val;// = Convert.ToInt16(split[j], 10);
-                        if (short.TryParse(split[j].Trim(), ns, ic, out val))
+                        if (short.TryParse(split[j], ns, ic, out val))
                         {
                             Write(val, data, offset);
                             offset += sizeof(short);
@@ -717,7 +718,7 @@ namespace CodeWalker.GameFiles
                     for (int j = 0; j < split.Length; j++)
                     {
                         ushort val;// = Convert.ToUInt16(split[j], 10);
-                        if (ushort.TryParse(split[j].Trim(), ns, ic, out val))
+                        if (ushort.TryParse(split[j], ns, ic, out val))
                         {
                             Write(val, data, offset);
                             offset += sizeof(ushort);
@@ -728,7 +729,7 @@ namespace CodeWalker.GameFiles
                     for (int j = 0; j < split.Length; j++)
                     {
                         int val;// = Convert.ToInt32(split[j], 10);
-                        if (int.TryParse(split[j].Trim(), ns, ic, out val))
+                        if (int.TryParse(split[j], ns, ic, out val))
                         {
                             Write(val, data, offset);
                             offset += sizeof(int);
@@ -739,7 +740,7 @@ namespace CodeWalker.GameFiles
                     for (int j = 0; j < split.Length; j++)
                     {
                         uint val;// = Convert.ToUInt32(split[j], 10);
-                        if (uint.TryParse(split[j].Trim(), ns, ic, out val))
+                        if (uint.TryParse(split[j], ns, ic, out val))
                         {
                             Write(val, data, offset);
                             offset += sizeof(uint);
@@ -750,7 +751,7 @@ namespace CodeWalker.GameFiles
                     for (int j = 0; j < split.Length; j++)
                     {
                         float val;// = FloatUtil.Parse(split[j]);
-                        if (FloatUtil.TryParse(split[j].Trim(), out val))
+                        if (FloatUtil.TryParse(split[j], out val))
                         {
                             Write(val, data, offset);
                             offset += sizeof(float);
@@ -824,10 +825,12 @@ namespace CodeWalker.GameFiles
 
         private static Array_Structure TraverseArrayStructure(XmlNode node, MetaBuilder mb, MetaName type)
         {
-            var strucs = new List<byte[]>();
+            var strucs = new List<byte[]>(node.ChildNodes.Count);
 
             foreach (XmlNode cnode in node.ChildNodes)
             {
+                if (cnode.NodeType != XmlNodeType.Element) continue;
+
                 var struc = Traverse(cnode, mb, type);
 
                 if (struc != null)
@@ -841,10 +844,12 @@ namespace CodeWalker.GameFiles
 
         private static Array_StructurePointer TraverseArrayStructurePointer(XmlNode node, MetaBuilder mb)
         {
-            var ptrs = new List<MetaPOINTER>();
+            var ptrs = new List<MetaPOINTER>(node.ChildNodes.Count);
 
             foreach (XmlNode cnode in node.ChildNodes)
             {
+                if (cnode.NodeType != XmlNodeType.Element) continue;
+
                 var type = (MetaName)(uint)GetHash(cnode.Attributes["type"].Value);
                 var struc = Traverse(cnode, mb, type);
 
@@ -866,7 +871,8 @@ namespace CodeWalker.GameFiles
 
             if (node.InnerText != "")
             {
-                var split = Regex.Split(node.InnerText, @"[\s\r\n\t]");
+                var split = SplitStringArrayRegex().Split(node.InnerText);
+                data.EnsureCapacity(split.Length);
 
                 for (int i = 0; i < split.Length; i++)
                 {
@@ -888,7 +894,8 @@ namespace CodeWalker.GameFiles
 
             if (node.InnerText != "")
             {
-                var split = Regex.Split(node.InnerText, @"[\s\r\n\t]");
+                var split = SplitStringArrayRegex().Split(node.InnerText);
+                data.EnsureCapacity(split.Length);
 
                 for (int i = 0; i < split.Length; i++)
                 {
@@ -909,7 +916,8 @@ namespace CodeWalker.GameFiles
 
             if (node.InnerText != "")
             {
-                var split = Regex.Split(node.InnerText, @"[\s\r\n\t]");
+                var split = SplitStringArrayRegex().Split(node.InnerText);
+                data.EnsureCapacity(split.Length);
 
                 for (int i = 0; i < split.Length; i++)
                 {
@@ -930,7 +938,8 @@ namespace CodeWalker.GameFiles
 
             if(node.InnerText != "")
             {
-                var split = Regex.Split(node.InnerText, @"[\s\r\n\t]");
+                var split = SplitStringArrayRegex().Split(node.InnerText);
+                data.EnsureCapacity(split.Length);
 
                 for (int i = 0; i < split.Length; i++)
                 {
@@ -958,18 +967,19 @@ namespace CodeWalker.GameFiles
             var cnodes = node.SelectNodes("Item");
             if (cnodes.Count > 0)
             {
+                items.EnsureCapacity(cnodes.Count);
                 foreach (XmlNode cnode in cnodes)
                 {
                     var str = cnode.InnerText;
-                    var strs = str.Split(',');
+                    var strs = str.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                     if (strs.Length >= 3)
                     {
-                        x = FloatUtil.Parse(strs[0].Trim());
-                        y = FloatUtil.Parse(strs[1].Trim());
-                        z = FloatUtil.Parse(strs[2].Trim());
+                        x = FloatUtil.Parse(strs[0]);
+                        y = FloatUtil.Parse(strs[1]);
+                        z = FloatUtil.Parse(strs[2]);
                         if (strs.Length >= 4)
                         {
-                            w = FloatUtil.Parse(strs[3].Trim());
+                            w = FloatUtil.Parse(strs[3]);
                         }
                         var val = new Vector4(x, y, z, w);
                         items.Add(val);
@@ -979,12 +989,13 @@ namespace CodeWalker.GameFiles
             else
             {
                 var split = node.InnerText.Split('\n');// Regex.Split(node.InnerText, @"[\s\r\n\t]");
+                items.EnsureCapacity(split.Length);
 
                 for (int i = 0; i < split.Length; i++)
                 {
                     var s = split[i]?.Trim();
                     if (string.IsNullOrEmpty(s)) continue;
-                    var split2 = Regex.Split(s, @"[\s\t]");
+                    var split2 = Vector3SplitRegex().Split(s);
                     int c = 0;
                     x = 0f; y = 0f; z = 0f;
                     for (int n = 0; n < split2.Length; n++)
@@ -1014,10 +1025,11 @@ namespace CodeWalker.GameFiles
 
         private static Array_uint TraverseHashArray(XmlNode node, MetaBuilder mb)
         {
-            var items = new List<MetaHash>();
+            var items = new List<MetaHash>(node.ChildNodes.Count);
 
             foreach (XmlNode cnode in node.ChildNodes)
             {
+                if (cnode.NodeType != XmlNodeType.Element) continue;
                 var val = GetHash(cnode.InnerText);
                 items.Add(val);
             }
@@ -1027,53 +1039,52 @@ namespace CodeWalker.GameFiles
 
         private static void Write(int val, byte[] data, int offset)
         {
-            byte[] bytes = BitConverter.GetBytes(val);
-            Buffer.BlockCopy(bytes, 0, data, offset, sizeof(int));
+            MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<int>()), in val);
         }
 
         private static void Write(uint val, byte[] data, int offset)
         {
-            byte[] bytes = BitConverter.GetBytes(val);
-            Buffer.BlockCopy(bytes, 0, data, offset, sizeof(uint));
+            MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<uint>()), in val);
         }
 
         private static void Write(short val, byte[] data, int offset)
         {
-            byte[] bytes = BitConverter.GetBytes(val);
-            Buffer.BlockCopy(bytes, 0, data, offset, sizeof(short));
+            MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<short>()), in val);
         }
 
         private static void Write(ushort val, byte[] data, int offset)
         {
-            byte[] bytes = BitConverter.GetBytes(val);
-            Buffer.BlockCopy(bytes, 0, data, offset, sizeof(ushort));
+            MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<ushort>()), in val);
         }
 
         private static void Write(float val, byte[] data, int offset)
         {
-            byte[] bytes = BitConverter.GetBytes(val);
-            Buffer.BlockCopy(bytes, 0, data, offset, sizeof(float));
+            MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<float>()), in val);
         }
 
         public static MetaHash GetHash(string str)
         {
-            if (string.IsNullOrEmpty(str)) return 0;
+            if (string.IsNullOrEmpty(str))
+                return 0;
             if (str.StartsWith("hash_"))
             {
-                return (MetaHash) Convert.ToUInt32(str.Substring(5), 16);
+                return (MetaHash) uint.Parse(str.AsSpan(5), NumberStyles.HexNumber);
             }
             else
             {
-                JenkIndex.Ensure(str);
-                return JenkHash.GenHash(str);
+                var hash = JenkHash.GenHash(str);
+                JenkIndex.Ensure(str, hash);
+                return hash;
             }
         }
 
         private static XmlNode GetEntryNode(XmlNodeList nodes, MetaStructureEntryInfo_s entry)
         {
+            var needle = (uint)entry.EntryNameHash;
             foreach (XmlNode node in nodes)
             {
-                if (GetHash(node.Name) == (uint)entry.EntryNameHash)
+                if (node.NodeType != XmlNodeType.Element) continue;
+                if (GetHash(node.Name) == needle)
                 {
                     return node;
                 }
@@ -1166,14 +1177,15 @@ namespace CodeWalker.GameFiles
                 var inodes = vnode2.SelectNodes("Item");
                 if (inodes?.Count > 0)
                 {
-                    var vlist = new List<T>();
-                    foreach (XmlNode inode in inodes)
+                    var length = inodes.Count;
+                    var vlist = new T[length];
+                    for (int i = 0; i < length; i++)
                     {
                         var v = new T();
-                        v.ReadXml(inode);
-                        vlist.Add(v);
+                        v.ReadXml(inodes[i]);
+                        vlist[i] = v;
                     }
-                    return vlist.ToArray();
+                    return vlist;
                 }
             }
             return null;
@@ -1187,21 +1199,23 @@ namespace CodeWalker.GameFiles
                 var inodes = vnode2.SelectNodes("Item");
                 if (inodes?.Count > 0)
                 {
-                    var vlist = new List<T>();
-                    foreach (XmlNode inode in inodes)
+                    var length = inodes.Count;
+                    var vlist = new T[length];
+                    for (int i = 0; i < length; i++)
                     {
+                        var inode = inodes[i];
                         if (inode.HasChildNodes)
                         {
                             var v = new T();
                             v.ReadXml(inode);
-                            vlist.Add(v);
+                            vlist[i] = v;
                         }
                         else
                         {
-                            vlist.Add(default(T));
+                            vlist[i] = default;
                         }
                     }
-                    return vlist.ToArray();
+                    return vlist;
                 }
             }
             return null;
@@ -1234,17 +1248,22 @@ namespace CodeWalker.GameFiles
                 var inodes = vnode.SelectNodes("Item");
                 if (inodes?.Count > 0)
                 {
-                    var vlist = new List<string>();
-                    foreach (XmlNode inode in inodes)
+                    var length = inodes.Count;
+                    var vlist = new string[length];
+                    for (int i = 0; i < length; i++)
                     {
-                        vlist.Add(inode.InnerText);
+                        vlist[i] = inodes[i].InnerText;
                     }
-                    return vlist.ToArray();
+                    return vlist;
                 }
             }
             return null;
         }
 
+        [GeneratedRegex(@"[\s\r\n\t]")]
+        private static partial Regex SplitStringArrayRegex();
+        [GeneratedRegex(@"[\s\t]")]
+        private static partial Regex Vector3SplitRegex();
     }
 
     struct ArrayResults

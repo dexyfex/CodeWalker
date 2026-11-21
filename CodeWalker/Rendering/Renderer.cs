@@ -86,7 +86,7 @@ namespace CodeWalker.Rendering
 
         private List<YmapEntityDef> renderworldentities = new List<YmapEntityDef>(); //used when rendering world view.
         private List<RenderableEntity> renderworldrenderables = new List<RenderableEntity>();
-        private Dictionary<Archetype, Renderable> ArchetypeRenderables = new Dictionary<Archetype, Renderable>();
+        private Dictionary<BaseArchetype, Renderable> ArchetypeRenderables = new Dictionary<BaseArchetype, Renderable>();
         private Dictionary<YmapEntityDef, Renderable> RequiredParents = new Dictionary<YmapEntityDef, Renderable>();
         private List<YmapEntityDef> RenderEntities = new List<YmapEntityDef>();
 
@@ -333,6 +333,7 @@ namespace CodeWalker.Rendering
             renderableCache.RenderThreadSync();
         }
 
+        public EventWaitHandle[] waitHandles => renderableCache.waitHandles;
         public bool ContentThreadProc()
         {
             bool rcItemsPending = renderableCache.ContentThreadProc();
@@ -1696,7 +1697,7 @@ namespace CodeWalker.Rendering
                 {
                     CloudHatFragLayer layer = frag.Layers[i];
                     uint dhash = JenkHash.GenHash(layer.Filename.ToLowerInvariant());
-                    Archetype arch = gameFileCache.GetArchetype(dhash);
+                    BaseArchetype arch = gameFileCache.GetArchetype(dhash);
                     if (arch == null)
                     { continue; }
 
@@ -1846,11 +1847,7 @@ namespace CodeWalker.Rendering
         }
 
 
-
-
-
-
-        public void RenderWorld(Dictionary<MetaHash, YmapFile> renderworldVisibleYmapDict, IEnumerable<Entity> spaceEnts)
+        public void ClearRenderCache()
         {
             renderworldentities.Clear();
             renderworldrenderables.Clear();
@@ -1859,6 +1856,13 @@ namespace CodeWalker.Rendering
             ArchetypeRenderables.Clear();
             RequiredParents.Clear();
             RenderEntities.Clear();
+        }
+
+
+
+        public void RenderWorld(Dictionary<MetaHash, YmapFile> renderworldVisibleYmapDict, IEnumerable<Entity> spaceEnts)
+        {
+            ClearRenderCache();
 
             foreach (var ymap in renderworldVisibleYmapDict.Values)
             {
@@ -1894,7 +1898,7 @@ namespace CodeWalker.Rendering
 
                 if (ent.IsMlo)
                 {
-                    if (renderinteriors && (ent.MloInstance != null) && !MapViewEnabled) //render Mlo child entities...
+                    if (renderinteriors && (ent.MloInstance != null)) //render Mlo child entities...
                     {
                         VisibleMlos.Add(ent);
                         renderworldentities.Add(ent);//collisions rendering needs this
@@ -2278,6 +2282,7 @@ namespace CodeWalker.Rendering
         }
         private void RenderWorldAddInteriorEntities(YmapEntityDef ent)
         {
+            var cancull = !camera.IsMapView && !camera.IsOrthographic;//only frustum cull interior entities in perspective view
             if (ent?.MloInstance?.Entities != null)
             {
                 for (int j = 0; j < ent.MloInstance.Entities.Length; j++)
@@ -2288,7 +2293,7 @@ namespace CodeWalker.Rendering
 
                     intent.IsVisible = true;
 
-                    if (!camera.ViewFrustum.ContainsAABBNoClip(ref intent.BBCenter, ref intent.BBExtent))
+                    if (cancull && !camera.ViewFrustum.ContainsAABBNoClip(ref intent.BBCenter, ref intent.BBExtent))
                     {
                         continue; //frustum cull interior ents
                     }
@@ -2313,7 +2318,7 @@ namespace CodeWalker.Rendering
 
                         intent.IsVisible = true;
 
-                        if (!camera.ViewFrustum.ContainsAABBNoClip(ref intent.BBCenter, ref intent.BBExtent))
+                        if (cancull && !camera.ViewFrustum.ContainsAABBNoClip(ref intent.BBCenter, ref intent.BBExtent))
                         {
                             continue; //frustum cull interior ents
                         }
@@ -2422,7 +2427,7 @@ namespace CodeWalker.Rendering
 
             bool isshadowproxy = false;
             bool isreflproxy = false;
-            uint archflags = arch._BaseArchetypeDef.flags;
+            uint archflags = arch.BaseArchetypeDef.flags;
             if (arch.Type == MetaName.CTimeArchetypeDef)
             {
                 if (!(rendertimedents && (rendertimedentsalways || arch.IsActive(timeofday)))) return false;
@@ -2500,7 +2505,7 @@ namespace CodeWalker.Rendering
 
 
 
-        private Renderable GetArchetypeRenderable(Archetype arch)
+        private Renderable GetArchetypeRenderable(BaseArchetype arch)
         {
             if (arch == null) return null;
 
@@ -2543,7 +2548,7 @@ namespace CodeWalker.Rendering
                         var ent = ents[i];
                         if (renderchildents && ent.Children != null) continue;
                         //if (rootent.CEntityDef.parentIndex == -1) continue;
-                        Archetype arch = ent.Archetype;
+                        BaseArchetype arch = ent.Archetype;
                         if (arch != null)
                         {
                             bool timed = (arch.Type == MetaName.CTimeArchetypeDef);
@@ -2580,7 +2585,7 @@ namespace CodeWalker.Rendering
 
             ymap.EnsureChildYmaps(gameFileCache);
 
-            Archetype arch = entity.Archetype;
+            BaseArchetype arch = entity.Archetype;
             if (arch != null)
             {
                 bool timed = (arch.Type == MetaName.CTimeArchetypeDef);
@@ -2799,7 +2804,7 @@ namespace CodeWalker.Rendering
 
 
 
-        public bool RenderFragment(Archetype arch, YmapEntityDef ent, FragType f, uint txdhash = 0, ClipMapEntry animClip = null)
+        public bool RenderFragment(BaseArchetype arch, YmapEntityDef ent, FragType f, uint txdhash = 0, ClipMapEntry animClip = null)
         {
 
             RenderDrawable(f.Drawable, arch, ent, txdhash, null, null, animClip);
@@ -3072,7 +3077,7 @@ namespace CodeWalker.Rendering
             return true;
         }
 
-        public bool RenderArchetype(Archetype arche, YmapEntityDef entity, Renderable rndbl = null, bool cull = true, ClipMapEntry animClip = null)
+        public bool RenderArchetype(BaseArchetype arche, YmapEntityDef entity, Renderable rndbl = null, bool cull = true, ClipMapEntry animClip = null)
         {
             //enqueue a single archetype for rendering.
 
@@ -3173,7 +3178,7 @@ namespace CodeWalker.Rendering
             return res;
         }
 
-        public bool RenderDrawable(DrawableBase drawable, Archetype arche, YmapEntityDef entity, uint txdHash = 0, TextureDictionary txdExtra = null, Texture diffOverride = null, ClipMapEntry animClip = null, ClothInstance cloth = null, Expression expr = null)
+        public bool RenderDrawable(DrawableBase drawable, BaseArchetype arche, YmapEntityDef entity, uint txdHash = 0, TextureDictionary txdExtra = null, Texture diffOverride = null, ClipMapEntry animClip = null, ClothInstance cloth = null, Expression expr = null)
         {
             //enqueue a single drawable for rendering.
 
@@ -3204,7 +3209,7 @@ namespace CodeWalker.Rendering
             return RenderRenderable(rndbl, arche, entity);
         }
 
-        private bool RenderRenderable(Renderable rndbl, Archetype arche, YmapEntityDef entity)
+        private bool RenderRenderable(Renderable rndbl, BaseArchetype arche, YmapEntityDef entity)
         {
             //enqueue a single renderable for rendering.
 
@@ -3428,7 +3433,7 @@ namespace CodeWalker.Rendering
                     var modelset = stypes.GetVehicleModelSet(modelSetHash);
                     if ((modelset != null) && (modelset.Models != null) && (modelset.Models.Length > 0))
                     {
-                        carhash = JenkHash.GenHash(modelset.Models[0].NameLower);
+                        carhash = JenkHash.GenHashLower(modelset.Models[0].Name);
                     }
                 }
             }
@@ -3653,7 +3658,7 @@ namespace CodeWalker.Rendering
 
 
 
-        private Renderable TryGetRenderable(Archetype arche, DrawableBase drawable, uint txdHash = 0, TextureDictionary txdExtra = null, Texture diffOverride = null)
+        private Renderable TryGetRenderable(BaseArchetype arche, DrawableBase drawable, uint txdHash = 0, TextureDictionary txdExtra = null, Texture diffOverride = null)
         {
             if (drawable == null) return null;
             //BUG: only last texdict used!! needs to cache textures per archetype........
@@ -3717,8 +3722,8 @@ namespace CodeWalker.Rendering
                 tryGetRenderableHDtxds.Clear();
                 if (cacheHD && (arche != null)) //try get HD txd for the asset
                 {
-                    MetaHash hdtxd = gameFileCache.TryGetHDTextureHash(arche._BaseArchetypeDef.assetName);
-                    if (hdtxd != arche._BaseArchetypeDef.assetName)
+                    MetaHash hdtxd = gameFileCache.TryGetHDTextureHash(arche.BaseArchetypeDef.assetName);
+                    if (hdtxd != arche.BaseArchetypeDef.assetName)
                     {
                         var asshdytd = gameFileCache.GetYtd(hdtxd);
                         if (asshdytd != null)
@@ -3962,7 +3967,7 @@ namespace CodeWalker.Rendering
     public struct RenderedDrawable
     {
         public DrawableBase Drawable;
-        public Archetype Archetype;
+        public BaseArchetype Archetype;
         public YmapEntityDef Entity;
     }
     public struct RenderedBoundComposite

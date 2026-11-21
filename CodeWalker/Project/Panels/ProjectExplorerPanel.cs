@@ -3,20 +3,18 @@ using CodeWalker.World;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using WeifenLuo.WinFormsUI.Docking;
 
 namespace CodeWalker.Project.Panels
 {
     public partial class ProjectExplorerPanel : ProjectPanel
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectForm ProjectForm { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectFile CurrentProjectFile { get; set; }
 
         private bool inDoubleClick = false; //used in disabling double-click to expand tree nodes
@@ -1206,7 +1204,7 @@ namespace CodeWalker.Project.Panels
             }
             return null;
         }
-        public TreeNode FindArchetypeTreeNode(Archetype archetype)
+        public TreeNode FindArchetypeTreeNode(BaseArchetype archetype)
         {
             if (archetype == null) return null;
             var ytypnode = FindYtypTreeNode(archetype.Ytyp);
@@ -1815,7 +1813,7 @@ namespace CodeWalker.Project.Panels
                 }
             }
         }
-        public void TrySelectArchetypeTreeNode(Archetype archetype)
+        public void TrySelectArchetypeTreeNode(BaseArchetype archetype)
         {
             TreeNode archetypenode = FindArchetypeTreeNode(archetype);
             if (archetypenode != null)
@@ -2256,12 +2254,12 @@ namespace CodeWalker.Project.Panels
                 tn.Text = rel.RpfFileEntry?.Name ?? rel.Name;
             }
         }
-        public void UpdateArchetypeTreeNode(Archetype archetype)
+        public void UpdateArchetypeTreeNode(BaseArchetype archetype)
         {
             var tn = FindArchetypeTreeNode(archetype);
             if (tn != null)
             {
-                tn.Text = archetype._BaseArchetypeDef.ToString();
+                tn.Text = archetype.BaseArchetypeDef.ToString();
             }
         }
         public void UpdateEntityTreeNode(YmapEntityDef ent)
@@ -2502,7 +2500,7 @@ namespace CodeWalker.Project.Panels
                 tn.Parent.Nodes.Remove(tn);
             }
         }
-        public void RemoveArchetypeTreeNode(Archetype archetype)
+        public void RemoveArchetypeTreeNode(BaseArchetype archetype)
         {
             var tn = FindArchetypeTreeNode(archetype);
             if ((tn != null) && (tn.Parent != null))

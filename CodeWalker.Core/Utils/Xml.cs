@@ -1,6 +1,7 @@
 ﻿using SharpDX;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -9,7 +10,7 @@ using System.Xml;
 
 namespace CodeWalker
 {
-    public static class Xml
+    public static partial class Xml
     {
 
         public static string GetStringAttribute(XmlNode node, string attribute)
@@ -106,8 +107,10 @@ namespace CodeWalker
                 var uval = Convert.ToUInt32(substr, 16);
                 val = "Unk_" + uval.ToString();
             }
-            T enumval;
-            Enum.TryParse(val, out enumval);
+            if (!Enum.TryParse(val, out T enumval))
+            {
+                Trace.TraceError($"Failed to parse enum for {typeof(T).Name} with value {val}");
+            }
             return enumval;
         }
 
@@ -164,10 +167,10 @@ namespace CodeWalker
         {
             if (node == null) return 0;
             string val = node.SelectSingleNode(name)?.Attributes[attribute]?.InnerText;
-            float f;
-            FloatUtil.TryParse(val, out f);
+            _ = FloatUtil.TryParse(val, out var f);
             return f;
         }
+
         public static string GetChildStringAttribute(XmlNode node, string name, string attribute = "value")
         {
             if (node == null) return string.Empty;
@@ -254,19 +257,17 @@ namespace CodeWalker
 
         public static ushort[] GetRawUshortArray(XmlNode node)
         {
-            if (node == null) return new ushort[0];
-            var data = new List<ushort>();
-            var split = Regex.Split(node.InnerText, @"[\s\r\n\t]");
-            for (int i = 0; i < split.Length; i++)
+            if (node == null) return [];
+            var rawText = node.InnerText.AsSpan();
+            var data = new List<ushort>(rawText.Length / 4); // This is by all means a really rough approximation which "should" fit in most cases
+            foreach (var match in node.InnerText.AsSpan().SplitAny('\t', ' ', '\n', '\r'))
             {
-                if (!string.IsNullOrEmpty(split[i]))
-                {
-                    var str = split[i];
-                    if (string.IsNullOrEmpty(str)) continue;
-                    var val = (ushort)0;
-                    ushort.TryParse(str, out val);
-                    data.Add(val);
-                }
+                var value = rawText[match].Trim();
+                if (value.IsEmpty)
+                    continue;
+
+                _ = ushort.TryParse(value, out var val);
+                data.Add(val);
             }
             return data.ToArray();
         }
@@ -523,5 +524,7 @@ namespace CodeWalker
             return GetMatrix(cnode);
         }
 
+        [GeneratedRegex(@"[\s\r\n\t]")]
+        private static partial Regex ArrayRegex();
     }
 }

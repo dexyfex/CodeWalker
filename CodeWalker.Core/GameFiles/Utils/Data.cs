@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -26,9 +26,13 @@
 
 using SharpDX;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -70,27 +74,15 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Gets the length of the underlying stream.
         /// </summary>
-        public virtual long Length
-        {
-            get
-            {
-                return baseStream.Length;
-            }
-        }
+        public virtual long Length => baseStream.Length;
 
         /// <summary>
         /// Gets or sets the position within the underlying stream.
         /// </summary>
         public virtual long Position
         {
-            get
-            {
-                return baseStream.Position;
-            }
-            set
-            {
-                baseStream.Position = value;
-            }
+            get => baseStream.Position;
+            set => baseStream.Position = value;
         }
 
         /// <summary>
@@ -109,10 +101,10 @@ namespace CodeWalker.GameFiles
         protected virtual byte[] ReadFromStream(int count, bool ignoreEndianess = false)
         {
             var buffer = new byte[count];
-            baseStream.Read(buffer, 0, count);
+            baseStream.ReadExactly(buffer, 0, count);
 
             // handle endianess
-            if (!ignoreEndianess && (Endianess == Endianess.BigEndian))
+            if (!ignoreEndianess && Endianess == Endianess.BigEndian)
             {
                 Array.Reverse(buffer);
             }
@@ -120,12 +112,26 @@ namespace CodeWalker.GameFiles
             return buffer;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        protected virtual void ReadFromStream(Span<byte> buffer, bool ignoreEndianess = false)
+        {
+            baseStream.ReadExactly(buffer);
+
+            // handle endianess
+            if (!ignoreEndianess && (Endianess == Endianess.BigEndian))
+            {
+                buffer.Reverse();
+            }
+        }
+
         /// <summary>
         /// Reads a byte.
         /// </summary>
         public byte ReadByte()
         {
-            return ReadFromStream(1)[0];
+            Span<byte> buffer = stackalloc byte[1];
+            ReadFromStream(buffer, true);
+            return buffer[0];
         }
 
         /// <summary>
@@ -136,68 +142,84 @@ namespace CodeWalker.GameFiles
             return ReadFromStream(count, true);
         }
 
+        [SkipLocalsInit]
+        private T ReadPrimitiveType<T>() where T : struct
+        {
+            Span<byte> buffer = stackalloc byte[Marshal.SizeOf<T>()];
+            ReadFromStream(buffer);
+            return MemoryMarshal.Read<T>(buffer);
+        }
+
         /// <summary>
         /// Reads a signed 16-bit value.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public short ReadInt16()
         {
-            return BitConverter.ToInt16(ReadFromStream(2), 0);
+            return ReadPrimitiveType<short>();
         }
 
         /// <summary>
         /// Reads a signed 32-bit value.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int ReadInt32()
         {
-            return BitConverter.ToInt32(ReadFromStream(4), 0);
+            return ReadPrimitiveType<int>();
         }
 
         /// <summary>
         /// Reads a signed 64-bit value.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public long ReadInt64()
         {
-            return BitConverter.ToInt64(ReadFromStream(8), 0);
+            return ReadPrimitiveType<long>();
         }
 
         /// <summary>
         /// Reads an unsigned 16-bit value.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ushort ReadUInt16()
         {
-            return BitConverter.ToUInt16(ReadFromStream(2), 0);
+            return ReadPrimitiveType<ushort>();
         }
 
         /// <summary>
         /// Reads an unsigned 32-bit value.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public uint ReadUInt32()
         {
-            return BitConverter.ToUInt32(ReadFromStream(4), 0);
+            return ReadPrimitiveType<uint>();
         }
 
         /// <summary>
         /// Reads an unsigned 64-bit value.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ulong ReadUInt64()
         {
-            return BitConverter.ToUInt64(ReadFromStream(8), 0);
+            return ReadPrimitiveType<ulong>();
         }
 
         /// <summary>
         /// Reads a single precision floating point value.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float ReadSingle()
         {
-            return BitConverter.ToSingle(ReadFromStream(4), 0);
+            return ReadPrimitiveType<float>();
         }
 
         /// <summary>
         /// Reads a double precision floating point value.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public double ReadDouble()
         {
-            return BitConverter.ToDouble(ReadFromStream(8), 0);
+            return ReadPrimitiveType<double>();
         }
 
         /// <summary>
@@ -205,56 +227,60 @@ namespace CodeWalker.GameFiles
         /// </summary>
         public string ReadString()
         {
-            var bytes = new List<byte>();
-            var temp = ReadFromStream(1)[0];
+            Span<byte> buffer = stackalloc byte[1];
+            byte[] bytes = ArrayPool<byte>.Shared.Rent(128);
+            ReadFromStream(buffer, true);
+            var temp = buffer[0];
+            var length = 0;
             while (temp != 0)
             {
-                bytes.Add(temp);
-                temp = ReadFromStream(1)[0];
+                if (length >= bytes.Length)
+                {
+                    var newBytes = ArrayPool<byte>.Shared.Rent(bytes.Length * 2);
+                    bytes.CopyTo(newBytes.AsSpan());
+                    ArrayPool<byte>.Shared.Return(bytes);
+                    bytes = newBytes;
+                }
+                bytes[length] = temp;
+                ReadFromStream(buffer, true);
+                temp = buffer[0];
+                length++;
             }
 
-            return Encoding.UTF8.GetString(bytes.ToArray());
+            return Encoding.UTF8.GetString(bytes, 0, length);
         }
 
 
         public Vector3 ReadVector3()
         {
-            Vector3 v = new Vector3();
-            v.X = ReadSingle();
-            v.Y = ReadSingle();
-            v.Z = ReadSingle();
-            return v;
+            return new Vector3(ReadSingle(), ReadSingle(), ReadSingle());
         }
         public Vector4 ReadVector4()
         {
-            Vector4 v = new Vector4();
-            v.X = ReadSingle();
-            v.Y = ReadSingle();
-            v.Z = ReadSingle();
-            v.W = ReadSingle();
-            return v;
+            return new Vector4(ReadSingle(), ReadSingle(), ReadSingle(), ReadSingle());
         }
 
         public Matrix ReadMatrix()
         {
-            Matrix m = new Matrix();
-            m.M11 = ReadSingle();
-            m.M21 = ReadSingle();
-            m.M31 = ReadSingle();
-            m.M41 = ReadSingle();
-            m.M12 = ReadSingle();
-            m.M22 = ReadSingle();
-            m.M32 = ReadSingle();
-            m.M42 = ReadSingle();
-            m.M13 = ReadSingle();
-            m.M23 = ReadSingle();
-            m.M33 = ReadSingle();
-            m.M43 = ReadSingle();
-            m.M14 = ReadSingle();
-            m.M24 = ReadSingle();
-            m.M34 = ReadSingle();
-            m.M44 = ReadSingle();
-            return m;
+            return new Matrix
+            {
+                M11 = ReadSingle(),
+                M21 = ReadSingle(),
+                M31 = ReadSingle(),
+                M41 = ReadSingle(),
+                M12 = ReadSingle(),
+                M22 = ReadSingle(),
+                M32 = ReadSingle(),
+                M42 = ReadSingle(),
+                M13 = ReadSingle(),
+                M23 = ReadSingle(),
+                M33 = ReadSingle(),
+                M43 = ReadSingle(),
+                M14 = ReadSingle(),
+                M24 = ReadSingle(),
+                M34 = ReadSingle(),
+                M44 = ReadSingle()
+            };
         }
 
 

@@ -15,8 +15,14 @@ namespace CodeWalker.Project.Panels
     public partial class EditYndNodePanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YndNode CurrentPathNode { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YndLink CurrentPathLink { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YndFile CurrentYndFile { get; set; }
 
         private bool populatingui = false;
@@ -110,12 +116,12 @@ namespace CodeWalker.Project.Panels
 
                 if (PathNodesSpeedComboBox.Items.Count == 0)
                 {
-                    PathNodesSpeedComboBox.Items.AddRange(Enum.GetValues(typeof(YndNodeSpeed)).Cast<object>().ToArray());
+                    PathNodesSpeedComboBox.Items.AddRange(Enum.GetValues<YndNodeSpeed>().Cast<object>().ToArray());
                 }
 
                 if (PathNodeSpecialTypeComboBox.Items.Count == 0)
                 {
-                    PathNodeSpecialTypeComboBox.Items.AddRange(Enum.GetValues(typeof(YndNodeSpecialType)).Cast<object>().ToArray());
+                    PathNodeSpecialTypeComboBox.Items.AddRange(Enum.GetValues<YndNodeSpecialType>().Cast<object>().ToArray());
                 }
 
                 PathNodeSpecialTypeComboBox.SelectedItem = CurrentPathNode.Special;

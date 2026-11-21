@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +9,7 @@ using SharpDX;
 
 namespace CodeWalker.World
 {
-    public class Trains
+    public sealed class Trains
     {
         public volatile bool Inited = false;
         public GameFileCache GameFileCache;
@@ -49,7 +49,7 @@ namespace CodeWalker.World
 
     }
 
-    public class TrainTrack : BasePathData
+    public sealed class TrainTrack : BasePathData
     {
         public string filename { get; set; }
         public string trainConfigName { get; set; }
@@ -398,7 +398,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class TrainTrackNode : BasePathNode
+    public sealed class TrainTrackNode : BasePathNode
     {
         public Vector3 Position { get; set; }
         public int NodeType { get; set; }

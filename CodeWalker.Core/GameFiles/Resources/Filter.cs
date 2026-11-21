@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -32,7 +32,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FrameFilterDictionary : ResourceFileBase
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FrameFilterDictionary : ResourceFileBase
     {
         // pgDictionaryBase
         // pgDictionary<crFrameFilter>
@@ -49,7 +49,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -77,7 +77,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -90,11 +90,11 @@ namespace CodeWalker.GameFiles
             writer.WriteBlock(this.Filters);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x20, FilterNameHashes),
-                new Tuple<long, IResourceBlock>(0x30, Filters)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x20, FilterNameHashes),
+                new ValueTuple<long, IResourceBlock>(0x30, Filters)
             };
         }
 
@@ -190,7 +190,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -204,7 +204,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.VFT);
@@ -215,12 +215,12 @@ namespace CodeWalker.GameFiles
             writer.Write(this.Unknown_14h);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return Array.Empty<Tuple<long, IResourceBlock>>();
+            return [];
         }
 
-        public IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters)
+        public IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
         {
             reader.Position += 0x10;
             var type = reader.ReadUInt32();
@@ -326,7 +326,7 @@ namespace CodeWalker.GameFiles
             0x2D02EF8D
         };
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FrameFilterMultiWeight : FrameFilterBase
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FrameFilterMultiWeight : FrameFilterBase
     {
         // rage::crFrameFilterMultiWeight
         public override long BlockLength => 0x40;
@@ -343,7 +343,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
             // read structure data
@@ -355,7 +355,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
             // write structure data
@@ -364,11 +364,11 @@ namespace CodeWalker.GameFiles
             writer.Write(this.Unknown_38h);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x18, Entries),
-                new Tuple<long, IResourceBlock>(0x28, Weights)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x18, Entries),
+                new ValueTuple<long, IResourceBlock>(0x28, Weights)
             };
         }
 
@@ -428,14 +428,11 @@ namespace CodeWalker.GameFiles
             public ushort BoneId { get; set; } // rage::crId
             public uint WeightIndex { get; set; }
 
-            public override string ToString()
-            {
-                return BoneId + ", " + Track + ": " + WeightIndex;
-            }
+            public readonly override string ToString() => BoneId + ", " + Track + ": " + WeightIndex;
 
-            public uint GetSortKey() => (uint)(BoneId | (Track << 16));
+            public readonly uint GetSortKey() => (uint)(BoneId | (Track << 16));
 
-            public void WriteXml(StringBuilder sb, int indent)
+            public readonly void WriteXml(StringBuilder sb, int indent)
             {
                 YfdXml.ValueTag(sb, indent, "Track", Track.ToString());
                 YfdXml.ValueTag(sb, indent, "BoneId", BoneId.ToString());

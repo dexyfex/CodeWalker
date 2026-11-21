@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using SharpDX;
@@ -15,7 +16,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TC(typeof(EXP))] public class Meta : ResourceFileBase
+    [TC(typeof(EXP))] public sealed class Meta : ResourceFileBase
     {
         public override long BlockLength
         {
@@ -58,7 +59,7 @@ namespace CodeWalker.GameFiles
         private string_r NameBlock = null;
 
 
-#if DEBUG
+#if RESOURCE_ANALYZER
         public ResourceAnalyzer Analyzer { get; set; }
 #endif
 
@@ -66,7 +67,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -120,7 +121,7 @@ namespace CodeWalker.GameFiles
 
             //Strings = MetaTypes.GetStrings(this);
 
-#if DEBUG
+#if RESOURCE_ANALYZER
             EncryptedStrings = reader.ReadBlockAt<MetaEncryptedStringsBlock>((ulong)EncryptedStringsPointer);
 
             Analyzer = new ResourceAnalyzer(reader);
@@ -131,7 +132,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -176,7 +177,8 @@ namespace CodeWalker.GameFiles
         /// </summary>
         public override IResourceBlock[] GetReferences()
         {
-            var list = new List<IResourceBlock>(base.GetReferences());
+            var list = new List<IResourceBlock>(4);
+            list.AddRange(base.GetReferences());
             if ((StructureInfos != null) && (StructureInfos.Count > 0)) list.Add(StructureInfos);
             if ((EnumInfos != null) && (EnumInfos.Count > 0)) list.Add(EnumInfos);
             if ((DataBlocks != null) && (DataBlocks.Count > 0)) list.Add(DataBlocks);
@@ -188,26 +190,9 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-
-
-
-        public MetaDataBlock FindBlock(MetaName name)
+        public MetaDataBlock? GetRootBlock()
         {
-            if (DataBlocks == null) return null;
-            foreach (var block in DataBlocks)
-            {
-                if (block.StructureNameHash == name)
-                {
-                    return block;
-                }
-            }
-            return null;
-        }
-
-
-        public MetaDataBlock GetRootBlock()
-        {
-            MetaDataBlock block = null;
+            MetaDataBlock? block = null;
             var rootind = RootBlockIndex - 1;
             if ((rootind >= 0) && (rootind < DataBlocks.Count) && (DataBlocks.Data != null))
             {
@@ -215,20 +200,19 @@ namespace CodeWalker.GameFiles
             }
             return block;
         }
-        public MetaDataBlock GetBlock(int id)
+        public MetaDataBlock? GetBlock(int id)
         {
-            MetaDataBlock block = null;
             var ind = id - 1;
-            if ((ind >= 0) && (ind < DataBlocks.Count) && (DataBlocks.Data != null))
+            if (ind >= 0 && ind < DataBlocks.Count && DataBlocks.Data is not null)
             {
-                block = DataBlocks[ind];
+                return DataBlocks[ind];
             }
-            return block;
+            return null;
         }
 
     }
 
-    [TC(typeof(EXP))] public class MetaStructureInfo : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class MetaStructureInfo : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -267,7 +251,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.StructureNameHash = (MetaName)reader.ReadInt32();
@@ -287,7 +271,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             //this.EntriesPointer = this.Entries?.Position ?? 0; //TODO: fix
@@ -417,7 +401,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MetaEnumInfo : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class MetaEnumInfo : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -433,9 +417,9 @@ namespace CodeWalker.GameFiles
 
         // reference data
         //public ResourceSimpleArray<MetaEnumEntryInfo> Entries;
-        public MetaEnumEntryInfo_s[] Entries { get; private set; }
+        public MetaEnumEntryInfo_s[]? Entries { get; private set; }
 
-        private ResourceSystemStructBlock<MetaEnumEntryInfo_s> EntriesBlock = null;
+        private ResourceSystemStructBlock<MetaEnumEntryInfo_s>? EntriesBlock;
 
 
         public MetaEnumInfo()
@@ -451,7 +435,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.EnumNameHash = (MetaName)reader.ReadInt32();
@@ -472,7 +456,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             //this.EntriesPointer = this.Entries?.Position ?? 0; //TODO: fix
@@ -493,15 +477,10 @@ namespace CodeWalker.GameFiles
         /// </summary>
         public override IResourceBlock[] GetReferences()
         {
-            var list = new List<IResourceBlock>();
             //if (Entries != null) list.Add(Entries);
-            if (EntriesBlock == null)
-            {
-                EntriesBlock = new ResourceSystemStructBlock<MetaEnumEntryInfo_s>(Entries);
-            }
-            if (EntriesBlock != null) list.Add(EntriesBlock);
+            EntriesBlock ??= new ResourceSystemStructBlock<MetaEnumEntryInfo_s>(Entries);
 
-            return list.ToArray();
+            return [EntriesBlock];
         }
 
         public override string ToString()
@@ -510,30 +489,18 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public struct MetaEnumEntryInfo_s
+    [TC(typeof(EXP))] public readonly struct MetaEnumEntryInfo_s(MetaName nameHash, int value)
     {
         // structure data
-        public MetaName EntryNameHash { get; set; }
-        public int EntryValue { get; set; }
+        public MetaName EntryNameHash { get; init; } = nameHash;
+        public int EntryValue { get; init; } = value;
 
-        public MetaEnumEntryInfo_s(MetaName nameHash, int value)
-        {
-            EntryNameHash = nameHash;
-            EntryValue = value;
-        }
-
-        public override string ToString()
-        {
-            return EntryNameHash.ToString() + ": " + EntryValue.ToString();
-        }
+        public override string ToString() => $"{EntryNameHash}: {EntryValue}";
     }
 
-    [TC(typeof(EXP))] public class MetaDataBlock : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class MetaDataBlock : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 16; }
-        }
+        public override long BlockLength => 16;
 
         // structure data
         public MetaName StructureNameHash { get; set; }
@@ -541,13 +508,13 @@ namespace CodeWalker.GameFiles
         public long DataPointer { get; private set; }
 
         // reference data
-        public byte[] Data { get; set; }
-        private ResourceSystemDataBlock DataBlock = null;
+        public byte[]? Data { get; set; }
+        private ResourceSystemDataBlock? DataBlock;
 
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.StructureNameHash = (MetaName)reader.ReadInt32();
@@ -562,7 +529,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.DataLength = this.Data?.Length ?? 0;
@@ -590,14 +557,11 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override string ToString()
-        {
-            return StructureNameHash.ToString() + ": " + DataPointer.ToString() + " (" + DataLength.ToString() + ")";
-        }
+        public override string ToString() => $"{StructureNameHash}: {DataPointer} ({DataLength})";
     }
 
 
-    [TC(typeof(EXP))] public class MetaEncryptedStringsBlock : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class MetaEncryptedStringsBlock : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -614,7 +578,7 @@ namespace CodeWalker.GameFiles
         //public string[] TestStrings { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             Count = MetaTypes.SwapBytes(reader.ReadUInt32()); //okay. so this is big endian
             EncryptedData = reader.ReadBytes((int)Count);
@@ -634,7 +598,7 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             throw new NotImplementedException();
         }
@@ -671,10 +635,7 @@ namespace CodeWalker.GameFiles
             Count2 = MetaTypes.SwapBytes(Count2);
             Unk1 = MetaTypes.SwapBytes(Unk1);
         }
-        public override string ToString()
-        {
-            return "Array_StructurePointer: " + PointerDataIndex.ToString() + " (" + Count1.ToString() + "/" + Count2.ToString() + ")";
-        }
+        public override string ToString() => $"Array_StructurePointer: {PointerDataIndex} ({Count1}/{Count2})";
     }
     [TC(typeof(EXP))] public struct Array_Structure //16 bytes - pointer for a structure array
     {
@@ -713,10 +674,7 @@ namespace CodeWalker.GameFiles
             Unk1 = MetaTypes.SwapBytes(Unk1);
             return this;
         }
-        public override string ToString()
-        {
-            return "Array_Structure: " + PointerDataIndex.ToString() + " (" + Count1.ToString() + "/" + Count2.ToString() + ")";
-        }
+        public override string ToString() => $"{nameof(Array_Structure)}: {PointerDataIndex} ({Count1}/{Count2})";
     }
     [TC(typeof(EXP))] public struct Array_uint //16 bytes - pointer for a uint array
     {
@@ -753,10 +711,7 @@ namespace CodeWalker.GameFiles
             Count2 = MetaTypes.SwapBytes(Count2);
             Unk1 = MetaTypes.SwapBytes(Unk1);
         }
-        public override string ToString()
-        {
-            return "Array_uint: " + PointerDataIndex.ToString() + " (" + Count1.ToString() + "/" + Count2.ToString() + ")";
-        }
+        public override string ToString() => $"{nameof(Array_uint)}: {PointerDataIndex} ({Count1}/{Count2})";
     }
     [TC(typeof(EXP))] public struct Array_ushort //16 bytes - pointer for a ushort array
     {
@@ -793,10 +748,7 @@ namespace CodeWalker.GameFiles
             Count2 = MetaTypes.SwapBytes(Count2);
             Unk1 = MetaTypes.SwapBytes(Unk1);
         }
-        public override string ToString()
-        {
-            return "Array_ushort: " + PointerDataIndex.ToString() + " (" + Count1.ToString() + "/" + Count2.ToString() + ")";
-        }
+        public override string ToString() => $"{nameof(Array_ushort)}: {PointerDataIndex} ({Count1}/{Count2})";
     }
     [TC(typeof(EXP))] public struct Array_byte //16 bytes - pointer for a byte array
     {
@@ -832,10 +784,7 @@ namespace CodeWalker.GameFiles
             Count2 = MetaTypes.SwapBytes(Count2);
             Unk1 = MetaTypes.SwapBytes(Unk1);
         }
-        public override string ToString()
-        {
-            return "Array_byte: " + PointerDataIndex.ToString() + " (" + Count1.ToString() + "/" + Count2.ToString() + ")";
-        }
+        public override string ToString() => $"{nameof(Array_byte)}: {PointerDataIndex} ({Count1}/{Count2})";
     }
     [TC(typeof(EXP))] public struct Array_float //16 bytes - pointer for a float array
     {
@@ -871,10 +820,7 @@ namespace CodeWalker.GameFiles
             Count2 = MetaTypes.SwapBytes(Count2);
             Unk1 = MetaTypes.SwapBytes(Unk1);
         }
-        public override string ToString()
-        {
-            return "Array_float: " + PointerDataIndex.ToString() + " (" + Count1.ToString() + "/" + Count2.ToString() + ")";
-        }
+        public override string ToString() => $"{nameof(Array_float)}: {PointerDataIndex} ({Count1}/{Count2})";
     }
     [TC(typeof(EXP))] public struct Array_Vector3 //16 bytes - pointer for a Vector3 array
     {
@@ -910,10 +856,7 @@ namespace CodeWalker.GameFiles
             Count2 = MetaTypes.SwapBytes(Count2);
             Unk1 = MetaTypes.SwapBytes(Unk1);
         }
-        public override string ToString()
-        {
-            return "Array_Vector3: " + PointerDataIndex.ToString() + " (" + Count1.ToString() + "/" + Count2.ToString() + ")";
-        }
+        public override string ToString() => $"{nameof(Array_Vector3)}: {PointerDataIndex} ({Count1}/{Count2})";
     }
     [TC(typeof(EXP))] public struct CharPointer //16 bytes - pointer for a char array
     {
@@ -949,10 +892,7 @@ namespace CodeWalker.GameFiles
             Count2 = MetaTypes.SwapBytes(Count2);
             Unk1 = MetaTypes.SwapBytes(Unk1);
         }
-        public override string ToString()
-        {
-            return "CharPointer: " + Pointer.ToString() + " (" + Count1.ToString() + "/" + Count2.ToString() + ")";
-        }
+        public override string ToString() => $"{nameof(CharPointer)}: {Pointer} ({Count1}/{Count2})";
     }
     [TC(typeof(EXP))] public struct DataBlockPointer //8 bytes - pointer to data block
     {
@@ -987,10 +927,7 @@ namespace CodeWalker.GameFiles
         {
             return new Vector3(u0, u1, u2);
         }
-        public override string ToString()
-        {
-            return u0.ToString() + ", " + u1.ToString() + ", " + u2.ToString();
-        }
+        public override string ToString() => $"{u0}, {u1}, {u2}";
     }
     [TC(typeof(EXP))] public struct ArrayOfBytes3 //array of 3 bytes
     {
@@ -999,10 +936,7 @@ namespace CodeWalker.GameFiles
         {
             return new[] { b0, b1, b2 };
         }
-        public override string ToString()
-        {
-            return b0.ToString() + ", " + b1.ToString() + ", " + b2.ToString();
-        }
+        public override string ToString() => $"{b0}, {b1}, {b2}";
     }
     [TC(typeof(EXP))] public struct ArrayOfBytes4 //array of 4 bytes
     {
@@ -1011,17 +945,14 @@ namespace CodeWalker.GameFiles
         {
             return new[] { b0, b1, b2, b3 };
         }
-        public override string ToString()
-        {
-            return b0.ToString() + ", " + b1.ToString() + ", " + b2.ToString() + ", " + b3.ToString();
-        }
+        public override string ToString() => $"{b0}, {b1}, {b2}, {b3}";
     }
     [TC(typeof(EXP))] public struct ArrayOfBytes5 //array of 5 bytes
     {
         public byte b0, b1, b2, b3, b4;
         public byte[] GetArray()
         {
-            return new[] { b0, b1, b2, b3, b4 };
+            return [b0, b1, b2, b3, b4];
         }
     }
     [TC(typeof(EXP))] public struct ArrayOfFloats5
@@ -1029,7 +960,7 @@ namespace CodeWalker.GameFiles
         public float f0, f1, f2, f3, f4;
         public float[] GetArray()
         {
-            return new[] { f0, f1, f2, f3, f4 };
+            return [f0, f1, f2, f3, f4];
         }
     }
     [TC(typeof(EXP))] public struct ArrayOfBytes6 //array of 6 bytes
@@ -1037,7 +968,7 @@ namespace CodeWalker.GameFiles
         public byte b0, b1, b2, b3, b4, b5;
         public byte[] GetArray()
         {
-            return new[] { b0, b1, b2, b3, b4, b5 };
+            return [b0, b1, b2, b3, b4, b5];
         }
     }
     [TC(typeof(EXP))] public struct ArrayOfBytes12 //array of 12 bytes
@@ -1045,7 +976,7 @@ namespace CodeWalker.GameFiles
         public byte b00, b01, b02, b03, b04, b05, b06, b07, b08, b09, b10, b11;
         public byte[] GetArray()
         {
-            return new[] { b00, b01, b02, b03, b04, b05, b06, b07, b08, b09, b10, b11 };
+            return [b00, b01, b02, b03, b04, b05, b06, b07, b08, b09, b10, b11];
         }
     }
     [TC(typeof(EXP))] public struct ArrayOfChars64 //array of 64 chars (bytes)
@@ -1055,22 +986,13 @@ namespace CodeWalker.GameFiles
             b20, b21, b22, b23, b24, b25, b26, b27, b28, b29, b30, b31, b32, b33, b34, b35, b36, b37, b38, b39,
             b40, b41, b42, b43, b44, b45, b46, b47, b48, b49, b50, b51, b52, b53, b54, b55, b56, b57, b58, b59,
             b60, b61, b62, b63;
-        public override string ToString()
+        //null-terminated, one byte per char (Latin1, same as casting each byte to char)
+        public readonly override string ToString()
         {
-            byte[] bytes =
-            {
-                b00, b01, b02, b03, b04, b05, b06, b07, b08, b09, b10, b11, b12, b13, b14, b15, b16, b17, b18, b19,
-                b20, b21, b22, b23, b24, b25, b26, b27, b28, b29, b30, b31, b32, b33, b34, b35, b36, b37, b38, b39,
-                b40, b41, b42, b43, b44, b45, b46, b47, b48, b49, b50, b51, b52, b53, b54, b55, b56, b57, b58, b59,
-                b60, b61, b62, b63
-            };
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < bytes.Length; i++)
-            {
-                if (bytes[i] == 0) break;
-                sb.Append((char)bytes[i]);
-            }
-            return sb.ToString();
+            //view the 64 sequential byte fields in place, rather than copying them out one by one
+            var bytes = MemoryMarshal.CreateReadOnlySpan(in b00, 64);
+            int end = bytes.IndexOf((byte)0);
+            return Encoding.Latin1.GetString(end < 0 ? bytes : bytes[..end]);
         }
     }
 
@@ -1080,10 +1002,7 @@ namespace CodeWalker.GameFiles
         public float y { get; set; } //4   4: Float: 0: y
         public float z { get; set; } //8   8: Float: 0: z
 
-        public override string ToString()
-        {
-            return x.ToString() + ", " + y.ToString() + ", " + z.ToString();
-        }
+        public override string ToString() => $"{x}, {y}, {z}";
 
         public MetaVECTOR3(Vector3 v)
         {
@@ -1102,19 +1021,16 @@ namespace CodeWalker.GameFiles
     {
         public ulong Pointer { get; set; }
 
-        public int BlockIndex { get { return BlockID - 1; } }
-        public int BlockID { get { return (int)(Pointer & 0xFFF); } set { Pointer = (Pointer & 0xFFFFF000) + ((uint)value & 0xFFF); } }
-        public int Offset { get { return (int)((Pointer >> 12) & 0xFFFFF); } set { Pointer = (Pointer & 0xFFF) + (((uint)value << 12) & 0xFFFFF000); } }
+        public readonly int BlockIndex => BlockID - 1;
+        public int BlockID { readonly get { return (int)(Pointer & 0xFFF); } set { Pointer = (Pointer & 0xFFFFF000) + ((uint)value & 0xFFF); } }
+        public int Offset { readonly get { return (int)((Pointer >> 12) & 0xFFFFF); } set { Pointer = (Pointer & 0xFFF) + (((uint)value << 12) & 0xFFFFF000); } }
 
         public MetaPOINTER(int blockID, int itemOffset)
         {
             Pointer = (((uint)itemOffset << 12) & 0xFFFFF000) + ((uint)blockID & 0xFFF);
         }
 
-        public override string ToString()
-        {
-            return BlockID.ToString() + ", " + Offset.ToString();
-        }
+        public readonly override string ToString() => $"{BlockID}, {Offset}";
     }
 
 
@@ -1130,36 +1046,15 @@ namespace CodeWalker.GameFiles
     {
         public uint Hash { get; set; }
 
-        public string Hex
-        {
-            get
-            {
-                return Hash.ToString("X").PadLeft(8, '0');
-            }
-        }
+        public string Hex => Hash.ToString("X").PadLeft(8, '0');
 
-        public float Float
-        {
-            get
-            {
-                return MetaTypes.ConvertData<float>(MetaTypes.ConvertToBytes(Hash));
-            }
-        }
+        public float Float => MetaTypes.ConvertData<float>(MetaTypes.ConvertToBytes(Hash));
 
-        public short Short1
-        {
-            get
-            {
-                return (short)(Hash & 0xFFFF);
-            }
-        }
-        public short Short2
-        {
-            get
-            {
-                return (short)((Hash >> 16) & 0xFFFF);
-            }
-        }
+        public short Short1 => (short)(Hash & 0xFFFF);
+
+        public short Short2 => (short)((Hash >> 16) & 0xFFFF);
+
+        public readonly int Int1 => (int)Hash;
 
 
         public MetaHash(uint h) { Hash = h; }
@@ -1167,14 +1062,16 @@ namespace CodeWalker.GameFiles
         public override string ToString()
         {
             var str = JenkIndex.TryGetString(Hash);
-            if (!string.IsNullOrEmpty(str)) return str;
-            if (MetaNames.TryGetString(Hash, out str)) return str;
+            if (!string.IsNullOrEmpty(str) || MetaNames.TryGetString(Hash, out str))
+                return str;
+            
             return GlobalText.GetString(Hash);
         }
 
         public string ToCleanString()
         {
-            if (Hash == 0) return string.Empty;
+            if (Hash == 0)
+                return string.Empty;
             return ToString();
         }
 
@@ -1190,35 +1087,18 @@ namespace CodeWalker.GameFiles
     }
 
     
-    [TC(typeof(EXP))] public struct TextHash
+    [TC(typeof(EXP))]
+    public readonly struct TextHash(uint h)
     {
-        public uint Hash { get; set; }
+        public uint Hash { get; init; } = h;
 
-        public string Hex
-        {
-            get
-            {
-                return Hash.ToString("X");
-            }
-        }
+        public string Hex => Hash.ToString("X");
 
-        public TextHash(uint h) { Hash = h; }
+        public override string ToString() => GlobalText.GetString(Hash);
+        
+        public static implicit operator uint(TextHash h) => h.Hash; //implicit conversion
 
-        public override string ToString()
-        {
-            return GlobalText.GetString(Hash);
-        }
-
-
-        public static implicit operator uint(TextHash h)
-        {
-            return h.Hash;  //implicit conversion
-        }
-
-        public static implicit operator TextHash(uint v)
-        {
-            return new TextHash(v);
-        }
+        public static implicit operator TextHash(uint v) => new(v);
     }
 
 

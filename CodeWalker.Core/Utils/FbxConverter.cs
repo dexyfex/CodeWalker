@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections;
@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker
 {
-    public class FbxConverter
+    public sealed class FbxConverter
     {
         public bool InvertTexcoordV { get; set; } = true;
 
@@ -905,7 +905,7 @@ namespace CodeWalker
     }
 
 
-    public class FbxModel
+    public sealed class FbxModel
     {
         public string Name { get; set; }
         public FbxNode Node { get; set; }
@@ -917,13 +917,13 @@ namespace CodeWalker
         }
     }
 
-    public class FbxPolygon
+    public sealed class FbxPolygon
     {
         public FbxVertex[] Vertices { get; set; }
         public FbxNode[] Materials { get; set; }
     }
 
-    public class FbxVertex : IEquatable<FbxVertex>
+    public sealed class FbxVertex : IEquatable<FbxVertex>
     {
         public Vector3 Position { get; set; }
         public Vector3[] Normals { get; set; }
@@ -958,7 +958,7 @@ namespace CodeWalker
 
 
         }
-        private void WriteBytes<T>(T val, int offset) where T : struct
+        private void WriteBytes<T>(T val, int offset) where T : unmanaged
         {
             var data = MetaTypes.ConvertToBytes(val);
             for (int i = 0; i < data.Length; i++)

@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System.IO;
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
@@ -7,7 +7,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    public class YpdbFile : GameFile, PackedFile
+    public sealed class YpdbFile : GameFile, PackedFile
     {
         public int SerializerVersion { get; set; } // 2
         public int PoseMatcherVersion { get; set; } // 0
@@ -167,7 +167,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class PoseMatcherMatchSample : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class PoseMatcherMatchSample : IMetaXmlItem
     {
         // rage::crPoseMatcherData::MatchSample
         public MetaHash ClipSet { get; set; } // from clip_sets.ymt/xml
@@ -232,7 +232,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class PoseMatcherPointCloud
+    [TC(typeof(EXP))] public sealed class PoseMatcherPointCloud
     {
         // rage::crpmPointCloud
         public int PointsCount { get; set; }
@@ -321,7 +321,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class PoseMatcherWeightSet
+    [TC(typeof(EXP))] public sealed class PoseMatcherWeightSet
     {
         // rage::crWeightSet
         public int WeightsCount { get; set; }
@@ -364,7 +364,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class YpdbXml : MetaXmlBase
+    public sealed class YpdbXml : MetaXmlBase
     {
 
         public static string GetXml(YpdbFile ypdb)
@@ -388,7 +388,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlYpdb
+    public sealed class XmlYpdb
     {
 
         public static YpdbFile GetYpdb(string xml)

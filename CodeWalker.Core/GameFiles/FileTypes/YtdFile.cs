@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -10,7 +10,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YtdFile : GameFile, PackedFile
+    public sealed class YtdFile : GameFile, PackedFile
     {
         public TextureDictionary TextureDict { get; set; }
 
@@ -27,7 +27,7 @@ namespace CodeWalker.GameFiles
         {
             //direct load from a raw, compressed ytd file
 
-            RpfFile.LoadResourceFile(this, data, 13);
+            RpfFile.LoadResourceFile(this, data, (uint)GetVersion(RpfManager.IsGen9));
 
             Loaded = true;
         }
@@ -44,6 +44,20 @@ namespace CodeWalker.GameFiles
             }
 
             ResourceDataReader rd = new ResourceDataReader(resentry, data);
+            
+            if (rd.IsGen9)
+            {
+                switch (resentry.Version)
+                {
+                    case 5:
+                        break;
+                    case 13:
+                        rd.IsGen9 = false;
+                        break;
+                    default:
+                        break;
+                }
+            }
 
 
             TextureDict = rd.ReadBlock<TextureDictionary>();
@@ -54,23 +68,35 @@ namespace CodeWalker.GameFiles
             //    MemoryUsage += TextureDict.MemoryUsage;
             //}
 
+            //var analyzer = new ResourceAnalyzer(rd);
+
         }
 
 
         public byte[] Save()
         {
-            byte[] data = ResourceBuilder.Build(TextureDict, 13); //ytd is type/version 13...
+            var gen9 = RpfManager.IsGen9;
+            if (gen9)
+            {
+                TextureDict?.EnsureGen9();
+            }
+
+            byte[] data = ResourceBuilder.Build(TextureDict, GetVersion(gen9), true, gen9);
 
             return data;
         }
 
+        public int GetVersion(bool gen9)
+        {
+            return gen9 ? 5 : 13;
+        }
 
     }
 
 
 
 
-    public class YtdXml : MetaXmlBase
+    public sealed class YtdXml : MetaXmlBase
     {
 
         public static string GetXml(YtdFile ytd, string outputFolder = "")
@@ -88,7 +114,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlYtd
+    public sealed class XmlYtd
     {
 
         public static YtdFile GetYtd(string xml, string inputFolder = "")

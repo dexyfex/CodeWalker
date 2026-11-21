@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,7 +7,7 @@ using SharpDX;
 
 namespace CodeWalker.GameFiles
 {
-    public class MetaBuilder
+    public sealed class MetaBuilder
     {
 
         List<MetaBuilderBlock> Blocks = new List<MetaBuilderBlock>();
@@ -38,7 +38,7 @@ namespace CodeWalker.GameFiles
             return b;
         }
 
-        public MetaBuilderPointer AddItem<T>(MetaName type, T item) where T : struct
+        public MetaBuilderPointer AddItem<T>(MetaName type, T item) where T : unmanaged
         {
             byte[] data = MetaTypes.ConvertToBytes(item);
             return AddItem(type, data);
@@ -63,7 +63,7 @@ namespace CodeWalker.GameFiles
             return r;
         }
 
-        public MetaBuilderPointer AddItemArray<T>(MetaName type, T[] items) where T : struct
+        public MetaBuilderPointer AddItemArray<T>(MetaName type, T[] items) where T : unmanaged
         {
             byte[] data = MetaTypes.ConvertArrayToBytes(items);
             return AddItemArray(type, data, items.Length);
@@ -107,7 +107,7 @@ namespace CodeWalker.GameFiles
             return r;
         }
 
-        public MetaPOINTER AddItemPtr<T>(MetaName type, T item) where T : struct //helper method for AddItem<T>
+        public MetaPOINTER AddItemPtr<T>(MetaName type, T item) where T : unmanaged //helper method for AddItem<T>
         {
             var ptr = AddItem(type, item);
             return new MetaPOINTER(ptr.BlockID, ptr.Offset);
@@ -119,7 +119,7 @@ namespace CodeWalker.GameFiles
             return new MetaPOINTER(ptr.BlockID, ptr.Offset);
         }
 
-        public Array_Structure AddItemArrayPtr<T>(MetaName type, T[] items) where T : struct //helper method for AddItemArray<T>
+        public Array_Structure AddItemArrayPtr<T>(MetaName type, T[] items) where T : unmanaged //helper method for AddItemArray<T>
         {
             if ((items == null) || (items.Length == 0)) return new Array_Structure();
             var ptr = AddItemArray(type, items);
@@ -213,7 +213,7 @@ namespace CodeWalker.GameFiles
             return sp;
         }
 
-        public Array_StructurePointer AddItemPointerArrayPtr<T>(MetaName type, T[] items) where T : struct
+        public Array_StructurePointer AddItemPointerArrayPtr<T>(MetaName type, T[] items) where T : unmanaged
         {
             //helper method for creating a pointer array
             if ((items == null) || (items.Length == 0)) return new Array_StructurePointer();
@@ -404,7 +404,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class MetaBuilderBlock
+    public sealed class MetaBuilderBlock
     {
         public MetaName StructureNameHash { get; set; }
         public List<byte[]> Items { get; set; } = new List<byte[]>();

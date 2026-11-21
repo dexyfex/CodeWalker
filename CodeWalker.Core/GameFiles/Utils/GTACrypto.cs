@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -22,16 +22,22 @@
 
 //shamelessly stolen
 
+using CommunityToolkit.HighPerformance;
+using CommunityToolkit.HighPerformance.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace CodeWalker.GameFiles
 {
-    public class GTACrypto
+    public sealed class GTACrypto
     {
 
 
@@ -107,146 +113,128 @@ namespace CodeWalker.GameFiles
             return DecryptNG(data, key);
         }
 
-        public static byte[] DecryptNG(byte[] data, byte[] key)
+        private readonly struct DecryptNGAction : IAction
         {
-            var decryptedData = new byte[data.Length];
+            private readonly byte[] data;
+            private readonly byte[] key;
 
-            var keyuints = new uint[key.Length / 4];
-            Buffer.BlockCopy(key, 0, keyuints, 0, key.Length);
-
-            for (int blockIndex = 0; blockIndex < data.Length / 16; blockIndex++)
+            public DecryptNGAction(byte[] array, byte[] key)
             {
-                var encryptedBlock = new byte[16];
-                Array.Copy(data, 16 * blockIndex, encryptedBlock, 0, 16);
-                var decryptedBlock = DecryptNGBlock(encryptedBlock, keyuints);
-                Array.Copy(decryptedBlock, 0, decryptedData, 16 * blockIndex, 16);
+                this.data = array;
+                this.key = key;
             }
 
-            if (data.Length % 16 != 0)
+            public void Invoke(int blockIndex)
             {
-                var left = data.Length % 16;
-                Buffer.BlockCopy(data, data.Length - left, decryptedData, data.Length - left, left);
-            }
+                var keyuints = MemoryMarshal.Cast<byte, uint>(key);
 
-            return decryptedData;
+                DecryptNGBlock(data.AsSpan(16 * blockIndex, 16), keyuints);
+            }
         }
 
-        public static byte[] DecryptNGBlock(byte[] data, uint[] key)
+        public static byte[] DecryptNG(byte[] data, byte[] key)
         {
-            var buffer = data;
+            //var decryptedData = new byte[data.Length];
 
+            var keyuints = MemoryMarshal.Cast<byte, uint>(key);
+
+            ParallelHelper.For(0, data.Length / 16, new DecryptNGAction(data, key));
+            //Span<byte> block = stackalloc byte[16];
+            //for (int blockIndex = 0; blockIndex < data.Length / 16; blockIndex++)
+            //{
+            //    data.Slice(16 * blockIndex, 16).CopyTo(block);
+
+            //    DecryptNGBlock(block, keyuints);
+            //    block.CopyTo(decryptedData.AsSpan(16 * blockIndex));
+            //}
+
+            //if (data.Length % 16 != 0)
+            //{
+            //    var left = data.Length % 16;
+            //    data.AsSpan(data.Length - left).CopyTo(decryptedData.AsSpan(data.Length - left));
+            //}
+
+            return data;
+        }
+
+        public static void DecryptNGBlock(Span<byte> data, ReadOnlySpan<uint> key)
+        {
             // prepare key...
-            var subKeys = new uint[17][];
-            for (int i = 0; i < 17; i++)
-            {
-                subKeys[i] = new uint[4];
-                subKeys[i][0] = key[4 * i + 0];
-                subKeys[i][1] = key[4 * i + 1];
-                subKeys[i][2] = key[4 * i + 2];
-                subKeys[i][3] = key[4 * i + 3];
-            }
+            //var subKeys = new uint[17][];
+            //for (int i = 0; i < 17; i++)
+            //{
+            //    subKeys[i] = new uint[4];
+            //    subKeys[i][0] = key[4 * i + 0];
+            //    subKeys[i][1] = key[4 * i + 1];
+            //    subKeys[i][2] = key[4 * i + 2];
+            //    subKeys[i][3] = key[4 * i + 3];
+            //}
 
-            buffer = DecryptNGRoundA(buffer, subKeys[0], GTA5Keys.PC_NG_DECRYPT_TABLES[0]);
-            buffer = DecryptNGRoundA(buffer, subKeys[1], GTA5Keys.PC_NG_DECRYPT_TABLES[1]);
+            DecryptNGRoundA(data, key.Slice(0, 4), GTA5Keys.PC_NG_DECRYPT_TABLES[0]);
+            DecryptNGRoundA(data, key.Slice(4, 4), GTA5Keys.PC_NG_DECRYPT_TABLES[1]);
             for (int k = 2; k <= 15; k++)
-                buffer = DecryptNGRoundB(buffer, subKeys[k], GTA5Keys.PC_NG_DECRYPT_TABLES[k]);
-            buffer = DecryptNGRoundA(buffer, subKeys[16], GTA5Keys.PC_NG_DECRYPT_TABLES[16]);
-
-            return buffer;
+                DecryptNGRoundB(data, key.Slice(k * 4, 4), GTA5Keys.PC_NG_DECRYPT_TABLES[k]);
+            DecryptNGRoundA(data, key.Slice(16 * 4, 4), GTA5Keys.PC_NG_DECRYPT_TABLES[16]);
         }
 
 
         // round 1,2,16
-        public static byte[] DecryptNGRoundA(byte[] data, uint[] key, uint[][] table)
+        public static void DecryptNGRoundA(Span<byte> data, ReadOnlySpan<uint> key, uint[][] table)
         {
-            var x1 =
+            var vec = Vector128.Create(
                 table[0][data[0]] ^
                 table[1][data[1]] ^
                 table[2][data[2]] ^
                 table[3][data[3]] ^
-                key[0];
-            var x2 =
+                key[0],
                 table[4][data[4]] ^
                 table[5][data[5]] ^
                 table[6][data[6]] ^
                 table[7][data[7]] ^
-                key[1];
-            var x3 =
+                key[1],
                 table[8][data[8]] ^
                 table[9][data[9]] ^
                 table[10][data[10]] ^
                 table[11][data[11]] ^
-                key[2];
-            var x4 =
+                key[2],
                 table[12][data[12]] ^
                 table[13][data[13]] ^
                 table[14][data[14]] ^
                 table[15][data[15]] ^
-                key[3];
+                key[3]);
 
-            var result = new byte[16];
-            Array.Copy(BitConverter.GetBytes(x1), 0, result, 0, 4);
-            Array.Copy(BitConverter.GetBytes(x2), 0, result, 4, 4);
-            Array.Copy(BitConverter.GetBytes(x3), 0, result, 8, 4);
-            Array.Copy(BitConverter.GetBytes(x4), 0, result, 12, 4);
-            return result;
+            Unsafe.WriteUnaligned(ref data[0], vec);
         }
 
 
 
         // round 3-15
-        public static byte[] DecryptNGRoundB(byte[] data, uint[] key, uint[][] table)
+        public static void DecryptNGRoundB(Span<byte> data, ReadOnlySpan<uint> key, uint[][] table)
         {
-            var x1 =
+            Vector128<uint> vec = Vector128.Create(
                 table[0][data[0]] ^
-                table[7][data[7]] ^
-                table[10][data[10]] ^
-                table[13][data[13]] ^
-                key[0];
-            var x2 =
+                    table[7][data[7]] ^
+                    table[10][data[10]] ^
+                    table[13][data[13]] ^
+                    key[0],
                 table[1][data[1]] ^
-                table[4][data[4]] ^
-                table[11][data[11]] ^
-                table[14][data[14]] ^
-                key[1];
-            var x3 =
+                    table[4][data[4]] ^
+                    table[11][data[11]] ^
+                    table[14][data[14]] ^
+                    key[1],
                 table[2][data[2]] ^
-                table[5][data[5]] ^
-                table[8][data[8]] ^
-                table[15][data[15]] ^
-                key[2];
-            var x4 =
+                    table[5][data[5]] ^
+                    table[8][data[8]] ^
+                    table[15][data[15]] ^
+                    key[2],
                 table[3][data[3]] ^
-                table[6][data[6]] ^
-                table[9][data[9]] ^
-                table[12][data[12]] ^
-                key[3];
+                    table[6][data[6]] ^
+                    table[9][data[9]] ^
+                    table[12][data[12]] ^
+                    key[3]
+            );
 
-            //var result = new byte[16];
-            //Array.Copy(BitConverter.GetBytes(x1), 0, result, 0, 4);
-            //Array.Copy(BitConverter.GetBytes(x2), 0, result, 4, 4);
-            //Array.Copy(BitConverter.GetBytes(x3), 0, result, 8, 4);
-            //Array.Copy(BitConverter.GetBytes(x4), 0, result, 12, 4);
-            //return result;
-
-            var result = new byte[16];
-            result[0] = (byte)((x1 >> 0) & 0xFF);
-            result[1] = (byte)((x1 >> 8) & 0xFF);
-            result[2] = (byte)((x1 >> 16) & 0xFF);
-            result[3] = (byte)((x1 >> 24) & 0xFF);
-            result[4] = (byte)((x2 >> 0) & 0xFF);
-            result[5] = (byte)((x2 >> 8) & 0xFF);
-            result[6] = (byte)((x2 >> 16) & 0xFF);
-            result[7] = (byte)((x2 >> 24) & 0xFF);
-            result[8] = (byte)((x3 >> 0) & 0xFF);
-            result[9] = (byte)((x3 >> 8) & 0xFF);
-            result[10] = (byte)((x3 >> 16) & 0xFF);
-            result[11] = (byte)((x3 >> 24) & 0xFF);
-            result[12] = (byte)((x4 >> 0) & 0xFF);
-            result[13] = (byte)((x4 >> 8) & 0xFF);
-            result[14] = (byte)((x4 >> 16) & 0xFF);
-            result[15] = (byte)((x4 >> 24) & 0xFF);
-            return result;
+            Unsafe.WriteUnaligned(ref data[0], vec);
         }
 
 

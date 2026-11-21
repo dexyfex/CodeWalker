@@ -48,7 +48,7 @@ namespace ST.Library.UI.NodeEditor
             pt.Y += m_descriptor.Control.ScrollOffset;
             this.Location = pt;
             if (m_descriptor.PropertyInfo.PropertyType.IsEnum) {
-                foreach (var v in Enum.GetValues(m_descriptor.PropertyInfo.PropertyType)) m_lst_item.Add(v);
+                foreach (var v in m_descriptor.PropertyInfo.PropertyType.GetEnumValues()) m_lst_item.Add(v);
             } else if (m_descriptor.PropertyInfo.PropertyType == m_t_bool) {
                 m_lst_item.Add(true);
                 m_lst_item.Add(false);

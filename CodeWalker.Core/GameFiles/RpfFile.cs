@@ -1,19 +1,34 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace CodeWalker.GameFiles
 {
 
-    public class RpfFile
+    public sealed class RpfFile
     {
-        public string Name { get; set; } //name of this RPF file/package
-        public string NameLower { get; set; }
+        public string Name
+        {
+            get;
+            private set
+            {
+                NameLower = null;
+                field = value;
+            }
+        } //name of this RPF file/package
+
+        public string NameLower
+        {
+            get => field ??= Name.ToLowerInvariant();
+            set;
+        }
+
         public string Path { get; set; } //path within the RPF structure
         public string FilePath { get; set; } //full file path of the RPF
         public long FileSize { get; set; }
@@ -61,7 +76,6 @@ namespace CodeWalker.GameFiles
         {
             FileInfo fi = new FileInfo(fpath);
             Name = fi.Name;
-            NameLower = Name.ToLowerInvariant();
             Path = relpath.ToLowerInvariant();
             FilePath = fpath;
             FileSize = fi.Length;
@@ -69,7 +83,6 @@ namespace CodeWalker.GameFiles
         public RpfFile(string name, string path, long filesize) //for a child RPF
         {
             Name = name;
-            NameLower = Name.ToLowerInvariant();
             Path = path.ToLowerInvariant();
             FilePath = path;
             FileSize = filesize;
@@ -138,8 +151,10 @@ namespace CodeWalker.GameFiles
             StartPos = br.BaseStream.Position;
 
             Version = br.ReadUInt32(); //RPF Version - GTAV should be 0x52504637 (1380992567)
-            EntryCount = br.ReadUInt32(); //Number of Entries
-            NamesLength = br.ReadUInt32();
+            var entryCount = br.ReadUInt32(); //Number of Entries
+            EntryCount = entryCount;
+            var namesLength = br.ReadUInt32();
+            NamesLength = namesLength;
             Encryption = (RpfEncryption)br.ReadUInt32(); //0x04E45504F (1313165391): none;  0x0ffffff9 (268435449): AES
 
             if (Version != 0x52504637)
@@ -147,8 +162,8 @@ namespace CodeWalker.GameFiles
                 throw new Exception("Invalid Resource - not GTAV!");
             }
 
-            byte[] entriesdata = br.ReadBytes((int)EntryCount * 16); //4x uints each
-            byte[] namesdata = br.ReadBytes((int)NamesLength);
+            byte[] entriesdata = br.ReadBytes((int)entryCount * 16); //4x uints each
+            byte[] namesdata = br.ReadBytes((int)namesLength);
 
             switch (Encryption)
             {
@@ -161,8 +176,15 @@ namespace CodeWalker.GameFiles
                     IsAESEncrypted = true;
                     break;
                 case RpfEncryption.NG:
-                    entriesdata = GTACrypto.DecryptNG(entriesdata, Name, (uint)FileSize);
-                    namesdata = GTACrypto.DecryptNG(namesdata, Name, (uint)FileSize);
+                    Parallel.Invoke(() =>
+                    {
+                        entriesdata = GTACrypto.DecryptNG(entriesdata, Name, (uint)FileSize);
+                    }, () =>
+                    {
+                        namesdata = GTACrypto.DecryptNG(namesdata, Name, (uint)FileSize);
+                    });
+                    //entriesdata = GTACrypto.DecryptNG(entriesdata, Name, (uint)FileSize);
+                    //namesdata = GTACrypto.DecryptNG(namesdata, Name, (uint)FileSize);
                     IsNGEncrypted = true;
                     break;
                 default: //unknown encryption type? assume NG.. never seems to get here
@@ -174,13 +196,14 @@ namespace CodeWalker.GameFiles
 
             var entriesrdr = new DataReader(new MemoryStream(entriesdata));
             var namesrdr = new DataReader(new MemoryStream(namesdata));
-            AllEntries = new List<RpfEntry>();
+            var allEntries = new List<RpfEntry>((int)entryCount);
+            AllEntries = allEntries;
             TotalFileCount = 0;
             TotalFolderCount = 0;
             TotalResourceCount = 0;
             TotalBinaryFileCount = 0;
 
-            for (uint i = 0; i < EntryCount; i++)
+            for (uint i = 0; i < entryCount; i++)
             {
                 //entriesrdr.Position += 4;
                 uint y = entriesrdr.ReadUInt32();
@@ -220,23 +243,21 @@ namespace CodeWalker.GameFiles
                     // long names can freeze the RPFExplorer
                     e.Name = e.Name.Substring(0, 256);
                 }
-                e.NameLower = e.Name.ToLowerInvariant();
 
                 if ((e is RpfFileEntry) && string.IsNullOrEmpty(e.Name))
                 {
                 }
-                if ((e is RpfResourceFileEntry))// && string.IsNullOrEmpty(e.Name))
+                if (e is RpfResourceFileEntry rfe)// && string.IsNullOrEmpty(e.Name))
                 {
-                    var rfe = e as RpfResourceFileEntry;
-                    rfe.IsEncrypted = rfe.NameLower.EndsWith(".ysc");//any other way to know..?
+                    rfe.IsEncrypted = rfe.Name.EndsWith(".ysc", StringComparison.OrdinalIgnoreCase);//any other way to know..?
                 }
 
-                AllEntries.Add(e);
+                allEntries.Add(e);
             }
 
 
 
-            Root = (RpfDirectoryEntry)AllEntries[0];
+            Root = (RpfDirectoryEntry)allEntries[0];
             Root.Path = Path.ToLowerInvariant();// + "\\" + Root.Name;
             var stack = new Stack<RpfDirectoryEntry>();
             stack.Push(Root);
@@ -249,19 +270,17 @@ namespace CodeWalker.GameFiles
 
                 for (int i = starti; i < endi; i++)
                 {
-                    RpfEntry e = AllEntries[i];
+                    RpfEntry e = allEntries[i];
                     e.Parent = item;
-                    if (e is RpfDirectoryEntry)
+                    if (e is RpfDirectoryEntry rde)
                     {
-                        RpfDirectoryEntry rde = e as RpfDirectoryEntry;
-                        rde.Path = item.Path + "\\" + rde.NameLower;
+                        rde.Path = $"{item.Path}\\{rde.Name}";
                         item.Directories.Add(rde);
                         stack.Push(rde);
                     }
-                    else if (e is RpfFileEntry)
+                    else if (e is RpfFileEntry rfe)
                     {
-                        RpfFileEntry rfe = e as RpfFileEntry;
-                        rfe.Path = item.Path + "\\" + rfe.NameLower;
+                        rfe.Path = $"{item.Path}\\{rfe.Name}";
                         item.Files.Add(rfe);
                     }
                 }
@@ -279,18 +298,16 @@ namespace CodeWalker.GameFiles
 
         public void ScanStructure(Action<string> updateStatus, Action<string> errorLog)
         {
-            using (BinaryReader br = new BinaryReader(File.OpenRead(FilePath)))
+            using BinaryReader br = new BinaryReader(File.OpenRead(FilePath));
+            try
             {
-                try
-                {
-                    ScanStructure(br, updateStatus, errorLog);
-                }
-                catch (Exception ex)
-                {
-                    LastError = ex.ToString();
-                    LastException = ex;
-                    errorLog(FilePath + ": " + LastError);
-                }
+                ScanStructure(br, updateStatus, errorLog);
+            }
+            catch (Exception ex)
+            {
+                LastError = ex.ToString();
+                LastException = ex;
+                errorLog(FilePath + ": " + LastError);
             }
         }
         private void ScanStructure(BinaryReader br, Action<string> updateStatus, Action<string> errorLog)
@@ -305,25 +322,23 @@ namespace CodeWalker.GameFiles
 
             Children = new List<RpfFile>();
 
-            updateStatus?.Invoke("Scanning " + Path + "...");
+            //updateStatus?.Invoke($"Scanning {Path}...");
 
             foreach (RpfEntry entry in AllEntries)
             {
                 try
                 {
-                    if (entry is RpfBinaryFileEntry)
+                    if (entry is RpfBinaryFileEntry binentry)
                     {
-                        RpfBinaryFileEntry binentry = entry as RpfBinaryFileEntry;
-
                         //search all the sub resources for YSC files. (recurse!)
-                        string lname = binentry.NameLower;
-                        if (lname.EndsWith(".rpf") && binentry.Path.Length < 5000) // a long path is most likely an attempt to crash CW, so skip it
+                        string name = binentry.Name;
+                        if (name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase) && IsValidPath(binentry.Path))
                         {
                             br.BaseStream.Position = StartPos + ((long)binentry.FileOffset * 512);
 
                             long l = binentry.GetFileSize();
 
-                            RpfFile subfile = new RpfFile(binentry.Name, binentry.Path, l);
+                            RpfFile subfile = new RpfFile(name, binentry.Path, l);
                             subfile.Parent = this;
                             subfile.ParentFileEntry = binentry;
 
@@ -696,7 +711,6 @@ namespace CodeWalker.GameFiles
                     oldresentry.GraphicsFlags = resentry.GraphicsFlags;
                     resentry.Name = oldresentry.Name;
                     resentry.NameHash = oldresentry.NameHash;
-                    resentry.NameLower = oldresentry.NameLower;
                     resentry.ShortNameHash = oldresentry.ShortNameHash;
                 }
                 else
@@ -742,7 +756,6 @@ namespace CodeWalker.GameFiles
             }
 
             resentry.Name = "";
-            resentry.NameLower = "";
 
             return resentry;
         }
@@ -879,14 +892,14 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        private RpfDirectoryEntry FindSubDirectory(RpfDirectoryEntry dir, string name)
+        private RpfDirectoryEntry? FindSubDirectory(RpfDirectoryEntry dir, string name)
         {
-            if (dir == null) return null;
-            if (dir.Directories == null) return null;
-            for (int i = 0; i < dir.Directories.Count; i++)
+            if (dir?.Directories is null)
+                return null;
+            
+            foreach(var cdir in CollectionsMarshal.AsSpan(dir.Directories))
             {
-                var cdir = dir.Directories[i];
-                if (cdir.Name.ToLowerInvariant() == name)
+                if (string.Equals(cdir.Name, name, StringComparison.OrdinalIgnoreCase))
                 {
                     return cdir;
                 }
@@ -931,7 +944,7 @@ namespace CodeWalker.GameFiles
         {
             using (MemoryStream ms = new MemoryStream())
             {
-                using (var ds = new DeflateStream(ms, CompressionMode.Compress, true))
+                using (var ds = new DeflateStream(ms, CompressionLevel.SmallestSize, true))
                 {
                     ds.Write(data, 0, data.Length);
                     ds.Close();
@@ -1023,7 +1036,6 @@ namespace CodeWalker.GameFiles
                 Root = new RpfDirectoryEntry();
                 Root.File = this;
                 Root.Name = string.Empty;
-                Root.NameLower = string.Empty;
                 Root.Path = Path.ToLowerInvariant();
             }
             if (Children == null)
@@ -1172,15 +1184,17 @@ namespace CodeWalker.GameFiles
             //find the smallest available hole from the list.
             uint found = 0;
             uint foundsize = 0xFFFFFFFF;
-            
-            for (int i = 1; i < allfiles.Count(); i++)
-            {
-                RpfFileEntry e1 = allfiles[i - 1];
-                RpfFileEntry e2 = allfiles[i];
 
-                uint e1cnt = GetBlockCount(e1.GetFileSize());
-                uint e1end = e1.FileOffset + e1cnt;
+            uint e1end = GetHeaderBlockCount();//start searching for space after the end of the header
+            uint e1next = e1end;
+
+            for (int i = 0; i < allfiles.Count(); i++)
+            {
+                RpfFileEntry e2 = allfiles[i];
+                uint e2cnt = GetBlockCount(e2.GetFileSize());
                 uint e2beg = e2.FileOffset;
+                e1end = e1next;
+                e1next = e2.FileOffset + e2cnt;
                 if ((e2beg > ignorestart) && (e1end < ignoreend))
                 {
                     continue; //this space is in the ignore area.
@@ -1509,7 +1523,7 @@ namespace CodeWalker.GameFiles
 
             string fpath = gtafolder;
             fpath = fpath.EndsWith("\\") ? fpath : fpath + "\\";
-            fpath = fpath + relpath;
+            fpath = relpath.Contains(":") ? relpath : fpath + relpath;
 
             if (File.Exists(fpath))
             {
@@ -1560,9 +1574,8 @@ namespace CodeWalker.GameFiles
             entry.File = parent;
             entry.Path = rpath;
             entry.Name = name;
-            entry.NameLower = namel;
             entry.NameHash = JenkHash.GenHash(name);
-            entry.ShortNameHash = JenkHash.GenHash(entry.GetShortNameLower());
+            entry.ShortNameHash = JenkHash.GenHashLower(entry.GetShortNameSpan());
 
             dir.Files.Add(entry);
 
@@ -1574,7 +1587,7 @@ namespace CodeWalker.GameFiles
                 {
                     parent.InsertFileSpace(bw, entry);
 
-                    fstream.Position = parent.StartPos + entry.FileOffset * 512;
+                    fstream.Position = parent.StartPos + ((long)entry.FileOffset * 512);
 
                     file.WriteNewArchive(bw, encryption);
                 }
@@ -1603,9 +1616,8 @@ namespace CodeWalker.GameFiles
             entry.File = parent;
             entry.Path = rpath;
             entry.Name = name;
-            entry.NameLower = namel;
             entry.NameHash = JenkHash.GenHash(name);
-            entry.ShortNameHash = JenkHash.GenHash(entry.GetShortNameLower());
+            entry.ShortNameHash = JenkHash.GenHashLower(entry.GetShortNameSpan());
 
             foreach (var exdir in dir.Directories)
             {
@@ -1722,9 +1734,8 @@ namespace CodeWalker.GameFiles
             entry.File = parent;
             entry.Path = rpath;
             entry.Name = name;
-            entry.NameLower = name.ToLowerInvariant();
             entry.NameHash = JenkHash.GenHash(name);
-            entry.ShortNameHash = JenkHash.GenHash(entry.GetShortNameLower());
+            entry.ShortNameHash = JenkHash.GenHashLower(entry.GetShortNameSpan());
 
 
 
@@ -1747,8 +1758,8 @@ namespace CodeWalker.GameFiles
                 using (var bw = new BinaryWriter(fstream))
                 {
                     parent.InsertFileSpace(bw, entry);
-                    long bbeg = parent.StartPos + (entry.FileOffset * 512);
-                    long bend = bbeg + (GetBlockCount(entry.GetFileSize()) * 512);
+                    long bbeg = parent.StartPos + ((long)entry.FileOffset * 512);
+                    long bend = bbeg + ((long)GetBlockCount(entry.GetFileSize()) * 512);
                     fstream.Position = bbeg;
                     fstream.Write(data, 0, data.Length);
                     WritePadding(fstream, bend); //write 0's until the end of the block.
@@ -1762,7 +1773,7 @@ namespace CodeWalker.GameFiles
                 RpfFile file = new RpfFile(name, rpath, data.LongLength);
                 file.Parent = parent;
                 file.ParentFileEntry = entry as RpfBinaryFileEntry;
-                file.StartPos = parent.StartPos + (entry.FileOffset * 512);
+                file.StartPos = parent.StartPos + ((long)entry.FileOffset * 512);
                 parent.Children.Add(file);
 
                 using (var fstream = File.OpenRead(fpath))
@@ -1785,7 +1796,6 @@ namespace CodeWalker.GameFiles
             //(since all the paths are generated at runtime and not stored)
 
             file.Name = newname;
-            file.NameLower = newname.ToLowerInvariant();
             file.Path = GetParentPath(file.Path) + newname;
             file.FilePath = GetParentPath(file.FilePath) + newname;
 
@@ -1801,13 +1811,13 @@ namespace CodeWalker.GameFiles
             string dirpath = GetParentPath(entry.Path);
 
             entry.Name = newname;
-            entry.NameLower = newname.ToLowerInvariant();
             entry.Path = dirpath + newname;
 
-            string sname = entry.GetShortNameLower();
+            string sname = entry.GetShortName();
             JenkIndex.Ensure(sname);//could be anything... but it needs to be there
             entry.NameHash = JenkHash.GenHash(newname);
-            entry.ShortNameHash = JenkHash.GenHash(sname);
+            entry.ShortNameHash = JenkHash.GenHashLower(sname);
+            JenkIndex.Ensure(sname, entry.ShortNameHash);
 
             RpfFile parent = entry.File;
             string fpath = parent.GetPhysicalFilePath();
@@ -1892,21 +1902,79 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public static bool EnsureValidEncryption(RpfFile file, Func<RpfFile, bool> confirm)
+        public static bool IsValidEncryption(RpfFile file, bool recursive = false)
+        {
+            if (file == null) return false;
+
+            if (file.Encryption != RpfEncryption.OPEN) return false;
+
+            var parent = file.Parent;
+            while (parent != null)
+            {
+                if (parent.Encryption != RpfEncryption.OPEN) return false;
+                parent = parent.Parent;
+            }
+
+            if (recursive && (file.Children != null))
+            {
+                var stack = new Stack<RpfFile>(file.Children);
+                while (stack.Count > 0)
+                {
+                    var child = stack.Pop();
+                    if (child == null) continue;
+                    if (child.Encryption != RpfEncryption.OPEN)
+                    {
+                        return false;
+                    }
+                    if (child.Children != null)
+                    {
+                        foreach (var cchild in child.Children)
+                        {
+                            stack.Push(cchild);
+                        }
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        public static bool EnsureValidEncryption(RpfFile file, Func<RpfFile, bool> confirm, bool recursive = false)
         {
             if (file == null) return false;
 
             //currently assumes OPEN is the valid encryption type.
             //TODO: support other encryption types!
 
-            bool needsupd = false;
+            var files = new List<RpfFile>();
+            if (recursive && (file.Children != null))
+            {
+                var stack = new Stack<RpfFile>(file.Children);
+                while (stack.Count > 0)
+                {
+                    var child = stack.Pop();
+                    if (child == null) continue;
+                    if (child.Encryption != RpfEncryption.OPEN)
+                    {
+                        files.Add(child);
+                    }
+                    if (child.Children != null)
+                    {
+                        foreach (var cchild in child.Children)
+                        {
+                            stack.Push(cchild);
+                        }
+                    }
+                }
+                files.Reverse();//the list is in parent>child order, needs to be in child>parent order here
+            }
+            var needsupd = (files.Count > 0);
             var f = file;
-            List<RpfFile> files = new List<RpfFile>();
             while (f != null)
             {
                 if (f.Encryption != RpfEncryption.OPEN)
                 {
-                    if (!confirm(f))
+                    if ((confirm != null) && !confirm(f))
                     {
                         return false;
                     }
@@ -2060,6 +2128,23 @@ namespace CodeWalker.GameFiles
             return dirpath;
         }
 
+        private static bool IsValidPath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            if (path.Length > 500) return false; //a long path is most likely an attempt to crash CW, so skip it
+            var dirc = 0;
+            for (int i = 0; i < path.Length; i++)
+            {
+                var c = path[i];
+                if (c == ':') return false; //what kind of person puts this in a file name?
+                if (c == ';') return false;
+                if (c == '/') dirc++;
+                if (c == '\\') dirc++;
+            }
+            if (dirc > 20) return false;//20 levels deep.. are you mad?!?
+            return true;
+        }
+
 
         public override string ToString()
         {
@@ -2077,17 +2162,37 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public abstract class RpfEntry
+    [TypeConverter(typeof(ExpandableObjectConverter))]
+    public abstract class RpfEntry
     {
         public RpfFile File { get; set; }
         public RpfDirectoryEntry Parent { get; set; }
 
         public uint NameHash { get; set; }
-        public uint ShortNameHash { get; set; }
+        private uint? shortNameHash;
+        public uint ShortNameHash {
+            get => shortNameHash ??= JenkHash.GenHashLower(GetShortNameSpan());
+            set => shortNameHash = value;
+        }
 
         public uint NameOffset { get; set; }
-        public string Name { get; set; }
-        public string NameLower { get; set; }
+
+        public string Name
+        {
+            get;
+            set
+            {
+                NameLower = null;
+                field = value;
+            }
+        }
+
+        public string NameLower
+        {
+            get => field ??= Name?.ToLowerInvariant();
+            private set;
+        }
+
         public string Path { get; set; }
 
         public uint H1; //first 2 header values from RPF table...
@@ -2103,19 +2208,22 @@ namespace CodeWalker.GameFiles
 
         public string GetShortName()
         {
-            int ind = Name.LastIndexOf('.');
+            return GetShortNameSpan().ToString();
+        }
+
+        public ReadOnlySpan<char> GetShortNameSpan()
+        {
+            ReadOnlySpan<char> name = Name;
+            int ind = name.LastIndexOf('.');
             if (ind > 0)
             {
-                return Name.Substring(0, ind);
+                return name[..ind];
             }
-            return Name;
+            return name;
         }
+
         public string GetShortNameLower()
         {
-            if (NameLower == null)
-            {
-                NameLower = Name.ToLowerInvariant();
-            }
             int ind = NameLower.LastIndexOf('.');
             if (ind > 0)
             {
@@ -2125,7 +2233,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RpfDirectoryEntry : RpfEntry
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RpfDirectoryEntry : RpfEntry
     {
         public uint EntriesIndex { get; set; }
         public uint EntriesCount { get; set; }
@@ -2157,7 +2265,8 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public abstract class RpfFileEntry : RpfEntry
+    [TypeConverter(typeof(ExpandableObjectConverter))]
+    public abstract class RpfFileEntry : RpfEntry
     {
         public uint FileOffset { get; set; }
         public uint FileSize { get; set; }
@@ -2167,7 +2276,7 @@ namespace CodeWalker.GameFiles
         public abstract void SetFileSize(uint s);
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RpfBinaryFileEntry : RpfFileEntry
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RpfBinaryFileEntry : RpfFileEntry
     {
         public uint FileUncompressedSize { get; set; }
         public uint EncryptionType { get; set; }
@@ -2233,7 +2342,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RpfResourceFileEntry : RpfFileEntry
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RpfResourceFileEntry : RpfFileEntry
     {
         public RpfResourcePageFlags SystemFlags { get; set; }
         public RpfResourcePageFlags GraphicsFlags { get; set; }

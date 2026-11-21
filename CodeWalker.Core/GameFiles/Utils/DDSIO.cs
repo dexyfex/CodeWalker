@@ -1,4 +1,4 @@
-﻿/*
+/*
 	Copyright(c) 2015 Neodymium
 
 	Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -246,6 +246,8 @@ namespace CodeWalker.Utils
                             {
                                 if (index >= nimages)
                                     throw new Exception("Tried to write mip out of range");
+                                if (images[index].height == 0 || images[index].width == 0)
+                                    continue;
                                 if (images[index].rowPitch <= 0)
                                     throw new Exception("Invalid row pitch.");
                                 if (images[index].slicePitch <= 0)
@@ -476,7 +478,7 @@ namespace CodeWalker.Utils
 
 
 
-        private static TextureFormat GetTextureFormat(DXGI_FORMAT f)
+        public static TextureFormat GetTextureFormat(DXGI_FORMAT f)
         {
             var format = (TextureFormat)0;
             switch (f)
@@ -500,7 +502,7 @@ namespace CodeWalker.Utils
             return format;
         }
 
-        private static DXGI_FORMAT GetDXGIFormat(TextureFormat f)
+        public static DXGI_FORMAT GetDXGIFormat(TextureFormat f)
         {
             var format = DXGI_FORMAT.DXGI_FORMAT_UNKNOWN;
             switch (f)
@@ -1560,7 +1562,7 @@ namespace CodeWalker.Utils
         }
 
 
-        public class ImageStruct
+        public sealed class ImageStruct
         {
             public int Width;
             public int Height;

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -193,24 +194,48 @@ namespace CodeWalker.Forms
         }
 
 
-        private void AddTexture()
+        private void AddTextures(string[] filenames = null)
         {
             if (TexDict.Textures?.data_items == null) return;
 
-            var tex = OpenDDSFile();
-            if (tex == null) return;
+            var texs = (filenames != null) ? OpenDDSFiles(filenames) : OpenDDSFiles();
+            if (texs == null) return;
 
             var textures = new List<Texture>();
-            textures.AddRange(TexDict.Textures.data_items);
-            textures.Add(tex);
-
-            TexDict.BuildFromTextureList(textures);
+            if (TexDict.Textures.data_items != null)
+            {
+                textures.AddRange(TexDict.Textures.data_items);
+            }
+            var errors = new List<string>();
+            var anyok = false;
+            foreach (var tex in texs)
+            {
+                var txn = tex?.Name;
+                if (string.IsNullOrEmpty(txn)) continue;
+                var found = textures.Any(t => txn.Equals(t.Name, StringComparison.InvariantCultureIgnoreCase));
+                if (found)
+                {
+                    errors.Add(tex.Name);
+                }
+                else
+                {
+                    textures.Add(tex);
+                    anyok = true;
+                }
+            }
+            if (errors.Count > 0)
+            {
+                var errstr = string.Join("\n", errors);
+                MessageBox.Show($"The following texture(s) already exist in this YTD:\n{errstr}\nAll textures must have unique names in a YTD.");
+            }
+            if (anyok == false) return;
 
             Modified = true;
 
+            TexDict.BuildFromTextureList(textures);
             LoadTexDict(TexDict, FileName);
 
-            SelectTexture(tex);
+            SelectTexture(textures.Last());
 
             UpdateModelFormTextures();
         }
@@ -245,7 +270,7 @@ namespace CodeWalker.Forms
             if (TexDict?.Textures?.data_items == null) return;
             if (CurrentTexture == null) return;
 
-            var tex = OpenDDSFile();
+            var tex = OpenDDSFiles(true)?.FirstOrDefault();
             if (tex == null) return;
 
             tex.Name = CurrentTexture.Name;
@@ -310,29 +335,40 @@ namespace CodeWalker.Forms
         }
 
 
-        private Texture OpenDDSFile()
+        private List<Texture> OpenDDSFiles(bool single = false)
         {
+            OpenDDSFileDialog.Multiselect = !single;
+
             if (OpenDDSFileDialog.ShowDialog() != DialogResult.OK) return null;
-            
-            var fn = OpenDDSFileDialog.FileName;
 
-            if (!File.Exists(fn)) return null; //couldn't find file?
+            return OpenDDSFiles(OpenDDSFileDialog.FileNames);
+        }
+        private List<Texture> OpenDDSFiles(string[] filenames)
+        {
+            var textures = new List<Texture>();
 
-            try
+            foreach (var fn in filenames)
             {
-                var dds = File.ReadAllBytes(fn);
-                var tex = DDSIO.GetTexture(dds);
-                tex.Name = Path.GetFileNameWithoutExtension(fn);
-                tex.NameHash = JenkHash.GenHash(tex.Name?.ToLowerInvariant());
-                JenkIndex.Ensure(tex.Name?.ToLowerInvariant());
-                return tex;
-            }
-            catch
-            {
-                MessageBox.Show("Unable to load " + fn + ".\nAre you sure it's a valid .dds file?");
+                if (string.IsNullOrEmpty(fn)) continue;
+                if (fn.EndsWith(".dds", StringComparison.InvariantCultureIgnoreCase) == false) continue;
+                if (!File.Exists(fn)) continue; //couldn't find file?
+                try
+                {
+                    var dds = File.ReadAllBytes(fn);
+                    var tex = DDSIO.GetTexture(dds);
+                    tex.Name = Path.GetFileNameWithoutExtension(fn);
+                    tex.NameHash = JenkHash.GenHash(tex.Name?.ToLowerInvariant());
+                    JenkIndex.Ensure(tex.Name?.ToLowerInvariant());
+
+                    textures.Add(tex);
+                }
+                catch
+                {
+                    MessageBox.Show("Unable to load " + fn + ".\nAre you sure it's a valid .dds file?");
+                }
             }
 
-            return null;
+            return textures;
         }
 
 
@@ -345,7 +381,13 @@ namespace CodeWalker.Forms
 
         private void UpdateFormTitle()
         {
+            if (InvokeRequired)
+            {
+                Invoke(UpdateFormTitle);
+                return;
+            }
             Text = FileName + (Modified ? "*" : "") + " - Texture Dictionary - CodeWalker by dexyfex";
+            GTAFolder.UpdateEnhancedFormTitle(this);
         }
 
         private void UpdateStatus(string text)
@@ -437,74 +479,96 @@ namespace CodeWalker.Forms
 
         private void SaveYTD(bool saveas = false)
         {
-            if (Ytd == null) return;
-            if (!(ExploreForm?.EditMode ?? false))
+            try
             {
-                saveas = true;
-            }
-
-            var isinrpf = false;
-            var rpfFileEntry = Ytd.RpfFileEntry;
-            if (rpfFileEntry == null)
-            {
-                saveas = true;
-            }
-            else
-            {
-                if (rpfFileEntry?.Parent != null)
+                if (Ytd == null) return;
+                if (!(ExploreForm?.EditMode ?? false))
                 {
-                    if (!saveas)
-                    {
-                        isinrpf = true;
-                        if (!rpfFileEntry.Path.ToLowerInvariant().StartsWith("mods"))
-                        {
-                            if (MessageBox.Show("This file is NOT located in the mods folder - Are you SURE you want to save this file?\r\nWARNING: This could cause permanent damage to your game!!!", "WARNING: Are you sure about this?", MessageBoxButtons.YesNo) != DialogResult.Yes)
-                            {
-                                saveas = true;//that was a close one
-                                isinrpf = false;
-                            }
-                        }
-                    }
+                    saveas = true;
                 }
-                else if (!string.IsNullOrEmpty(rpfFileEntry?.Path))
+
+                var isinrpf = false;
+                var rpfFileEntry = Ytd.RpfFileEntry;
+                if (rpfFileEntry == null)
                 {
-                    isinrpf = false; //saving direct to filesystem in RPF explorer...
+                    saveas = true;
                 }
                 else
                 {
-                    saveas = true;//this probably shouldn't happen
+                    if (rpfFileEntry?.Parent != null)
+                    {
+                        if (!saveas)
+                        {
+                            isinrpf = true;
+                            if (!rpfFileEntry.Path.StartsWith("mods", StringComparison.InvariantCultureIgnoreCase))
+                            {
+                                if (MessageBox.Show("This file is NOT located in the mods folder - Are you SURE you want to save this file?\r\nWARNING: This could cause permanent damage to your game!!!", "WARNING: Are you sure about this?", MessageBoxButtons.YesNo) != DialogResult.Yes)
+                                {
+                                    saveas = true;//that was a close one
+                                    isinrpf = false;
+                                }
+                            }
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(rpfFileEntry?.Path))
+                    {
+                        isinrpf = false; //saving direct to filesystem in RPF explorer...
+                    }
+                    else
+                    {
+                        saveas = true;//this probably shouldn't happen
+                    }
                 }
-            }
 
-            var data = Ytd.Save();
-
-            if (saveas) //save direct to filesystem in external location
-            {
-                SaveYTDFileDialog.FileName = FileName;
-                if (SaveYTDFileDialog.ShowDialog() != DialogResult.OK) return;
-                string fpath = SaveYTDFileDialog.FileName;
-                File.WriteAllBytes(fpath, data);
-            }
-            else if (!isinrpf) //save direct to filesystem in RPF explorer
-            {
-                File.WriteAllBytes(rpfFileEntry.Path, data);
-                ExploreForm?.RefreshMainListViewInvoke(); //update the file details in explorer...
-            }
-            else //save to RPF...
-            {
-                if (!(ExploreForm?.EnsureRpfValidEncryption(rpfFileEntry.File) ?? false))
+                Invoke(() =>
                 {
-                    MessageBox.Show("Unable to save file, RPF encryption needs to be OPEN for this operation!");
-                    return;
+                    Application.UseWaitCursor = true;
+                    Cursor = Cursors.WaitCursor;
+                });
+
+                var data = Ytd.Save();
+
+                if (saveas) //save direct to filesystem in external location
+                {
+                    SaveYTDFileDialog.FileName = FileName;
+                    if (SaveYTDFileDialog.ShowDialog() != DialogResult.OK) return;
+                    string fpath = SaveYTDFileDialog.FileName;
+                    File.WriteAllBytes(fpath, data);
+                }
+                else if (!isinrpf) //save direct to filesystem in RPF explorer
+                {
+                    File.WriteAllBytes(rpfFileEntry.Path, data);
+                    ExploreForm?.RefreshMainListViewInvoke(); //update the file details in explorer...
+                }
+                else //save to RPF...
+                {
+                    if (!(ExploreForm?.EnsureRpfValidEncryption(rpfFileEntry.File) ?? false))
+                    {
+                        MessageBox.Show("Unable to save file, RPF encryption needs to be OPEN for this operation!");
+                        return;
+                    }
+
+                    Ytd.RpfFileEntry = RpfFile.CreateFile(rpfFileEntry.Parent, rpfFileEntry.Name, data);
+                    ExploreForm?.RefreshMainListViewInvoke(); //update the file details in explorer...
                 }
 
-                Ytd.RpfFileEntry = RpfFile.CreateFile(rpfFileEntry.Parent, rpfFileEntry.Name, data);
-                ExploreForm?.RefreshMainListViewInvoke(); //update the file details in explorer...
+                Modified = false;
+                UpdateStatus("YTD file saved successfully at " + DateTime.Now.ToString());
+                UpdateFormTitle();
             }
-
-            Modified = false;
-            UpdateStatus("YTD file saved successfully at " + DateTime.Now.ToString());
-            UpdateFormTitle();
+            catch(Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
+            finally
+            {
+                Invoke(() =>
+                {
+                    Application.UseWaitCursor = false;
+                    Cursor = Cursors.Default;
+                });
+            }
+            
         }
 
         private void SaveTextureAs()
@@ -548,6 +612,45 @@ namespace CodeWalker.Forms
                 tex = TexturesListView.SelectedItems[0].Tag as Texture;
             }
             ShowTextureMip(tex, 0, false);
+        }
+
+        private void TexturesListView_DragEnter(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                e.Effect = DragDropEffects.None;
+                return;
+            }
+
+            var files = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (files == null)
+            {
+                e.Effect = DragDropEffects.None;
+                return;
+            }
+
+            e.Effect = DragDropEffects.Copy;
+        }
+
+        private void TexturesListView_DragDrop(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                return;
+            }
+            if (TexDict.Textures?.data_items == null)
+            {
+                return;
+            }
+
+            var filePaths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (filePaths == null)
+            {
+                return;// Couldn't get files paths?
+            }
+
+            AddTextures(filePaths);
+
         }
 
         private void SelTextureMipTrackBar_Scroll(object sender, EventArgs e)
@@ -632,7 +735,7 @@ namespace CodeWalker.Forms
 
         private void AddTextureButton_Click(object sender, EventArgs e)
         {
-            AddTexture();
+            AddTextures();
         }
 
         private void RemoveTextureButton_Click(object sender, EventArgs e)

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Windows.Forms;
 using CodeWalker.GameFiles;
 using SharpDX;
@@ -8,6 +9,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditYtypMloRoomPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public MCMloRoomDef CurrentRoom { get; set; }
 
         private bool populatingui = false;
@@ -99,7 +102,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentRoom._Data.bbMin != bb)
             {
                 CurrentRoom._Data.bbMin = bb;
-                CurrentRoom.BBMin_CW = bb;
+                //CurrentRoom.BBMin_CW = bb;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }
@@ -113,7 +116,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentRoom._Data.bbMax != bb)
             {
                 CurrentRoom._Data.bbMax = bb;
-                CurrentRoom.BBMax_CW = bb;
+                //CurrentRoom.BBMax_CW = bb;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }

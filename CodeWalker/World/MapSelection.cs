@@ -47,7 +47,7 @@ namespace CodeWalker
     {
         public WorldForm WorldForm { get; set; }
         public YmapEntityDef EntityDef { get; set; }
-        public Archetype Archetype { get; set; }
+        public BaseArchetype Archetype { get; set; }
         public DrawableBase Drawable { get; set; }
         public DrawableGeometry Geometry { get; set; }
         public MetaWrapper EntityExtension { get; set; }

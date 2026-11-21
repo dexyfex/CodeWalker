@@ -31,7 +31,7 @@ namespace CodeWalker.World
 
             worldForm = owner;
 
-            var allkeys = Enum.GetValues(typeof(Keys));
+            var allkeys = Enum.GetValues<Keys>();
             foreach (var keyval in allkeys)
             {
                 KeyBindingComboBox.Items.Add(keyval);

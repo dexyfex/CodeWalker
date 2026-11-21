@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -9,7 +9,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YfdFile : GameFile, PackedFile
+    public sealed class YfdFile : GameFile, PackedFile
     {
         public FrameFilterDictionary FrameFilterDictionary { get; set; }
 
@@ -60,7 +60,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class YfdXml : MetaXmlBase
+    public sealed class YfdXml : MetaXmlBase
     {
         public static string GetXml(YfdFile yfd)
         {
@@ -77,7 +77,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlYfd
+    public sealed class XmlYfd
     {
         public static YfdFile GetYfd(string xml)
         {

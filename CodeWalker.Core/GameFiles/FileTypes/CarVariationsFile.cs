@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -10,10 +10,11 @@ using System.Xml;
 
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
+using CodeWalker.Core.GameFiles.Utils;
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))] public class CarVariationsFile : GameFile, PackedFile
+    [TC(typeof(EXP))] public sealed class CarVariationsFile : GameFile, PackedFile
     {
         public PsoFile Pso { get; set; }
         public string Xml { get; set; }
@@ -46,7 +47,7 @@ namespace CodeWalker.GameFiles
                 Xml = TextUtil.GetUTF8Text(data);
             }
 
-            XmlDocument xdoc = new XmlDocument();
+            XmlDocument xdoc = new XmlDocument(XmlUtils.NameTable);
             if (!string.IsNullOrEmpty(Xml))
             {
                 try
@@ -72,7 +73,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CVehicleModelInfoVariation
+    [TC(typeof(EXP))] public sealed class CVehicleModelInfoVariation
     {
         public CVehicleModelInfoVariation_418053801[] variationData { get; set; }
 
@@ -94,7 +95,7 @@ namespace CodeWalker.GameFiles
             }
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModelInfoVariation_418053801
+    [TC(typeof(EXP))] public sealed class CVehicleModelInfoVariation_418053801
     {
         public string modelName { get; set; }
         public CVehicleModelInfoVariation_2575850962[] colors { get; set; }
@@ -161,7 +162,7 @@ namespace CodeWalker.GameFiles
             return modelName;
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModelInfoVariation_2575850962
+    [TC(typeof(EXP))] public sealed class CVehicleModelInfoVariation_2575850962
     {
         public byte[] indices { get; set; }
         public bool[] liveries { get; set; }
@@ -219,7 +220,7 @@ namespace CodeWalker.GameFiles
 
         }
     }
-    [TC(typeof(EXP))] public class PlateProbabilities
+    [TC(typeof(EXP))] public sealed class PlateProbabilities
     {
         public PlateProbabilities_938618322[] Probabilities { get; set; }
 
@@ -241,7 +242,7 @@ namespace CodeWalker.GameFiles
             }
         }
     }
-    [TC(typeof(EXP))] public class PlateProbabilities_938618322
+    [TC(typeof(EXP))] public sealed class PlateProbabilities_938618322
     {
         public MetaHash Name { get; set; }
         public uint Value { get; set; }

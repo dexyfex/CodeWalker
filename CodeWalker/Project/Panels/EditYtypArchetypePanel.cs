@@ -1,8 +1,8 @@
-﻿using System;
-using System.Globalization;
-using System.Windows.Forms;
-using CodeWalker.GameFiles;
+﻿using CodeWalker.GameFiles;
 using SharpDX;
+using System;
+using System.ComponentModel;
+using System.Windows.Forms;
 
 namespace CodeWalker.Project.Panels
 {
@@ -19,14 +19,15 @@ namespace CodeWalker.Project.Panels
             ProjectForm = owner;
         }
 
-        public Archetype CurrentArchetype { get; set; }
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public BaseArchetype CurrentArchetype { get; set; }
 
         private void EditYtypArchetypePanel_Load(object sender, EventArgs e)
         {
             AssetTypeComboBox.Items.AddRange(Enum.GetNames(typeof(rage__fwArchetypeDef__eAssetType)));
         }
 
-        public void SetArchetype(Archetype archetype)
+        public void SetArchetype(BaseArchetype archetype)
         {
             CurrentArchetype = archetype;
             Tag = archetype;
@@ -46,19 +47,19 @@ namespace CodeWalker.Project.Panels
                 ArchetypeDeleteButton.Enabled = ProjectForm.YtypExistsInProject(CurrentArchetype.Ytyp);
                 ArchetypeNameTextBox.Text = CurrentArchetype.Name;
                 AssetNameTextBox.Text = CurrentArchetype.AssetName;
-                LodDistNumericUpDown.Value = (decimal)CurrentArchetype._BaseArchetypeDef.lodDist;
-                HDTextureDistNumericUpDown.Value = (decimal)CurrentArchetype._BaseArchetypeDef.hdTextureDist;
-                SpecialAttributeNumericUpDown.Value = CurrentArchetype._BaseArchetypeDef.specialAttribute;
-                ArchetypeFlagsTextBox.Text = CurrentArchetype._BaseArchetypeDef.flags.ToString();
-                TextureDictTextBox.Text = CurrentArchetype._BaseArchetypeDef.textureDictionary.ToCleanString();
-                ClipDictionaryTextBox.Text = CurrentArchetype._BaseArchetypeDef.clipDictionary.ToCleanString();
-                DrawableDictionaryTextBox.Text = CurrentArchetype._BaseArchetypeDef.drawableDictionary.ToCleanString();
-                PhysicsDictionaryTextBox.Text = CurrentArchetype._BaseArchetypeDef.physicsDictionary.ToCleanString();
-                AssetTypeComboBox.Text = CurrentArchetype._BaseArchetypeDef.assetType.ToString();
-                BBMinTextBox.Text = FloatUtil.GetVector3String(CurrentArchetype._BaseArchetypeDef.bbMin);
-                BBMaxTextBox.Text = FloatUtil.GetVector3String(CurrentArchetype._BaseArchetypeDef.bbMax);
-                BSCenterTextBox.Text = FloatUtil.GetVector3String(CurrentArchetype._BaseArchetypeDef.bsCentre);
-                BSRadiusTextBox.Text = FloatUtil.ToString(CurrentArchetype._BaseArchetypeDef.bsRadius);
+                LodDistNumericUpDown.Value = (decimal)CurrentArchetype.BaseArchetypeDef.lodDist;
+                HDTextureDistNumericUpDown.Value = (decimal)CurrentArchetype.BaseArchetypeDef.hdTextureDist;
+                SpecialAttributeNumericUpDown.Value = CurrentArchetype.BaseArchetypeDef.specialAttribute;
+                ArchetypeFlagsTextBox.Text = CurrentArchetype.BaseArchetypeDef.flags.ToString();
+                TextureDictTextBox.Text = CurrentArchetype.BaseArchetypeDef.textureDictionary.ToCleanString();
+                ClipDictionaryTextBox.Text = CurrentArchetype.BaseArchetypeDef.clipDictionary.ToCleanString();
+                DrawableDictionaryTextBox.Text = CurrentArchetype.BaseArchetypeDef.drawableDictionary.ToCleanString();
+                PhysicsDictionaryTextBox.Text = CurrentArchetype.BaseArchetypeDef.physicsDictionary.ToCleanString();
+                AssetTypeComboBox.Text = CurrentArchetype.BaseArchetypeDef.assetType.ToString();
+                BBMinTextBox.Text = FloatUtil.GetVector3String(CurrentArchetype.BaseArchetypeDef.bbMin);
+                BBMaxTextBox.Text = FloatUtil.GetVector3String(CurrentArchetype.BaseArchetypeDef.bbMax);
+                BSCenterTextBox.Text = FloatUtil.GetVector3String(CurrentArchetype.BaseArchetypeDef.bsCentre);
+                BSRadiusTextBox.Text = FloatUtil.ToString(CurrentArchetype.BaseArchetypeDef.bsRadius);
 
                 if (CurrentArchetype is MloArchetype MloArchetype)
                 {
@@ -104,9 +105,9 @@ namespace CodeWalker.Project.Panels
             populatingui = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentArchetype._BaseArchetypeDef.flags != flags)
+                if (CurrentArchetype.BaseArchetypeDef.flags != flags)
                 {
-                    CurrentArchetype._BaseArchetypeDef.flags = flags;
+                    CurrentArchetype.BaseArchetypeDef.flags = flags;
                     ProjectForm.SetYtypHasChanged(true);
                 }
             }
@@ -139,9 +140,9 @@ namespace CodeWalker.Project.Panels
             populatingui = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentArchetype._BaseArchetypeDef.flags != flags)
+                if (CurrentArchetype.BaseArchetypeDef.flags != flags)
                 {
-                    CurrentArchetype._BaseArchetypeDef.flags = flags;
+                    CurrentArchetype.BaseArchetypeDef.flags = flags;
                     ProjectForm.SetYtypHasChanged(true);
                 }
             }
@@ -157,9 +158,9 @@ namespace CodeWalker.Project.Panels
                 hash = JenkHash.GenHash(ArchetypeNameTextBox.Text);
             }
 
-            if (CurrentArchetype._BaseArchetypeDef.name != hash)
+            if (CurrentArchetype.BaseArchetypeDef.name != hash)
             {
-                CurrentArchetype._BaseArchetypeDef.name = hash;
+                CurrentArchetype.BaseArchetypeDef.name = hash;
                 UpdateFormTitle();
 
                 TreeNode tn = ProjectForm.ProjectExplorer?.FindArchetypeTreeNode(CurrentArchetype);
@@ -180,9 +181,9 @@ namespace CodeWalker.Project.Panels
                 hash = JenkHash.GenHash(AssetNameTextBox.Text);
             }
 
-            if (CurrentArchetype._BaseArchetypeDef.assetName != hash)
+            if (CurrentArchetype.BaseArchetypeDef.assetName != hash)
             {
-                CurrentArchetype._BaseArchetypeDef.assetName = hash;
+                CurrentArchetype.BaseArchetypeDef.assetName = hash;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }
@@ -197,7 +198,7 @@ namespace CodeWalker.Project.Panels
                 if (TextureDictTextBox.Text == ArchetypeNameTextBox.Text)
                 {
                     TextureDictHashLabel.Text = "Embedded";
-                    CurrentArchetype._BaseArchetypeDef.textureDictionary = CurrentArchetype._BaseArchetypeDef.name;
+                    CurrentArchetype.BaseArchetypeDef.textureDictionary = CurrentArchetype.BaseArchetypeDef.name;
                     return;
                 }
 
@@ -207,9 +208,9 @@ namespace CodeWalker.Project.Panels
                     hash = JenkHash.GenHash(TextureDictTextBox.Text);
                 }
 
-                if (CurrentArchetype._BaseArchetypeDef.textureDictionary != hash)
+                if (CurrentArchetype.BaseArchetypeDef.textureDictionary != hash)
                 {
-                    CurrentArchetype._BaseArchetypeDef.textureDictionary = hash;
+                    CurrentArchetype.BaseArchetypeDef.textureDictionary = hash;
                     var ytd = ProjectForm.GameFileCache.GetYtd(hash);
                     if (ytd == null)
                     {
@@ -233,9 +234,9 @@ namespace CodeWalker.Project.Panels
                 hash = JenkHash.GenHash(ClipDictionaryTextBox.Text);
             }
 
-            if (CurrentArchetype._BaseArchetypeDef.clipDictionary != hash)
+            if (CurrentArchetype.BaseArchetypeDef.clipDictionary != hash)
             {
-                CurrentArchetype._BaseArchetypeDef.clipDictionary = hash;
+                CurrentArchetype.BaseArchetypeDef.clipDictionary = hash;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }
@@ -252,9 +253,9 @@ namespace CodeWalker.Project.Panels
                     hash = JenkHash.GenHash(DrawableDictionaryTextBox.Text);
                 }
 
-                if (CurrentArchetype._BaseArchetypeDef.drawableDictionary != hash)
+                if (CurrentArchetype.BaseArchetypeDef.drawableDictionary != hash)
                 {
-                    CurrentArchetype._BaseArchetypeDef.drawableDictionary = hash;
+                    CurrentArchetype.BaseArchetypeDef.drawableDictionary = hash;
                     var ydd = ProjectForm.GameFileCache.GetYdd(hash);
                     if (ydd == null)
                     {
@@ -278,7 +279,7 @@ namespace CodeWalker.Project.Panels
                 if (PhysicsDictionaryTextBox.Text == ArchetypeNameTextBox.Text)
                 {
                     PhysicsDictHashLabel.Text = "Embedded";
-                    CurrentArchetype._BaseArchetypeDef.physicsDictionary = CurrentArchetype._BaseArchetypeDef.name;
+                    CurrentArchetype.BaseArchetypeDef.physicsDictionary = CurrentArchetype.BaseArchetypeDef.name;
                     return;
                 }
 
@@ -288,9 +289,9 @@ namespace CodeWalker.Project.Panels
                     hash = JenkHash.GenHash(PhysicsDictionaryTextBox.Text);
                 }
 
-                if (CurrentArchetype._BaseArchetypeDef.physicsDictionary != hash)
+                if (CurrentArchetype.BaseArchetypeDef.physicsDictionary != hash)
                 {
-                    CurrentArchetype._BaseArchetypeDef.physicsDictionary = hash;
+                    CurrentArchetype.BaseArchetypeDef.physicsDictionary = hash;
                     var ybn = ProjectForm.GameFileCache.GetYbn(hash);
                     if (ybn == null)
                     {
@@ -307,9 +308,9 @@ namespace CodeWalker.Project.Panels
         private void LodDistNumericUpDown_ValueChanged(object sender, EventArgs e)
         {
             var loddist = (float)LodDistNumericUpDown.Value;
-            if (!MathUtil.NearEqual(loddist, CurrentArchetype._BaseArchetypeDef.lodDist))
+            if (!MathUtil.NearEqual(loddist, CurrentArchetype.BaseArchetypeDef.lodDist))
             {
-                CurrentArchetype._BaseArchetypeDef.lodDist = loddist;
+                CurrentArchetype.BaseArchetypeDef.lodDist = loddist;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }
@@ -317,9 +318,9 @@ namespace CodeWalker.Project.Panels
         private void HDTextureDistNumericUpDown_ValueChanged(object sender, EventArgs e)
         {
             var hddist = (float)HDTextureDistNumericUpDown.Value;
-            if (!MathUtil.NearEqual(hddist, CurrentArchetype._BaseArchetypeDef.hdTextureDist))
+            if (!MathUtil.NearEqual(hddist, CurrentArchetype.BaseArchetypeDef.hdTextureDist))
             {
-                CurrentArchetype._BaseArchetypeDef.hdTextureDist = hddist;
+                CurrentArchetype.BaseArchetypeDef.hdTextureDist = hddist;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }
@@ -327,9 +328,9 @@ namespace CodeWalker.Project.Panels
         private void SpecialAttributeNumericUpDown_ValueChanged(object sender, EventArgs e)
         {
             var att = (uint)SpecialAttributeNumericUpDown.Value;
-            if (CurrentArchetype._BaseArchetypeDef.specialAttribute != att)
+            if (CurrentArchetype.BaseArchetypeDef.specialAttribute != att)
             {
-                CurrentArchetype._BaseArchetypeDef.specialAttribute = att;
+                CurrentArchetype.BaseArchetypeDef.specialAttribute = att;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }
@@ -337,9 +338,9 @@ namespace CodeWalker.Project.Panels
         private void BBMinTextBox_TextChanged(object sender, EventArgs e)
         {
             Vector3 min = FloatUtil.ParseVector3String(BBMinTextBox.Text);
-            if (CurrentArchetype._BaseArchetypeDef.bbMin != min)
+            if (CurrentArchetype.BaseArchetypeDef.bbMin != min)
             {
-                CurrentArchetype._BaseArchetypeDef.bbMin = min;
+                CurrentArchetype.BaseArchetypeDef.bbMin = min;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }
@@ -348,9 +349,9 @@ namespace CodeWalker.Project.Panels
         {
             Vector3 max = FloatUtil.ParseVector3String(BBMaxTextBox.Text);
 
-            if (CurrentArchetype._BaseArchetypeDef.bbMax != max)
+            if (CurrentArchetype.BaseArchetypeDef.bbMax != max)
             {
-                CurrentArchetype._BaseArchetypeDef.bbMax = max;
+                CurrentArchetype.BaseArchetypeDef.bbMax = max;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }
@@ -359,9 +360,9 @@ namespace CodeWalker.Project.Panels
         {
             Vector3 c = FloatUtil.ParseVector3String(BSCenterTextBox.Text);
 
-            if (CurrentArchetype._BaseArchetypeDef.bsCentre != c)
+            if (CurrentArchetype.BaseArchetypeDef.bsCentre != c)
             {
-                CurrentArchetype._BaseArchetypeDef.bsCentre = c;
+                CurrentArchetype.BaseArchetypeDef.bsCentre = c;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }
@@ -370,15 +371,15 @@ namespace CodeWalker.Project.Panels
         {
             if (FloatUtil.TryParse(BSRadiusTextBox.Text, out float f))
             {
-                if (!MathUtil.NearEqual(CurrentArchetype._BaseArchetypeDef.bsRadius, f))
+                if (!MathUtil.NearEqual(CurrentArchetype.BaseArchetypeDef.bsRadius, f))
                 {
-                    CurrentArchetype._BaseArchetypeDef.bsRadius = f;
+                    CurrentArchetype.BaseArchetypeDef.bsRadius = f;
                     ProjectForm.SetYtypHasChanged(true);
                 }
             }
             else
             {
-                CurrentArchetype._BaseArchetypeDef.bsRadius = 0f;
+                CurrentArchetype.BaseArchetypeDef.bsRadius = 0f;
                 ProjectForm.SetYtypHasChanged(true);
             }
         }

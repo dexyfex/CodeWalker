@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -10,7 +10,7 @@ using System.Xml;
 
 namespace CodeWalker.World
 {
-    public class Clouds
+    public sealed class Clouds
     {
         public volatile bool Inited = false;
 
@@ -108,7 +108,7 @@ namespace CodeWalker.World
     }
 
 
-    public class CloudHatManager
+    public sealed class CloudHatManager
     {
         public CloudHatFrag[] CloudHatFrags { get; set; }
         public float DesiredTransitionTimeSec { get; set; }
@@ -151,7 +151,7 @@ namespace CodeWalker.World
 
     }
 
-    public class CloudHatFrag
+    public sealed class CloudHatFrag
     {
         public Vector3 Position { get; set; }
         public Vector3 Rotation { get; set; }
@@ -243,7 +243,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class CloudHatFragLayer
+    public sealed class CloudHatFragLayer
     {
         public string Filename { get; set; }
         public float CostFactor { get; set; }
@@ -277,7 +277,7 @@ namespace CodeWalker.World
     }
 
 
-    public class CloudSettingsMap
+    public sealed class CloudSettingsMap
     {
         public float[] KeyframeTimes { get; set; }
         public Dictionary<string, CloudSettingsMapItem> SettingsMap { get; set; }
@@ -310,7 +310,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class CloudSettingsMapItem
+    public sealed class CloudSettingsMapItem
     {
         public string Name { get; set; }
         public CloudSettingsMapCloudList CloudList { get; set; } = new CloudSettingsMapCloudList();
@@ -351,7 +351,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class CloudSettingsMapCloudList
+    public sealed class CloudSettingsMapCloudList
     {
         public int[] Probability { get; set; }
         public int[] Bits { get; set; } //one bit for each cloud hat frag
@@ -379,7 +379,7 @@ namespace CodeWalker.World
 
     }
 
-    public class CloudSettingsMapKeyData
+    public sealed class CloudSettingsMapKeyData
     {
         public int numKeyEntries { get; set; }
         public Dictionary<float, Vector4> keyEntryData { get; set; }
@@ -417,7 +417,7 @@ namespace CodeWalker.World
     }
 
 
-    public class CloudAnimSetting
+    public sealed class CloudAnimSetting
     {
         public string Name { get; set; }
         public string DisplayName { get; set; }
@@ -443,7 +443,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class CloudAnimOverrides
+    public sealed class CloudAnimOverrides
     {
         public Vector2 UVOffset1 = Vector2.Zero;
         public Vector2 UVOffset2 = Vector2.Zero;

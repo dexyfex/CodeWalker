@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -33,7 +33,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClothDictionary : ResourceFileBase
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClothDictionary : ResourceFileBase
     {
         // pgBase
         // pgDictionaryBase
@@ -46,7 +46,7 @@ namespace CodeWalker.GameFiles
         public ResourceSimpleList64_s<MetaHash> ClothNameHashes { get; set; }
         public ResourcePointerList64<CharacterCloth> Clothes { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -75,7 +75,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -144,11 +144,11 @@ namespace CodeWalker.GameFiles
             return cd;
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x20, ClothNameHashes),
-                new Tuple<long, IResourceBlock>(0x30, Clothes)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x20, ClothNameHashes),
+                new ValueTuple<long, IResourceBlock>(0x30, Clothes)
             };
         }
     }
@@ -184,7 +184,7 @@ namespace CodeWalker.GameFiles
         public VerletCloth VerletCloth2 { get; set; }
         public VerletCloth VerletCloth3 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -231,7 +231,7 @@ namespace CodeWalker.GameFiles
 
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.BridgeSimGfxPointer = (ulong)(this.BridgeSimGfx != null ? this.BridgeSimGfx.FilePosition : 0);
@@ -344,7 +344,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClothBridgeSimGfx : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClothBridgeSimGfx : ResourceSystemBlock
     {
         // pgBase
         // clothBridgeSimGfx
@@ -382,7 +382,7 @@ namespace CodeWalker.GameFiles
         public ResourceSimpleList64_uint Unknown_128h { get; set; }
         public ulong Unknown_138h; // 0x0000000000000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -496,7 +496,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_138h != 0)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.VFT);
@@ -622,28 +622,28 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x20, Unknown_20h),
-                new Tuple<long, IResourceBlock>(0x30, Unknown_30h),
-                new Tuple<long, IResourceBlock>(0x40, Unknown_40h),
-                new Tuple<long, IResourceBlock>(0x60, Unknown_60h),
-                new Tuple<long, IResourceBlock>(0x70, Unknown_70h),
-                new Tuple<long, IResourceBlock>(0x80, Unknown_80h),
-                new Tuple<long, IResourceBlock>(0xA0, Unknown_A0h),
-                new Tuple<long, IResourceBlock>(0xB0, Unknown_B0h),
-                new Tuple<long, IResourceBlock>(0xC0, Unknown_C0h),
-                new Tuple<long, IResourceBlock>(0xE0, Unknown_E0h),
-                new Tuple<long, IResourceBlock>(0xF0, Unknown_F0h),
-                new Tuple<long, IResourceBlock>(0x100, Unknown_100h),
-                new Tuple<long, IResourceBlock>(0x128, Unknown_128h)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x20, Unknown_20h),
+                new ValueTuple<long, IResourceBlock>(0x30, Unknown_30h),
+                new ValueTuple<long, IResourceBlock>(0x40, Unknown_40h),
+                new ValueTuple<long, IResourceBlock>(0x60, Unknown_60h),
+                new ValueTuple<long, IResourceBlock>(0x70, Unknown_70h),
+                new ValueTuple<long, IResourceBlock>(0x80, Unknown_80h),
+                new ValueTuple<long, IResourceBlock>(0xA0, Unknown_A0h),
+                new ValueTuple<long, IResourceBlock>(0xB0, Unknown_B0h),
+                new ValueTuple<long, IResourceBlock>(0xC0, Unknown_C0h),
+                new ValueTuple<long, IResourceBlock>(0xE0, Unknown_E0h),
+                new ValueTuple<long, IResourceBlock>(0xF0, Unknown_F0h),
+                new ValueTuple<long, IResourceBlock>(0x100, Unknown_100h),
+                new ValueTuple<long, IResourceBlock>(0x128, Unknown_128h)
             };
         }
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClothInstanceTuning : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClothInstanceTuning : ResourceSystemBlock
     {
         // pgBase
         // clothInstanceTuning
@@ -665,7 +665,7 @@ namespace CodeWalker.GameFiles
         public float Unknown_38h { get; set; } // 0.0f, 0.1f, 0.0025f, 0.002f, 0.0015f, 0.0005f, 0.0001f
         public uint Unknown_3Ch { get; set; } // 0, 0x00204802   -wtf?
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -794,7 +794,7 @@ namespace CodeWalker.GameFiles
 
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.VFT);
@@ -842,7 +842,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class VerletCloth : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class VerletCloth : ResourceSystemBlock
     {
         // pgBase
         // phVerletCloth
@@ -909,7 +909,7 @@ namespace CodeWalker.GameFiles
         public EnvClothVerletBehavior Behavior { get; set; }
         public Unknown_C_007 Unknown_140h_Data { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -1187,7 +1187,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.BoundPointer = (ulong)(this.Bound != null ? this.Bound.FilePosition : 0);
@@ -1342,19 +1342,19 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x70, Vertices2),
-                new Tuple<long, IResourceBlock>(0x80, Vertices),
-                new Tuple<long, IResourceBlock>(0x100, Constraints2),
-                new Tuple<long, IResourceBlock>(0x110, Constraints)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x70, Vertices2),
+                new ValueTuple<long, IResourceBlock>(0x80, Vertices),
+                new ValueTuple<long, IResourceBlock>(0x100, Constraints2),
+                new ValueTuple<long, IResourceBlock>(0x110, Constraints)
             };
         }
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class EnvClothVerletBehavior : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class EnvClothVerletBehavior : ResourceSystemBlock
     {
         // datBase
         // phInstBehavior
@@ -1372,7 +1372,7 @@ namespace CodeWalker.GameFiles
         public ulong Unknown_30h; // 0x0000000000000000
         public ulong Unknown_38h; // 0x0000000000000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Unknown_0h = reader.ReadUInt64();
@@ -1403,7 +1403,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.Unknown_0h);
@@ -1418,7 +1418,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class EnvironmentCloth : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class EnvironmentCloth : ResourceSystemBlock
     {
         // pgBase
         // clothBase (TODO)
@@ -1455,7 +1455,7 @@ namespace CodeWalker.GameFiles
 
         private ResourceSystemStructBlock<uint> UnknownDataBlock = null;
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -1527,7 +1527,7 @@ namespace CodeWalker.GameFiles
             //}
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.InstanceTuningPointer = (ulong)(this.InstanceTuning != null ? this.InstanceTuning.FilePosition : 0);
@@ -1625,7 +1625,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class CharacterCloth : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class CharacterCloth : ResourceSystemBlock
     {
         // pgBase
         // clothBase (TODO)
@@ -1658,7 +1658,7 @@ namespace CodeWalker.GameFiles
         public MetaHash NameHash { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -1711,7 +1711,7 @@ namespace CodeWalker.GameFiles
 
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.ControllerPointer = (ulong)(this.Controller != null ? this.Controller.FilePosition : 0);
@@ -1794,18 +1794,18 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x10, Unknown_10h),
-                new Tuple<long, IResourceBlock>(0x30, Unknown_30h),
-                new Tuple<long, IResourceBlock>(0x90, Unknown_90h)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x10, Unknown_10h),
+                new ValueTuple<long, IResourceBlock>(0x30, Unknown_30h),
+                new ValueTuple<long, IResourceBlock>(0x90, Unknown_90h)
             };
         }
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class CharacterClothController : ClothController
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class CharacterClothController : ClothController
     {
         // characterClothController
         public override long BlockLength => 0xF0;
@@ -1823,7 +1823,7 @@ namespace CodeWalker.GameFiles
         public float Unknown_DCh { get; set; } = 1.0f; // 0x3F800000 = 1.0f
         public ResourceSimpleList64_uint BoneIds { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -1862,7 +1862,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -1923,20 +1923,20 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x80, Indices),
-                new Tuple<long, IResourceBlock>(0x90, Vertices),
-                new Tuple<long, IResourceBlock>(0xB0, Unknown_B0h),
-                new Tuple<long, IResourceBlock>(0xC0, BoneWeightsInds),
-                new Tuple<long, IResourceBlock>(0xE0, BoneIds)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x80, Indices),
+                new ValueTuple<long, IResourceBlock>(0x90, Vertices),
+                new ValueTuple<long, IResourceBlock>(0xB0, Unknown_B0h),
+                new ValueTuple<long, IResourceBlock>(0xC0, BoneWeightsInds),
+                new ValueTuple<long, IResourceBlock>(0xE0, BoneIds)
             };
         }
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class MorphController : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class MorphController : ResourceSystemBlock
     {
         // pgBase
         // phMorphController
@@ -1958,7 +1958,7 @@ namespace CodeWalker.GameFiles
         public Unknown_C_006 Unknown_20h_Data { get; set; }
         public Unknown_C_006 Unknown_28h_Data { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -1988,7 +1988,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.Unknown_18h_Pointer = (ulong)(this.Unknown_18h_Data != null ? this.Unknown_18h_Data.FilePosition : 0);
@@ -2126,7 +2126,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class Unknown_C_006 : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class Unknown_C_006 : ResourceSystemBlock
     {
         public override long BlockLength => 0x190;
 
@@ -2171,7 +2171,7 @@ namespace CodeWalker.GameFiles
         public uint Unknown_184h; // 0x00000000
         public ulong Unknown_188h; // 0x0000000000000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Unknown_0h = reader.ReadUInt64();
@@ -2291,7 +2291,7 @@ namespace CodeWalker.GameFiles
             //        break;//+more...
             //}
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.Unknown_0h);
@@ -2415,27 +2415,27 @@ namespace CodeWalker.GameFiles
             Unknown_160h.data_items = Xml.GetChildRawUshortArrayNullable(node, "Unknown160");
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x50, Unknown_50h),
-                new Tuple<long, IResourceBlock>(0x60, Unknown_60h),
-                new Tuple<long, IResourceBlock>(0x70, Unknown_70h),
-                new Tuple<long, IResourceBlock>(0x80, Unknown_80h),
-                new Tuple<long, IResourceBlock>(0x90, Unknown_90h),
-                new Tuple<long, IResourceBlock>(0xA0, Unknown_A0h),
-                new Tuple<long, IResourceBlock>(0xB0, Unknown_B0h),
-                new Tuple<long, IResourceBlock>(0xC0, Unknown_C0h),
-                new Tuple<long, IResourceBlock>(0xD0, Unknown_D0h),
-                new Tuple<long, IResourceBlock>(0xE0, Unknown_E0h),
-                new Tuple<long, IResourceBlock>(0x150, Unknown_150h),
-                new Tuple<long, IResourceBlock>(0x160, Unknown_160h)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x50, Unknown_50h),
+                new ValueTuple<long, IResourceBlock>(0x60, Unknown_60h),
+                new ValueTuple<long, IResourceBlock>(0x70, Unknown_70h),
+                new ValueTuple<long, IResourceBlock>(0x80, Unknown_80h),
+                new ValueTuple<long, IResourceBlock>(0x90, Unknown_90h),
+                new ValueTuple<long, IResourceBlock>(0xA0, Unknown_A0h),
+                new ValueTuple<long, IResourceBlock>(0xB0, Unknown_B0h),
+                new ValueTuple<long, IResourceBlock>(0xC0, Unknown_C0h),
+                new ValueTuple<long, IResourceBlock>(0xD0, Unknown_D0h),
+                new ValueTuple<long, IResourceBlock>(0xE0, Unknown_E0h),
+                new ValueTuple<long, IResourceBlock>(0x150, Unknown_150h),
+                new ValueTuple<long, IResourceBlock>(0x160, Unknown_160h)
             };
         }
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class Unknown_C_007 : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class Unknown_C_007 : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -2446,7 +2446,7 @@ namespace CodeWalker.GameFiles
         public ulong Unknown_0h; // 0x0000000000000000
         public ulong Unknown_8h; // 0x0000000000000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Unknown_0h = reader.ReadUInt64();
@@ -2457,7 +2457,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_8h != 0)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.Unknown_0h);
@@ -2485,7 +2485,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class ClothInstance
+    public sealed class ClothInstance
     {
         public CharacterCloth CharCloth { get; set; }
         public EnvironmentCloth EnvCloth { get; set; }

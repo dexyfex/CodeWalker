@@ -1,4 +1,5 @@
-﻿using CodeWalker.GameFiles;
+﻿using CodeWalker.Core.GameFiles.Utils;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using FastColoredTextBoxNS;
 using System;
@@ -19,6 +20,8 @@ namespace CodeWalker.Forms
     public partial class MetaForm : Form
     {
         private string xml;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string Xml
         {
             get { return xml; }
@@ -30,6 +33,8 @@ namespace CodeWalker.Forms
         }
 
         private string fileName;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FileName
         {
             get { return fileName; }
@@ -39,6 +44,8 @@ namespace CodeWalker.Forms
                 UpdateFormTitle();
             }
         }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FilePath { get; set; }
 
         private bool modified = false;
@@ -47,6 +54,8 @@ namespace CodeWalker.Forms
 
 
         private ExploreForm exploreForm = null;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public RpfFileEntry rpfFileEntry { get; private set; } = null;
         private MetaFormat metaFormat = MetaFormat.XML;
 
@@ -165,7 +174,7 @@ namespace CodeWalker.Forms
         {
             if ((metaFormat != MetaFormat.XML) && (saveAs == false))
             {
-                var doc = new XmlDocument();
+                var doc = new XmlDocument(XmlUtils.NameTable);
                 try
                 {
                     doc.LoadXml(xml);

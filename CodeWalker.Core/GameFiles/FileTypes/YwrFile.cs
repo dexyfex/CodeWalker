@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -8,7 +8,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    public class YwrFile : GameFile, PackedFile
+    public sealed class YwrFile : GameFile, PackedFile
     {
         public WaypointRecordList Waypoints { get; set; }
 
@@ -62,7 +62,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class YwrXml : MetaXmlBase
+    public sealed class YwrXml : MetaXmlBase
     {
 
         public static string GetXml(YwrFile ywr)
@@ -80,7 +80,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlYwr
+    public sealed class XmlYwr
     {
 
         public static YwrFile GetYwr(string xml, string inputFolder = "")

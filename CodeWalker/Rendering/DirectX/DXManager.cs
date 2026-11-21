@@ -13,6 +13,9 @@ using System.Threading;
 using System.Windows.Forms;
 using SharpDX;
 using SharpDX.Direct3D;
+using System.Diagnostics;
+using System.Runtime;
+using CodeWalker.GameFiles;
 
 namespace CodeWalker.Rendering
 {
@@ -102,6 +105,7 @@ namespace CodeWalker.Rendering
                     {
                         msg += "\n\nException info: " + exc.ToString();
                     }
+                    Trace.TraceError(msg);
                     throw new Exception(msg);
                 }
 
@@ -137,6 +141,7 @@ namespace CodeWalker.Rendering
             }
             catch (Exception ex)
             {
+                Trace.TraceError(ex.ToString());
                 MessageBox.Show("Unable to initialise DirectX11.\n" + ex.Message, "CodeWalker - Error!");
                 return false;
             }
@@ -153,30 +158,41 @@ namespace CodeWalker.Rendering
                 count++;
             }
 
+            dxform.Form.Load -= Dxform_Load;
+            dxform.Form.FormClosing -= Dxform_FormClosing;
+            dxform.Form.ClientSizeChanged -= Dxform_ClientSizeChanged;
+            dxform.Form.ResizeBegin -= DxForm_ResizeBegin;
+            dxform.Form.ResizeEnd -= DxForm_ResizeEnd;
+
             dxform.CleanupScene();
 
-            if (context != null) context.ClearState();
+            context?.ClearState();
 
             //dipose of all objects
-            if (depthview != null) depthview.Dispose();
-            if (depthbuffer != null) depthbuffer.Dispose();
-            if (targetview != null) targetview.Dispose();
-            if (backbuffer != null) backbuffer.Dispose();
-            if (swapchain != null) swapchain.Dispose();
-            if (context != null) context.Dispose();
+            depthview?.Dispose();
+            depthview = null;
+            depthbuffer?.Dispose();
+            depthbuffer = null;
+            targetview?.Dispose();
+            targetview = null;
+            backbuffer?.Dispose();
+            backbuffer = null;
+            swapchain?.Dispose();
+            swapchain = null;
+            context?.Dispose();
+            context = null;
 
             //var objs = SharpDX.Diagnostics.ObjectTracker.FindActiveObjects();
 
-            if (device != null) device.Dispose();
-
-            GC.Collect();
+            device?.Dispose();
+            device = null;
         }
         private void CreateRenderBuffers()
         {
-            if (targetview != null) targetview.Dispose();
-            if (backbuffer != null) backbuffer.Dispose();
-            if (depthview != null) depthview.Dispose();
-            if (depthbuffer != null) depthbuffer.Dispose();
+            targetview?.Dispose();
+            backbuffer?.Dispose();
+            depthview?.Dispose();
+            depthbuffer?.Dispose();
 
 
             backbuffer = Texture2D.FromSwapChain<Texture2D>(swapchain, 0);
@@ -234,6 +250,7 @@ namespace CodeWalker.Rendering
         }
         private void Dxform_FormClosing(object sender, FormClosingEventArgs e)
         {
+            Trace.TraceInformation("Dxform_FormClosing");
             if (!e.Cancel)
             {
                 if (!dxform.ConfirmQuit())
@@ -275,29 +292,43 @@ namespace CodeWalker.Rendering
             Running = true;
             new Thread(new ThreadStart(RenderLoop)).Start();
         }
-        private void RenderLoop()
+
+        private bool active = false;
+        private async void RenderLoop()
         {
+            Trace.TraceInformation("Starting renderer");
             while (Running)
             {
                 while (Resizing)
                 {
                     swapchain.Present(1, PresentFlags.None); //just flip buffers when resizing; don't draw
                 }
-                while (dxform.Form.WindowState == FormWindowState.Minimized)
+                while (dxform.Form.WindowState == FormWindowState.Minimized || Form.ActiveForm == null)
                 {
-                    Thread.Sleep(10); //don't hog CPU when minimised
+                    if (active)
+                    {
+                        _ = Task.Delay(12000).ContinueWith((t) =>
+                        {
+                            if (active || Rendering)
+                                return;
+                            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+                            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
+                        });
+                        dxform.Renderer.ClearRenderCache();
+                        active = false;
+                    }
+                    dxform.Renderer.waitHandles.First().Set();
+                    GameFileCache.Instance.BeginFrame();
+                    dxform.Renderer.EndRender();
+                    await Task.Delay(100); //don't hog CPU when minimised
                     if (dxform.Form.IsDisposed) return; //if closed while minimised
                 }
-                if (Form.ActiveForm == null)
-                {
-                    Thread.Sleep(100); //reduce the FPS when the app isn't active (maybe this should be configurable?)
-                    if (context.IsDisposed) return; //if form closed while sleeping (eg from rightclick on taskbar)
-                }
+                active = true;
 
                 Rendering = true;
                 if(!Monitor.TryEnter(syncroot, 50))
                 {
-                    Thread.Sleep(10); //don't hog CPU when not able to render...
+                    await Task.Delay(10); //don't hog CPU when not able to render...
                     continue;
                 }
 
@@ -313,23 +344,46 @@ namespace CodeWalker.Rendering
                     ok = false;
                 }
 
+                if (dxform.Form.IsDisposed)
+                {
+                    Monitor.Exit(syncroot);
+                    Rendering = false;
+                    Trace.TraceInformation("Form Disposed, stopping renderer");
+                    return; //the form was closed... stop!!
+                }
+
                 if (ok)
                 {
-                    if (dxform.Form.IsDisposed)
-                    {
-                        Monitor.Exit(syncroot);
-                        Rendering = false;
-                        return; //the form was closed... stop!!
-                    }
-
                     dxform.RenderScene(context);
 
                     try
                     {
                         swapchain.Present(1, PresentFlags.None);
                     }
+                    catch (SharpDXException ex)
+                    {
+                        Trace.TraceError(ex.ToString());
+                        if (ex.Descriptor == SharpDX.DXGI.ResultCode.DeviceRemoved)
+                        {
+                            Trace.TraceError("Device removed! Cleaning up and reinitialising...");
+                            Rendering = false;
+                            Cleanup();
+                            if (Monitor.IsEntered(syncroot))
+                            {
+                                Monitor.Exit(syncroot);
+                            }
+                            dxform.Form.BeginInvoke(() =>
+                            {
+                                Init(dxform, false);
+                                Start();
+                            });
+                            return;
+                        }
+                        MessageBox.Show("Error presenting swap chain!\n" + ex.ToString());
+                    }
                     catch (Exception ex)
                     {
+                        Trace.TraceError(ex.ToString());
                         MessageBox.Show("Error presenting swap chain!\n" + ex.ToString());
                     }
                 }

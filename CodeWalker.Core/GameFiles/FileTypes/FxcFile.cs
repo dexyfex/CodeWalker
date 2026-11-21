@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -14,7 +14,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))] public class FxcFile : PackedFile
+    [TC(typeof(EXP))] public sealed class FxcFile : PackedFile
     {
         public string Name { get; set; }
         public RpfFileEntry FileEntry { get; set; }
@@ -743,7 +743,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class FxcPresetParam : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class FxcPresetParam : IMetaXmlItem
     {
         public string Name { get; set; } //eg. __rage_drawbucket, ExposeAlphaMap
         public byte Unused0 { get; set; } //always 0  - possibly type identifier?
@@ -789,7 +789,7 @@ namespace CodeWalker.GameFiles
         HullShader = 5,
     }
 
-    [TC(typeof(EXP))] public class FxcShaderGroup
+    [TC(typeof(EXP))] public sealed class FxcShaderGroup
     {
         public FxcShaderType Type { get; set; } //index in the fxc file
         public byte ShaderCount { get; set; } //number of shaders in the section +1 (why +1 though? no idea)
@@ -882,7 +882,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class FxcShader
+    [TC(typeof(EXP))] public sealed class FxcShader
     {
         public FxcShaderType Type { get; set; }
         public long Offset { get; set; } //just for informational purposes
@@ -1128,7 +1128,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class FxcShaderBufferRef : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class FxcShaderBufferRef : IMetaXmlItem
     {
         public string Name { get; set; }
         public ushort Slot { get; set; }
@@ -1161,7 +1161,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class FxcCBuffer : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class FxcCBuffer : IMetaXmlItem
     {
         public uint Size { get; set; }
         public ushort SlotVS { get; set; }
@@ -1265,7 +1265,7 @@ namespace CodeWalker.GameFiles
         UAVTexture = 22,
     }
 
-    [TC(typeof(EXP))] public class FxcVariable : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class FxcVariable : IMetaXmlItem
     {
         public FxcVariableType Type { get; set; }
         public byte Count { get; set; } //array size
@@ -1487,7 +1487,7 @@ namespace CodeWalker.GameFiles
         String = 2,
     }
 
-    [TC(typeof(EXP))] public class FxcVariableParam : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class FxcVariableParam : IMetaXmlItem
     {
         public string Name { get; set; }
         public FxcVariableParamType Type { get; set; }
@@ -1573,7 +1573,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class FxcTechnique : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class FxcTechnique : IMetaXmlItem
     {
         public string Name { get; set; }
         public byte PassCount { get; set; }
@@ -1643,7 +1643,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class FxcPass : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class FxcPass : IMetaXmlItem
     {
         public byte VS { get; set; }
         public byte PS { get; set; }
@@ -1751,7 +1751,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class FxcPassParam : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class FxcPassParam : IMetaXmlItem
     {
         public uint Type { get; set; } //probably referring to eg SetBlendState, SetRasterizerState etc
         public uint Value { get; set; }
@@ -1851,7 +1851,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class FxcXml : MetaXmlBase
+    public sealed class FxcXml : MetaXmlBase
     {
 
         public static string GetXml(FxcFile fxc, string outputFolder = "")
@@ -1872,7 +1872,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlFxc
+    public sealed class XmlFxc
     {
 
         public static FxcFile GetFxc(string xml, string inputFolder = "")

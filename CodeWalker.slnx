@@ -1,0 +1,25 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="CodeWalker.Core.Benchmarks/CodeWalker.Core.Benchmarks.csproj" />
+  <Project Path="CodeWalker.Core.Tests/CodeWalker.Core.Tests.csproj" />
+  <Project Path="CodeWalker.Core/CodeWalker.Core.csproj" />
+  <Project Path="CodeWalker.ErrorReport/CodeWalker.ErrorReport.csproj" />
+  <Project Path="CodeWalker.Gen9Converter/CodeWalker.Gen9Converter.csproj" />
+  <Project Path="CodeWalker.ModManager/CodeWalker.ModManager.csproj" />
+  <Project Path="CodeWalker.Peds/CodeWalker.Peds.csproj" />
+  <Project Path="CodeWalker.RPFExplorer/CodeWalker.RPFExplorer.csproj" />
+  <Project Path="CodeWalker.Shaders/CodeWalker.Shaders.vcxproj">
+    <Platform Solution="*|Any CPU" Project="Win32" />
+    <Build Solution="Debug|x64" Project="false" />
+  </Project>
+  <Project Path="CodeWalker.Vehicles/CodeWalker.Vehicles.csproj" />
+  <Project Path="CodeWalker.WinForms/CodeWalker.WinForms.csproj" />
+  <Project Path="CodeWalker/CodeWalker.csproj">
+    <BuildDependency Project="CodeWalker.Core/CodeWalker.Core.csproj" />
+    <BuildDependency Project="CodeWalker.WinForms/CodeWalker.WinForms.csproj" />
+  </Project>
+</Solution>

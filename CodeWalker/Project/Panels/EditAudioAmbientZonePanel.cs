@@ -2,6 +2,7 @@
 using CodeWalker.World;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 
@@ -10,6 +11,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditAudioAmbientZonePanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public AudioPlacement CurrentZone { get; set; }
 
         private bool populatingui = false;
@@ -627,11 +630,17 @@ namespace CodeWalker.Project.Panels
             if (populatingui) return;
             if (CurrentZone?.AmbientZone == null) return;
 
-            var vec = FloatUtil.Parse(WindElevationSoundsTextBox.Text);
-            if (CurrentZone.AmbientZone.WindElevationSounds != vec)
+            var hashstr = WindElevationSoundsTextBox.Text;
+            uint hash = 0;
+            if (!uint.TryParse(hashstr, out hash))//don't re-hash hashes
             {
-                CurrentZone.AmbientZone.WindElevationSounds = (uint)vec;
+                hash = JenkHash.GenHash(hashstr);
+                JenkIndex.Ensure(hashstr);
+            }
 
+            if (CurrentZone.AmbientZone.WindElevationSounds != hash)
+            {
+                CurrentZone.AmbientZone.WindElevationSounds = hash;
                 ProjectItemChanged();
             }
         }

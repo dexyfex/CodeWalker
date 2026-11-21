@@ -1,4 +1,5 @@
-﻿using System;
+using CommunityToolkit.HighPerformance;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -8,14 +9,14 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.GameFiles
 {
-    public class ResourceBuilder
+    public sealed class ResourceBuilder
     {
         protected const int RESOURCE_IDENT = 0x37435352;
         protected const int BASE_SIZE = 0x2000;
         private const int SKIP_SIZE = 16;//512;//256;//64;
         private const int ALIGN_SIZE = 16;//512;//64;
 
-        public class ResourceBuilderBlock
+        public sealed class ResourceBuilderBlock
         {
             public IResourceBlock Block;
             public long Length;
@@ -26,7 +27,7 @@ namespace CodeWalker.GameFiles
                 Length = block?.BlockLength ?? 0;
             }
         }
-        public class ResourceBuilderBlockSet
+        public sealed class ResourceBuilderBlockSet
         {
             public bool IsSystemSet = false;
             public ResourceBuilderBlock RootBlock = null;
@@ -328,7 +329,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public static void AssignPositions2(IList<IResourceBlock> blocks, uint basePosition, out RpfResourcePageFlags pageFlags, uint maxPageCount)
+        public static void AssignPositions2(IList<IResourceBlock> blocks, uint basePosition, out RpfResourcePageFlags pageFlags, uint maxPageCount, bool gen9)
         {
             if ((blocks.Count > 0) && (blocks[0] is Meta))//TODO: try remove this?
             {
@@ -350,10 +351,21 @@ namespace CodeWalker.GameFiles
             var maxPageSize = (0x2000 << 0xF) * maxPageSizeMult; //this is the size of the biggest possible page [4GB!]
             var maxBlockSize = 0L;
             var minBlockSize = (blocks.Count == 0) ? 0 : maxPageSize;
-            foreach (var block in blocks)
+            if (gen9)
             {
-                if (block.BlockLength > maxBlockSize) maxBlockSize = block.BlockLength;
-                if (block.BlockLength < minBlockSize) minBlockSize = block.BlockLength;
+                foreach (var block in blocks)
+                {
+                    if (block.BlockLength_Gen9 > maxBlockSize) maxBlockSize = block.BlockLength_Gen9;
+                    if (block.BlockLength_Gen9 < minBlockSize) minBlockSize = block.BlockLength_Gen9;
+                }
+            }
+            else
+            {
+                foreach (var block in blocks)
+                {
+                    if (block.BlockLength > maxBlockSize) maxBlockSize = block.BlockLength;
+                    if (block.BlockLength < minBlockSize) minBlockSize = block.BlockLength;
+                }
             }
 
             var baseShift = 0;//want to find the best value for this
@@ -374,7 +386,14 @@ namespace CodeWalker.GameFiles
                 if (block == null) continue;
                 if (block != rootBlock) sortedBlocks.Add(block);
             }
-            sortedBlocks.Sort((a, b) => b.BlockLength.CompareTo(a.BlockLength));
+            if (gen9)
+            {
+                sortedBlocks.Sort((a, b) => b.BlockLength_Gen9.CompareTo(a.BlockLength_Gen9));
+            }
+            else
+            {
+                sortedBlocks.Sort((a, b) => b.BlockLength.CompareTo(a.BlockLength));
+            }
             if (rootBlock != null) sortedBlocks.Insert(0, rootBlock);
 
 
@@ -400,7 +419,7 @@ namespace CodeWalker.GameFiles
                 for (int i = 0; i < sortedBlocks.Count; i++)
                 {
                     var block = sortedBlocks[i];
-                    var size = block.BlockLength;
+                    var size = gen9 ? block.BlockLength_Gen9 : block.BlockLength;
                     if (i == 0)//first block should always go in the first page, it's either root block or largest
                     {
                         pageSizes[largestPageSizeI] = new List<long>() { size };//allocate the first new page
@@ -511,7 +530,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public static byte[] Build(ResourceFileBase fileBase, int version, bool compress = true)
+        public static byte[] Build(ResourceFileBase fileBase, int version, bool compress = true, bool gen9 = false)
         {
 
             fileBase.FilePagesInfo = new ResourcePagesInfo();
@@ -523,8 +542,8 @@ namespace CodeWalker.GameFiles
             //AssignPositions(systemBlocks, 0x50000000, out var systemPageFlags, 128);
             //AssignPositions(graphicBlocks, 0x60000000, out var graphicsPageFlags, 128 - systemPageFlags.Count);
 
-            AssignPositions2(systemBlocks, 0x50000000, out var systemPageFlags, 128);
-            AssignPositions2(graphicBlocks, 0x60000000, out var graphicsPageFlags, 128 - systemPageFlags.Count);
+            AssignPositions2(systemBlocks, 0x50000000, out var systemPageFlags, 128, gen9);
+            AssignPositions2(graphicBlocks, 0x60000000, out var graphicsPageFlags, 128 - systemPageFlags.Count, gen9);
 
 
             fileBase.FilePagesInfo.SystemPagesCount = (byte)systemPageFlags.Count;
@@ -534,6 +553,7 @@ namespace CodeWalker.GameFiles
             var systemStream = new MemoryStream();
             var graphicsStream = new MemoryStream();
             var resourceWriter = new ResourceDataWriter(systemStream, graphicsStream);
+            resourceWriter.IsGen9 = gen9;
 
             resourceWriter.Position = 0x50000000;
             foreach (var block in systemBlocks)
@@ -543,8 +563,9 @@ namespace CodeWalker.GameFiles
                 var pos_before = resourceWriter.Position;
                 block.Write(resourceWriter);
                 var pos_after = resourceWriter.Position;
+                var blen = resourceWriter.IsGen9 ? block.BlockLength_Gen9 : block.BlockLength;
 
-                if ((pos_after - pos_before) != block.BlockLength)
+                if ((pos_after - pos_before) != blen)
                 {
                     throw new Exception("error in system length");
                 }
@@ -558,8 +579,9 @@ namespace CodeWalker.GameFiles
                 var pos_before = resourceWriter.Position;
                 block.Write(resourceWriter);
                 var pos_after = resourceWriter.Position;
+                var blen = resourceWriter.IsGen9 ? block.BlockLength_Gen9 : block.BlockLength;
 
-                if ((pos_after - pos_before) != block.BlockLength)
+                if ((pos_after - pos_before) != blen)
                 {
                     throw new Exception("error in graphics length");
                 }
@@ -592,14 +614,14 @@ namespace CodeWalker.GameFiles
 
             var tdatasize = sysDataSize + gfxDataSize;
             var tdata = new byte[tdatasize];
-            Buffer.BlockCopy(sysData, 0, tdata, 0, sysDataSize);
-            Buffer.BlockCopy(gfxData, 0, tdata, sysDataSize, gfxDataSize);
+            Array.Copy(sysData, 0, tdata, 0, sysDataSize);
+            Array.Copy(gfxData, 0, tdata, sysDataSize, gfxDataSize);
 
 
-            var cdata = compress ? Compress(tdata) : tdata;
+            var cdata = compress ? CompressSegment(tdata) : new ArraySegment<byte>(tdata);
 
 
-            var dataSize = 16 + cdata.Length;
+            var dataSize = 16 + cdata.Count;
             var data = new byte[dataSize];
 
             byte[] h1 = BitConverter.GetBytes((uint)0x37435352);
@@ -610,7 +632,7 @@ namespace CodeWalker.GameFiles
             Buffer.BlockCopy(h2, 0, data, 4, 4);
             Buffer.BlockCopy(h3, 0, data, 8, 4);
             Buffer.BlockCopy(h4, 0, data, 12, 4);
-            Buffer.BlockCopy(cdata, 0, data, 16, cdata.Length);
+            cdata.CopyTo(data, 16);
 
             return data;
         }
@@ -637,11 +659,12 @@ namespace CodeWalker.GameFiles
         }
 
 
+        private const CompressionLevel compressionLevel = CompressionLevel.SmallestSize;
         public static byte[] Compress(byte[] data)
         {
-            using (MemoryStream ms = new MemoryStream())
+            using (MemoryStream ms = new MemoryStream(data.Length))
             {
-                DeflateStream ds = new DeflateStream(ms, CompressionMode.Compress, true);
+                DeflateStream ds = new DeflateStream(ms, compressionLevel, true);
                 ds.Write(data, 0, data.Length);
                 ds.Close();
                 byte[] deflated = ms.GetBuffer();
@@ -650,6 +673,38 @@ namespace CodeWalker.GameFiles
                 return outbuf;
             }
         }
+
+        public static ArraySegment<byte> CompressSegment(byte[] data)
+        {
+            using (MemoryStream ms = new MemoryStream(data.Length))
+            {
+                DeflateStream ds = new DeflateStream(ms, compressionLevel, true);
+                ds.Write(data, 0, data.Length);
+                ds.Close();
+                if (ms.TryGetBuffer(out var outbuff))
+                {
+                    return outbuff;
+                }
+                byte[] copy = new byte[ms.Length]; //need to copy to the right size buffer...
+                ms.Read(copy, 0, (int)ms.Length);
+                return copy;
+            }
+        }
+
+        public static async ValueTask<byte[]> CompressAsync(Memory<byte> data)
+        {
+            using (MemoryStream ms = new MemoryStream(data.Length))
+            {
+                DeflateStream ds = new DeflateStream(ms, compressionLevel, true);
+                await ds.WriteAsync(data);
+                ds.Close();
+                byte[] deflated = ms.GetBuffer();
+                byte[] outbuf = new byte[ms.Length]; //need to copy to the right size buffer...
+                Array.Copy(deflated, outbuf, outbuf.Length);
+                return outbuf;
+            }
+        }
+
         public static byte[] Decompress(byte[] data)
         {
             using (MemoryStream ms = new MemoryStream(data))

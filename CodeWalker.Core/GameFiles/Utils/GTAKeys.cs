@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -165,7 +165,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        public static void LoadFromPath(string path = ".\\Keys", string key = null)
+        public static void LoadFromPath(string path = ".\\Keys", bool gen9 = false, string key = null)
         {
             //PC_AES_KEY = File.ReadAllBytes(path + "\\gtav_aes_key.dat");
             //PC_NG_KEYS = CryptoIO.ReadNgKeys(path + "\\gtav_ng_key.dat");
@@ -175,7 +175,7 @@ namespace CodeWalker.GameFiles
             //PC_LUT = File.ReadAllBytes(path + "\\gtav_hash_lut.dat");
 
             //GenerateMagicData(path);
-            UseMagicData(path, key);
+            UseMagicData(path, gen9, key);
         }
 
         public static void SaveToPath(string path = ".\\Keys")
@@ -245,12 +245,13 @@ namespace CodeWalker.GameFiles
 
         }
 
-        private static void UseMagicData(string path, string key)
+        private static void UseMagicData(string path, bool gen9, string key)
         {
 
             if (string.IsNullOrEmpty(key))
             {
-                byte[] exedata = File.ReadAllBytes(path + "\\gta5.exe");
+                var exefile = gen9 ? "\\gta5_enhanced.exe" : "\\gta5.exe";
+                byte[] exedata = File.ReadAllBytes(path + exefile);
                 GenerateV2(exedata, null);
             }
             else
@@ -708,7 +709,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class GTA5NGLUT
+    public sealed class GTA5NGLUT
     {
         public byte[][] LUT0;
         public byte[][] LUT1;
@@ -780,7 +781,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class RandomGaussRow
+    public sealed class RandomGaussRow
     {
         //private bool[] A = new bool[1024];
         private ulong[] A = new ulong[16];
@@ -821,7 +822,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    public class RandomGauss
+    public sealed class RandomGauss
     {
         private const int TEST_ITERATIONS = 100000;
 
@@ -847,11 +848,14 @@ namespace CodeWalker.GameFiles
                 {
                     random.NextBytes(buf_encrypted);
 
+                    var buf_encrypted2 = buf_encrypted.ToArray();
                     // decrypt                   
-                    var buf_decrypted = GTACrypto.DecryptNGRoundA(
+                    GTACrypto.DecryptNGRoundA(
                         buf_encrypted,
                         noKey,
                         tables);
+
+                    var buf_decrypted = buf_encrypted;
 
                     // make row
                     var row = new RandomGaussRow();
@@ -864,7 +868,7 @@ namespace CodeWalker.GameFiles
                     row.SetA(256 + buf_decrypted[inByte1]);
                     row.SetA(512 + buf_decrypted[inByte2]);
                     row.SetA(768 + buf_decrypted[inByte3]);
-                    if ((buf_encrypted[outByte] & (1 << outBit)) != 0)
+                    if ((buf_encrypted2[outByte] & (1 << outBit)) != 0)
                         row.SetB();
 
                     if (pivotIdx == 0x2ff)
@@ -962,7 +966,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class LookUpTableGenerator
+    public sealed class LookUpTableGenerator
     {
         public static GTA5NGLUT[] BuildLUTs2(uint[][] tables)
         {
@@ -1146,7 +1150,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class CryptoIO
+    public sealed class CryptoIO
     {
         public static byte[][] ReadNgKeys(string fileName)
         {
@@ -1430,7 +1434,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class GTA5Hash
+    public sealed class GTA5Hash
     {
         public static byte[] LUT;
 

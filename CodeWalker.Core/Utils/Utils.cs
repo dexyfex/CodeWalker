@@ -1,14 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
+using csFastFloat;
 using SharpDX;
 using Color = SharpDX.Color;
 using Half = SharpDX.Half;
@@ -19,14 +22,43 @@ namespace CodeWalker
 
     public static class PathUtil
     {
-        public static string AppPath = Path.GetDirectoryName(Assembly.GetEntryAssembly().Location);
+        public static string AppPath = AppContext.BaseDirectory;
         public static string WorkPath = Directory.GetCurrentDirectory();
+
+        public static Dictionary<string, string> pathCache = new Dictionary<string, string>();
 
         public static string GetFilePath(string appRelativePath)
         {
+            if (pathCache.TryGetValue(appRelativePath, out string cachedPath))
+            {
+                return cachedPath;
+            }
             var path = Path.Combine(AppPath, appRelativePath);
-            if (File.Exists(path)) return path;
+            if (File.Exists(path))
+            {
+                pathCache[appRelativePath] = path;
+                return path;
+            }
             path = Path.Combine(WorkPath, appRelativePath);
+            if (File.Exists(path))
+            {
+                pathCache[appRelativePath] = path;
+                return path;
+            }
+            var dir = Path.GetDirectoryName(AppPath);
+            for (int i = 0; i < 10; i++)
+            {
+                path = Path.Combine(dir, appRelativePath);
+                if (File.Exists(path))
+                {
+                    pathCache[appRelativePath] = path;
+                    return path;
+                }
+                dir = Path.GetDirectoryName(dir);
+                if (string.IsNullOrEmpty(dir)) break;
+            }
+            
+
             return path;
         }
 
@@ -106,25 +138,37 @@ namespace CodeWalker
             }
 
             // Return formatted number with suffix
-            return readable.ToString(fmt) + suffix;
+            return readable.ToString(fmt, CultureInfo.InvariantCulture) + suffix;
         }
 
 
 
-        public static string GetUTF8Text(byte[] bytes)
+        public static string GetUTF8Text(Span<byte> bytes)
         {
-            if (bytes == null)
-            { return string.Empty; } //file not found..
+            if (bytes.IsEmpty)
+            {
+                return string.Empty;
+            } //file not found..
             if ((bytes.Length > 3) && (bytes[0] == 0xEF) && (bytes[1] == 0xBB) && (bytes[2] == 0xBF))
             {
-                byte[] newb = new byte[bytes.Length - 3];
-                for (int i = 3; i < bytes.Length; i++)
-                {
-                    newb[i - 3] = bytes[i];
-                }
-                bytes = newb; //trim starting byte order mark
+                bytes = bytes[3..];
             }
             return Encoding.UTF8.GetString(bytes);
+        }
+
+        public static StreamReader? GetUTF8StringReader(byte[]? bytes)
+        {
+            if (bytes is null || bytes.Length == 0)
+            {
+                return null;
+            }
+
+            return GetUTF8StringReader(new MemoryStream(bytes));
+        }
+
+        public static StreamReader GetUTF8StringReader(MemoryStream ms)
+        {
+            return new StreamReader(ms, Encoding.UTF8, true);
         }
 
     }
@@ -133,108 +177,123 @@ namespace CodeWalker
 
     public static class FloatUtil
     {
-        public static bool TryParse(string s, out float f)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool TryParse(ReadOnlySpan<char> s, out float f)
         {
-            if (float.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out f))
-            {
-                return true;
-            }
-            return false;
+            return FastFloatParser.TryParseFloat(s, out f, NumberStyles.Any);
         }
-        public static float Parse(string s)
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static float Parse(ReadOnlySpan<char> s)
         {
-            TryParse(s, out float f);
+            _ = TryParse(s, out var f);
             return f;
         }
+
         public static string ToString(float f)
         {
             var c = CultureInfo.InvariantCulture;
-            var s = f.ToString(c);
-            var t = Parse(s);
-            if (t == f) return s;
-            return f.ToString("G9", c);
+            return f.ToString(c);
+        }
+
+        public static ReadOnlySpan<char> ToStringSpan(float f, Span<char> chars)
+        {
+            if (f.TryFormat(chars, out int charsWritten, format: default, provider: CultureInfo.InvariantCulture))
+            {
+                return chars[..charsWritten];
+            }
+
+            return ToString(f);
         }
 
 
         public static string GetVector2String(Vector2 v, string d = ", ")
         {
-            return ToString(v.X) + d + ToString(v.Y);
+            Span<char> buffer = stackalloc char[122];
+            return $"{ToStringSpan(v.X, buffer)}{d}{ToStringSpan(v.Y, buffer)}";
         }
         public static string GetVector2XmlString(Vector2 v)
         {
-            return string.Format("x=\"{0}\" y=\"{1}\"", ToString(v.X), ToString(v.Y));
+            Span<char> buffer = stackalloc char[122];
+            return $"x=\"{ToStringSpan(v.X, buffer)}\" y=\"{ToStringSpan(v.Y, buffer)}\"";
         }
         public static string GetVector3String(Vector3 v, string d = ", ")
         {
-            return ToString(v.X) + d + ToString(v.Y) + d + ToString(v.Z);
+            Span<char> buffer = stackalloc char[122];
+            return $"{ToStringSpan(v.X, buffer)}{d}{ToStringSpan(v.Y, buffer)}{d}{ToStringSpan(v.Z, buffer)}";
         }
         public static string GetVector3StringFormat(Vector3 v, string format)
         {
             var c = CultureInfo.InvariantCulture;
-            return v.X.ToString(format, c) + ", " + v.Y.ToString(format, c) + ", " + v.Z.ToString(format, c);
+            return $"{v.X.ToString(format, c)}, {v.Y.ToString(format, c)}, {v.Z.ToString(format, c)}";
         }
         public static string GetVector3XmlString(Vector3 v)
         {
-            return string.Format("x=\"{0}\" y=\"{1}\" z=\"{2}\"", ToString(v.X), ToString(v.Y), ToString(v.Z));
+            return $"x=\"{v.X}\" y=\"{v.Y}\" z=\"{v.Z}\"";
         }
-        public static string GetVector4String(Vector4 v, string d = ", ")
+        public static string GetVector4String(in Vector4 v, string d = ", ")
         {
-            return ToString(v.X) + d + ToString(v.Y) + d + ToString(v.Z) + d + ToString(v.W);
+            Span<char> buffer = stackalloc char[122];
+            return $"{ToStringSpan(v.X, buffer)}{d}{ToStringSpan(v.Y, buffer)}{d}{ToStringSpan(v.Z, buffer)}{d}{ToStringSpan(v.W, buffer)}";
         }
-        public static string GetVector4XmlString(Vector4 v)
+        public static string GetVector4XmlString(in Vector4 v)
         {
-            return string.Format("x=\"{0}\" y=\"{1}\" z=\"{2}\" w=\"{3}\"", ToString(v.X), ToString(v.Y), ToString(v.Z), ToString(v.W));
+            Span<char> buffer = stackalloc char[122];
+            return $"x=\"{ToStringSpan(v.X, buffer)}\" y=\"{ToStringSpan(v.Y, buffer)}\" z=\"{ToStringSpan(v.Z, buffer)}\" w=\"{ToStringSpan(v.W, buffer)}\"";
         }
-        public static string GetQuaternionXmlString(Quaternion q)
+        public static string GetQuaternionXmlString(in Quaternion q)
         {
-            return string.Format("x=\"{0}\" y=\"{1}\" z=\"{2}\" w=\"{3}\"", ToString(q.X), ToString(q.Y), ToString(q.Z), ToString(q.W));
+            Span<char> buffer = stackalloc char[122];
+            return $"x=\"{ToStringSpan(q.X, buffer)}\" y=\"{ToStringSpan(q.Y, buffer)}\" z=\"{ToStringSpan(q.Z, buffer)}\" w=\"{ToStringSpan(q.W, buffer)}\"";
         }
+
         public static string GetHalf2String(Half2 v, string d = ", ")
         {
-            var f = Half.ConvertToFloat(new[] { v.X, v.Y });
-            return ToString(f[0]) + d + ToString(f[1]);
+            Span<char> buffer = stackalloc char[122];
+            return $"{ToStringSpan((float)v.X, buffer)}{d}{ToStringSpan((float)v.Y, buffer)}";
         }
         public static string GetHalf4String(Half4 v, string d = ", ")
         {
-            var f = Half.ConvertToFloat(new[] { v.X, v.Y, v.Z, v.W });
-            return ToString(f[0]) + d + ToString(f[1]) + d + ToString(f[2]) + d + ToString(f[3]);
+            Span<char> buffer = stackalloc char[122];
+            return $"{ToStringSpan(v.X, buffer)}{d}{ToStringSpan(v.Y, buffer)}{d}{ToStringSpan(v.Z, buffer)}{d}{ToStringSpan(v.W, buffer)}";
         }
         public static string GetColourString(Color v, string d = ", ")
         {
             var c = CultureInfo.InvariantCulture;
-            return v.R.ToString(c) + d + v.G.ToString(c) + d + v.B.ToString(c) + d + v.A.ToString(c);
+            return string.Create(
+                c, $"{v.R}{d}{v.G}{d}{v.B}{d}{v.A}");
         }
 
 
-        public static Vector2 ParseVector2String(string s)
+        public static Vector2 ParseVector2String(ReadOnlySpan<char> s)
         {
             Vector2 p = new Vector2(0.0f);
-            string[] ss = s.Split(',');
-            if (ss.Length > 0)
+            var ss = s.Split(',');
+            if (ss.MoveNext())
             {
-                TryParse(ss[0].Trim(), out p.X);
+                _ = TryParse(s[ss.Current].Trim(), out p.X);
             }
-            if (ss.Length > 1)
+            if (ss.MoveNext())
             {
-                TryParse(ss[1].Trim(), out p.Y);
+                _ = TryParse(s[ss.Current].Trim(), out p.Y);
             }
             return p;
         }
-        public static Vector3 ParseVector3String(string s)
+        public static Vector3 ParseVector3String(ReadOnlySpan<char> s)
         {
             Vector3 p = new Vector3(0.0f);
-            string[] ss = s.Split(',');
-            if (ss.Length > 0)
+            var ss = s.Split(',');
+            if (ss.MoveNext())
             {
-                TryParse(ss[0].Trim(), out p.X);
+                _ = TryParse(s[ss.Current].Trim(), out p.X);
             }
-            if (ss.Length > 1)
+            if (ss.MoveNext())
             {
-                TryParse(ss[1].Trim(), out p.Y);
+                _ = TryParse(s[ss.Current].Trim(), out p.Y);
             }
-            if (ss.Length > 2)
+            if (ss.MoveNext())
             {
-                TryParse(ss[2].Trim(), out p.Z);
+                _ = TryParse(s[ss.Current].Trim(), out p.Z);
             }
             return p;
         }
@@ -244,19 +303,19 @@ namespace CodeWalker
             string[] ss = s.Split(',');
             if (ss.Length > 0)
             {
-                TryParse(ss[0].Trim(), out p.X);
+                _ = TryParse(ss[0].Trim(), out p.X);
             }
             if (ss.Length > 1)
             {
-                TryParse(ss[1].Trim(), out p.Y);
+                _ = TryParse(ss[1].Trim(), out p.Y);
             }
             if (ss.Length > 2)
             {
-                TryParse(ss[2].Trim(), out p.Z);
+                _ = TryParse(ss[2].Trim(), out p.Z);
             }
             if (ss.Length > 3)
             {
-                TryParse(ss[3].Trim(), out p.W);
+                _ = TryParse(ss[3].Trim(), out p.W);
             }
             return p;
         }

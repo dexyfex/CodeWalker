@@ -1,8 +1,9 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
@@ -10,6 +11,9 @@ using System.Xml;
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
 using CodeWalker.World;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Diagnostics;
 
 namespace CodeWalker.GameFiles
 {
@@ -1434,82 +1438,35 @@ namespace CodeWalker.GameFiles
 
 
 
-        public static byte[] ConvertToBytes<T>(T item) where T : struct
+        //copies the in-memory layout, the same one ConvertData reads back with MemoryMarshal
+        public static byte[] ConvertToBytes<T>(T item) where T : unmanaged
         {
-            int size = Marshal.SizeOf(typeof(T));
-            int offset = 0;
-            byte[] arr = new byte[size];
-            IntPtr ptr = Marshal.AllocHGlobal(size);
-            Marshal.StructureToPtr(item, ptr, true);
-            Marshal.Copy(ptr, arr, 0, size);
-            Marshal.FreeHGlobal(ptr);
-            offset += size;
+            byte[] arr = new byte[Unsafe.SizeOf<T>()];
+            MemoryMarshal.Write(arr, in item);
             return arr;
         }
-        public static byte[] ConvertArrayToBytes<T>(params T[] items) where T : struct
+        public static byte[] ConvertArrayToBytes<T>(params T[] items) where T : unmanaged
         {
             if (items == null) return null;
 
-            var size = Marshal.SizeOf(typeof(T)) * items.Length;
-            var b = new byte[size];
-            GCHandle handle = GCHandle.Alloc(items, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            Marshal.Copy(h, b, 0, size);
-            handle.Free();
-            return b;
-
-
-            //int size = Marshal.SizeOf(typeof(T));
-            //int sizetot = size * items.Length;
-            //byte[] arrout = new byte[sizetot];
-            //int offset = 0;
-            //for (int i = 0; i < items.Length; i++)
-            //{
-            //    byte[] arr = new byte[size];
-            //    IntPtr ptr = Marshal.AllocHGlobal(size);
-            //    Marshal.StructureToPtr(items[i], ptr, true);
-            //    Marshal.Copy(ptr, arr, 0, size);
-            //    Marshal.FreeHGlobal(ptr);
-            //    Buffer.BlockCopy(arr, 0, arrout, offset, size);
-            //    offset += size;
-            //}
-            //return arrout;
+            return MemoryMarshal.AsBytes(items.AsSpan()).ToArray();
         }
 
 
         public static T ConvertData<T>(byte[] data) where T : struct
         {
-            GCHandle handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            var r = Marshal.PtrToStructure<T>(h);
-            handle.Free();
-            return r;
+            return MemoryMarshal.Read<T>(data);
         }
         public static T ConvertData<T>(byte[] data, int offset) where T : struct
         {
-            GCHandle handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            var r = Marshal.PtrToStructure<T>(h + offset);
-            handle.Free();
-            return r;
+            return MemoryMarshal.Read<T>(data.AsSpan(offset));
         }
-        public static T[] ConvertDataArray<T>(byte[] data, int offset, int count) where T : struct
+        public static Span<T> ConvertDataArray<T>(byte[] data, int offset, int count) where T : struct
         {
-            T[] items = new T[count];
-            int itemsize = Marshal.SizeOf(typeof(T));
-            //for (int i = 0; i < count; i++)
-            //{
-            //    int off = offset + i * itemsize;
-            //    items[i] = ConvertData<T>(data, off);
-            //}
-            GCHandle handle = GCHandle.Alloc(items, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            Marshal.Copy(data, offset, h, itemsize * count);
-            handle.Free();
-
-            return items;
+            Debug.Assert(data.Length >= offset + count * Marshal.SizeOf<T>());
+            return MemoryMarshal.Cast<byte, T>(data.AsSpan(offset, count * Marshal.SizeOf<T>()));
         }
-        public static T[] ConvertDataArray<T>(Meta meta, MetaName name, Array_StructurePointer array) where T : struct
+        public static T[]? ConvertDataArray<T>(Meta meta, MetaName name, Array_StructurePointer array) where T : struct
         {
             //return ConvertDataArray<T>(meta, name, array.Pointer, array.Count1);
             uint count = array.Count1;
@@ -1520,7 +1477,7 @@ namespace CodeWalker.GameFiles
             { return null; }
 
             T[] items = new T[count];
-            int itemsize = Marshal.SizeOf(typeof(T));
+            int itemsize = Marshal.SizeOf<T>();
             int itemsleft = (int)count; //large arrays get split into chunks...
 
             //MetaName blocktype = 0;
@@ -1529,7 +1486,11 @@ namespace CodeWalker.GameFiles
                 var ptr = ptrs[i];
                 var offset = ptr.Offset;
                 var block = meta.GetBlock(ptr.BlockID);
-                if (block == null) continue;
+                if (block is null)
+                {
+                    Debug.Assert(block is null);
+                    continue;
+                }
 
                 //if (blocktype == 0)
                 //{ blocktype = block.StructureNameHash; }
@@ -1537,24 +1498,32 @@ namespace CodeWalker.GameFiles
                 //{ } //not all the same type..!
 
                 if (block.StructureNameHash != name)
-                { return null; } //type mismatch - don't return anything...
+                {
+                    Debug.Assert(block.StructureNameHash != name);
+                    return null;
+                } //type mismatch - don't return anything...
                 if ((offset < 0) || (block.Data == null) || (offset >= block.Data.Length))
-                { continue; }
+                {
+                    Debug.Assert(offset < 0);
+                    Debug.Assert(block.Data is null);
+                    Debug.Assert(offset >= block.Data.Length);
+                    continue;
+                }
                 items[i] = ConvertData<T>(block.Data, offset);
             }
 
             return items;
         }
-        public static T[] ConvertDataArray<T>(Meta meta, MetaName name, Array_Structure array) where T : struct
+        public static T[]? ConvertDataArray<T>(Meta meta, MetaName name, Array_Structure array) where T : struct
         {
             return ConvertDataArray<T>(meta, name, array.Pointer, array.Count1);
         }
-        public static T[] ConvertDataArray<T>(Meta meta, MetaName name, ulong pointer, uint count) where T : struct
+        public static T[]? ConvertDataArray<T>(Meta meta, MetaName name, ulong pointer, uint count) where T : struct
         {
             if (count == 0) return null;
 
             T[] items = new T[count];
-            int itemsize = Marshal.SizeOf(typeof(T));
+            int itemsize = Marshal.SizeOf<T>();
             int itemsleft = (int)count; //large arrays get split into chunks...
 
             uint ptrindex = (uint)(pointer & 0xFFF) - 1;
@@ -1593,111 +1562,30 @@ namespace CodeWalker.GameFiles
             }
 
             return null;
-
-
-
-
-
-
-
-
-
-
-            #region old version
-            /* 
-            //old version
-
-            int currentp = (int)pointer - 1;
-            var datablock = ((currentp>=0)&&(currentp < meta.DataBlocks.Count)) ? meta.DataBlocks[currentp] : null;
-            if ((datablock == null) || (datablock.StructureNameHash != name)) //no match. look for the first match
-            {
-                currentp = -1;
-                for (int i = 0; i < meta.DataBlocks.Count; i++)
-                {
-                    if (meta.DataBlocks[i].StructureNameHash == name)
-                    {
-                        currentp = i;
-                        break;
-                    }
-                }
-                if (currentp < 0) //couldn't find the right type.
-                {
-                    return null;
-                }
-            }
-
-            int curindex = 0;
-            while (itemsleft > 0)
-            {
-                if ((currentp >= meta.DataBlocks.Count) || (meta.DataBlocks[currentp].StructureNameHash != name))
-                {
-                    //wasn't enough data to read... problem.. (no next block to read from), just return whatever we got
-                    T[] newitems = new T[curindex]; //have to return a smaller array..
-                    for (int n = 0; n < curindex; n++) newitems[n] = items[n];
-                    return newitems;
-                }
-                datablock = meta.DataBlocks[currentp];
-                int curitemcount = datablock.DataLength / itemsize;
-                int totusedbytes = curitemcount * itemsize;
-                if (totusedbytes < datablock.DataLength)
-                {
-                    //didn't use all the bytes in the block... potential problem!
-                    if (totusedbytes == 0)
-                    {
-                        //not big enough for one item..
-                        if (curindex == 0) return null; //nothing read if on first iteration.
-                        T[] newitems = new T[curindex]; //have to return a smaller array.. just return whatever we got
-                        for (int n = 0; n < curindex; n++) newitems[n] = items[n];
-                        return newitems;
-                    }
-                    else //there was something... how to know if it's right though??
-                    {
-                        //break; //just keep going.. at least parse what we got
-                    }
-                }
-
-                for (int i = 0; i < curitemcount; i++)
-                {
-                    int offset = i * itemsize;
-                    int index = curindex + i;
-                    if (index >= items.Length)
-                    {
-                        //too much data! grow the output?
-                        break;
-                    }
-                    items[index] = ConvertData<T>(datablock.Data, offset);
-                }
-
-                itemsleft -= curitemcount;
-                curindex += curitemcount;
-                currentp++;
-            }
-
-
-
-            return items;
-
-            */
-            #endregion
         }
 
-        public static MetaPOINTER[] GetPointerArray(Meta meta, Array_StructurePointer array)
+        public static MetaPOINTER[]? GetPointerArray(Meta meta, Array_StructurePointer array)
         {
             uint count = array.Count1;
-            if (count == 0) return null;
+            if (count == 0)
+                return null;
 
             MetaPOINTER[] ptrs = new MetaPOINTER[count];
-            int ptrsize = Marshal.SizeOf(typeof(MetaPOINTER));
+            int ptrsize = Marshal.SizeOf<MetaPOINTER>();
             int ptroffset = (int)array.PointerDataOffset;
             var ptrblock = meta.GetBlock((int)array.PointerDataId);
-            if ((ptrblock == null) || (ptrblock.Data == null) || (ptrblock.StructureNameHash != (MetaName)MetaTypeName.POINTER))
-            { return null; }
+            if (ptrblock?.Data is null || ptrblock.StructureNameHash != (MetaName)MetaTypeName.POINTER)
+            {
+                return null;
+            }
 
             for (int i = 0; i < count; i++)
             {
                 int offset = ptroffset + (i * ptrsize);
                 if (offset >= ptrblock.Data.Length)
-                { break; }
+                {
+                    break;
+                }
                 ptrs[i] = ConvertData<MetaPOINTER>(ptrblock.Data, offset);
             }
 
@@ -1768,7 +1656,7 @@ namespace CodeWalker.GameFiles
             if (arr == null) return null;//use GetPointerArray for this parameter
             var datablocks = meta.DataBlocks.Data;
             if (datablocks == null) return null;
-            int tsize = Marshal.SizeOf(typeof(T));
+            int tsize = Marshal.SizeOf<T>();
             var list = new List<T>();
             for (int i = 0; i < arr.Length; i++)
             {
@@ -1800,7 +1688,7 @@ namespace CodeWalker.GameFiles
             }
             throw new Exception("Couldn't find " + name.ToString() + " block.");
         }
-        public static string[] GetStrings(Meta meta)
+        public static string[]? GetStrings(Meta meta)
         {
             //look for strings in the sectionSTRINGS data block(s)
 
@@ -2312,42 +2200,36 @@ namespace CodeWalker.GameFiles
 
     [TC(typeof(EXP))] public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     {
-        public uint Unused00 { get; set; }//0
-        public uint Unused01 { get; set; }//4
-        public float lodDist { get; set; } //8   8: Float: 0: lodDist
-        public uint flags { get; set; } //12   12: UnsignedInt: 0: flags
-        public uint specialAttribute { get; set; } //16   16: UnsignedInt: 0: specialAttribute
-        public uint Unused02 { get; set; }//20
-        public uint Unused03 { get; set; }//24
-        public uint Unused04 { get; set; }//28
-        public Vector3 bbMin { get; set; } //32   32: Float_XYZ: 0: bbMin
-        public float Unused05 { get; set; }//44
-        public Vector3 bbMax { get; set; } //48   48: Float_XYZ: 0: bbMax
-        public float Unused06 { get; set; }//60
-        public Vector3 bsCentre { get; set; } //64   64: Float_XYZ: 0: bsCentre
-        public float Unused07 { get; set; }//76
-        public float bsRadius { get; set; } //80   80: Float: 0: bsRadius
-        public float hdTextureDist { get; set; } //84   84: Float: 0: hdTextureDist//2908576588
-        public MetaHash name { get; set; } //88   88: Hash: 0: name
-        public MetaHash textureDictionary { get; set; } //92   92: Hash: 0: textureDictionary
-        public MetaHash clipDictionary { get; set; } //96   96: Hash: 0: clipDictionary//424089489
-        public MetaHash drawableDictionary { get; set; } //100   100: Hash: 0: drawableDictionary
-        public MetaHash physicsDictionary { get; set; } //104   104: Hash: 0: physicsDictionary//3553040380
-        public rage__fwArchetypeDef__eAssetType assetType { get; set; } //108   108: IntEnum: 1991964615: assetType
-        public MetaHash assetName { get; set; } //112   112: Hash: 0: assetName
-        public uint Unused08 { get; set; }//116
-        public Array_StructurePointer extensions { get; set; } //120   120: Array: 0: extensions  {0: StructurePointer: 0: 256}
-        public uint Unused09 { get; set; }//136
-        public uint Unused10 { get; set; }//140
+        public uint Unused00;
+        public uint Unused01;//4
+        public float lodDist; //8   8: Float: 0: lodDist
+        public uint flags; //12   12: UnsignedInt: 0: flags
+        public uint specialAttribute; //16   16: UnsignedInt: 0: specialAttribute
+        public uint Unused02;//20
+        public uint Unused03;//24
+        public uint Unused04;//28
+        public Vector3 bbMin; //32   32: Float_XYZ: 0: bbMin
+        public float Unused05; //44
+        public Vector3 bbMax; //48   48: Float_XYZ: 0: bbMax
+        public float Unused06; //60
+        public Vector3 bsCentre; //64   64: Float_XYZ: 0: bsCentre
+        public float Unused07;//76
+        public float bsRadius; //80   80: Float: 0: bsRadius
+        public float hdTextureDist; //84   84: Float: 0: hdTextureDist//2908576588
+        public MetaHash name; //88   88: Hash: 0: name
+        public MetaHash textureDictionary; //92   92: Hash: 0: textureDictionary
+        public MetaHash clipDictionary; //96   96: Hash: 0: clipDictionary//424089489
+        public MetaHash drawableDictionary; //100   100: Hash: 0: drawableDictionary
+        public MetaHash physicsDictionary; //104   104: Hash: 0: physicsDictionary//3553040380
+        public rage__fwArchetypeDef__eAssetType assetType; //108   108: IntEnum: 1991964615: assetType
+        public MetaHash assetName; //112   112: Hash: 0: assetName
+        public uint Unused08; //116
+        public Array_StructurePointer extensions; //120   120: Array: 0: extensions  {0: StructurePointer: 0: 256}
+        public uint Unused09; //136
+        public uint Unused10; //140
 
 
-        public override string ToString()
-        {
-            return name.ToString() + ", " +
-                   assetName.ToString() + ", " +
-                   drawableDictionary.ToString() + ", " +
-                   textureDictionary.ToString();
-        }
+        public override string ToString() => $"{name} {assetName} {drawableDictionary} {textureDictionary}";
     }
 
     [TC(typeof(EXP))] public struct CBaseArchetypeDef_v2 //128 bytes, Key:2352343492  //old version...
@@ -2413,8 +2295,8 @@ namespace CodeWalker.GameFiles
     {
         public CBaseArchetypeDef _BaseArchetypeDef;
         public CMloArchetypeDefData _MloArchetypeDef;
-        public CBaseArchetypeDef BaseArchetypeDef { get { return _BaseArchetypeDef; } set { _BaseArchetypeDef = value; } }
-        public CMloArchetypeDefData MloArchetypeDef { get { return _MloArchetypeDef; } set { _MloArchetypeDef = value; } }
+        public CBaseArchetypeDef BaseArchetypeDef => _BaseArchetypeDef;
+        public CMloArchetypeDefData MloArchetypeDef => _MloArchetypeDef;
 
         public override string ToString()
         {
@@ -2453,7 +2335,7 @@ namespace CodeWalker.GameFiles
         public uint Unused6 { get; set; }//92
         public Array_uint attachedObjects { get; set; } //96   96: Array: 0: attachedObjects//2382704940  {0: UnsignedInt: 0: 256}
     }
-    [TC(typeof(EXP))] public class MCMloRoomDef : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCMloRoomDef : MetaWrapper
     {
         public CMloRoomDef _Data;
         public CMloRoomDef Data { get { return _Data; } }
@@ -2536,7 +2418,7 @@ namespace CodeWalker.GameFiles
         public Array_Vector3 corners { get; set; } //32   32: Array: 0: corners  {0: Float_XYZ: 0: 256}
         public Array_uint attachedObjects { get; set; } //48   48: Array: 0: attachedObjects//2382704940  {0: UnsignedInt: 0: 256}
     }
-    [TC(typeof(EXP))] public class MCMloPortalDef : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCMloPortalDef : MetaWrapper
     {
         public CMloPortalDef _Data;
         public CMloPortalDef Data { get { return _Data; } }
@@ -2623,7 +2505,7 @@ namespace CodeWalker.GameFiles
         public Array_uint locations { get; set; } //16   16: Array: 0: locations  {0: UnsignedInt: 0: 256}
         public Array_StructurePointer entities { get; set; } //32   32: Array: 0: entities  {0: StructurePointer: 0: 256}
     }
-    [TC(typeof(EXP))] public class MCMloEntitySet : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCMloEntitySet : MetaWrapper
     {
         public CMloEntitySet _Data;
         public CMloEntitySet Data { get { return _Data; } }
@@ -2796,7 +2678,7 @@ namespace CodeWalker.GameFiles
             return JenkIndex.GetString(archetypeName) + ": " + JenkIndex.GetString(guid) + ": " + position.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCEntityDef : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCEntityDef : MetaWrapper
     {
         public CEntityDef _Data;
         public CEntityDef Data { get { return _Data; } set { _Data = value; } }
@@ -3061,7 +2943,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefParticleEffect - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefParticleEffect : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefParticleEffect : MetaWrapper
     {
         public CExtensionDefParticleEffect _Data;
         public CExtensionDefParticleEffect Data { get { return _Data; } }
@@ -3114,7 +2996,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefLightEffect - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefLightEffect : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefLightEffect : MetaWrapper
     {
         public CExtensionDefLightEffect _Data;
         public CExtensionDefLightEffect Data { get { return _Data; } }
@@ -3213,7 +3095,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefAudioCollisionSettings - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefAudioCollisionSettings : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefAudioCollisionSettings : MetaWrapper
     {
         public CExtensionDefAudioCollisionSettings _Data;
         public CExtensionDefAudioCollisionSettings Data { get { return _Data; } }
@@ -3262,7 +3144,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefAudioEmitter - " + name.ToString() + ": " + effectHash.ToString() + ": " + offsetPosition.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefAudioEmitter : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefAudioEmitter : MetaWrapper
     {
         public CExtensionDefAudioEmitter _Data;
         public CExtensionDefAudioEmitter Data { get { return _Data; } }
@@ -3312,7 +3194,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefExplosionEffect - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefExplosionEffect : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefExplosionEffect : MetaWrapper
     {
         public CExtensionDefExplosionEffect _Data;
         public CExtensionDefExplosionEffect Data { get { return _Data; } }
@@ -3375,7 +3257,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefLadder - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefLadder : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefLadder : MetaWrapper
     {
         public CExtensionDefLadder _Data;
         public CExtensionDefLadder Data { get { return _Data; } }
@@ -3420,7 +3302,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefBuoyancy - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefBuoyancy : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefBuoyancy : MetaWrapper
     {
         public CExtensionDefBuoyancy _Data;
         public CExtensionDefBuoyancy Data { get { return _Data; } }
@@ -3470,7 +3352,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefExpression - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefExpression : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefExpression : MetaWrapper
     {
         public CExtensionDefExpression _Data;
         public CExtensionDefExpression Data { get { return _Data; } }
@@ -3544,7 +3426,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefLightShaft - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefLightShaft : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefLightShaft : MetaWrapper
     {
         public CExtensionDefLightShaft _Data;
         public CExtensionDefLightShaft Data { get { return _Data; } }
@@ -3597,7 +3479,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefDoor - " + name.ToString() + ", " + audioHash.ToString() + ", " + offsetPosition.ToString() + ", " + limitAngle.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefDoor : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefDoor : MetaWrapper
     {
         public CExtensionDefDoor _Data;
         public CExtensionDefDoor Data { get { return _Data; } }
@@ -3659,7 +3541,7 @@ namespace CodeWalker.GameFiles
             return spawnType.ToString() + ": " + name.ToString() + ", " + pedType.ToString();// + ", " + flags.ToString() + ", " + offsetPosition.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefSpawnPoint : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefSpawnPoint : MetaWrapper
     {
         [TC(typeof(EXP))] public object Parent { get; set; }
         public MCScenarioPointRegion ScenarioRegion { get; private set; }
@@ -3759,7 +3641,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefSpawnPointOverride - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefSpawnPointOverride : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefSpawnPointOverride : MetaWrapper
     {
         public CExtensionDefSpawnPointOverride _Data;
         public CExtensionDefSpawnPointOverride Data { get { return _Data; } }
@@ -3815,7 +3697,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefWindDisturbance - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefWindDisturbance : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefWindDisturbance : MetaWrapper
     {
         public CExtensionDefWindDisturbance _Data;
         public CExtensionDefWindDisturbance Data { get { return _Data; } }
@@ -3871,7 +3753,7 @@ namespace CodeWalker.GameFiles
             return "CExtensionDefProcObject - " + name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCExtensionDefProcObject : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCExtensionDefProcObject : MetaWrapper
     {
         public CExtensionDefProcObject _Data;
         public CExtensionDefProcObject Data { get { return _Data; } }
@@ -3909,7 +3791,7 @@ namespace CodeWalker.GameFiles
         public uint Unused2 { get; set; }//12
         public Array_Structure CollisionData { get; set; } //16   16: Array: 0: CollisionData  {0: Structure: SectionUNKNOWN1: 256}
     }
-    [TC(typeof(EXP))] public class Mrage__phVerletClothCustomBounds : MetaWrapper
+    [TC(typeof(EXP))] public sealed class Mrage__phVerletClothCustomBounds : MetaWrapper
     {
         public rage__phVerletClothCustomBounds _Data;
         public rage__phVerletClothCustomBounds Data { get { return _Data; } }
@@ -3965,7 +3847,7 @@ namespace CodeWalker.GameFiles
         public uint Unused3 { get; set; }//88
         public uint Unused4 { get; set; }//92
     }
-    [TC(typeof(EXP))] public class Mrage__phCapsuleBoundDef : MetaWrapper
+    [TC(typeof(EXP))] public sealed class Mrage__phCapsuleBoundDef : MetaWrapper
     {
         public rage__phCapsuleBoundDef _Data;
         public rage__phCapsuleBoundDef Data { get { return _Data; } }
@@ -4126,7 +4008,7 @@ namespace CodeWalker.GameFiles
         public Array_Structure Clusters { get; set; } //264   264: Array: 0: Clusters//3587988394  {0: Structure: CScenarioPointCluster//750308016: 256}
         public CScenarioPointLookUps LookUps { get; set; } //280   280: Structure: CScenarioPointLookUps//3019621867: LookUps//1097626284
     }
-    [TC(typeof(EXP))] public class MCScenarioPointRegion : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioPointRegion : MetaWrapper
     {
         public YmtFile Ymt { get; set; }
 
@@ -4511,7 +4393,7 @@ namespace CodeWalker.GameFiles
             return LoadSavePoints.Count1.ToString() + " LoadSavePoints, " + MyPoints.Count1.ToString() + " MyPoints";
         }
     }
-    [TC(typeof(EXP))] public class MCScenarioPointContainer : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioPointContainer : MetaWrapper
     {
         [TC(typeof(EXP))] public object Parent { get; set; }
         public MCScenarioPointRegion Region { get; private set; }
@@ -4720,7 +4602,7 @@ namespace CodeWalker.GameFiles
             return FloatUtil.GetVector4String(vPositionAndDirection); //iTimeStartOverride.ToString() + "-" + iTimeEndOverride.ToString();// + ", " + Flags.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCScenarioPoint : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioPoint : MetaWrapper
     {
         [TC(typeof(EXP))] public MCScenarioPointContainer Container { get; set; }
         public MCScenarioPointRegion Region { get; set; }
@@ -4852,7 +4734,7 @@ namespace CodeWalker.GameFiles
             return EntityType.ToString() + ", " + ScenarioPoints.Count1.ToString() + " ScenarioPoints";
         }
     }
-    [TC(typeof(EXP))] public class MCScenarioEntityOverride : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioEntityOverride : MetaWrapper
     {
         [TC(typeof(EXP))] public object Parent { get; set; }
         public MCScenarioPointRegion Region { get; set; }
@@ -5008,7 +4890,7 @@ namespace CodeWalker.GameFiles
             return Nodes.Count1.ToString() + " Nodes, " + Edges.Count1.ToString() + " Edges, " + Chains.Count1.ToString() + " Chains";
         }
     }
-    [TC(typeof(EXP))] public class MCScenarioChainingGraph : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioChainingGraph : MetaWrapper
     {
         public MCScenarioPointRegion Region { get; private set; }
 
@@ -5301,7 +5183,7 @@ namespace CodeWalker.GameFiles
                 ScenarioType.ToString() + ", " + Unk_2602393771.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCScenarioChainingNode : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioChainingNode : MetaWrapper
     {
         [TC(typeof(EXP))] public MCScenarioChainingGraph Parent { get; set; }
         public MCScenarioPointRegion Region { get; set; }
@@ -5383,7 +5265,7 @@ namespace CodeWalker.GameFiles
             return NodeIndexFrom.ToString() + ", " + NodeIndexTo.ToString() + ", " + Action.ToString() + ", " + NavMode.ToString() + ", " + NavSpeed.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCScenarioChainingEdge : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioChainingEdge : MetaWrapper
     {
         public MCScenarioPointRegion Region { get; set; }
 
@@ -5459,7 +5341,7 @@ namespace CodeWalker.GameFiles
             return Unk_1156691834.ToString() + ": " + EdgeIds.Count1.ToString() + " EdgeIds";
         }
     }
-    [TC(typeof(EXP))] public class MCScenarioChain : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioChain : MetaWrapper
     {
         public MCScenarioPointRegion Region { get; set; }
 
@@ -5577,7 +5459,7 @@ namespace CodeWalker.GameFiles
             return Points.ToString();// + ", Sphere: " + ClusterSphere.ToString();
         }
     }
-    [TC(typeof(EXP))] public class MCScenarioPointCluster : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioPointCluster : MetaWrapper
     {
         public MCScenarioPointRegion Region { get; set; }
 
@@ -5707,7 +5589,7 @@ namespace CodeWalker.GameFiles
             return "CScenarioPointLookUps";
         }
     }
-    [TC(typeof(EXP))] public class MCScenarioPointLookUps : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCScenarioPointLookUps : MetaWrapper
     {
         public MCScenarioPointRegion Region { get; set; }
 
@@ -6006,7 +5888,7 @@ namespace CodeWalker.GameFiles
             dlcName = MetaTypes.SwapBytes(dlcName);
         }
     }
-    [TC(typeof(EXP))] public class MCPedVariationInfo : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCPedVariationInfo : MetaWrapper
     {
         public CPedVariationInfo _Data;
         public CPedVariationInfo Data { get { return _Data; } }
@@ -6120,7 +6002,7 @@ namespace CodeWalker.GameFiles
         public uint Unused2 { get; set; }//4
         public Array_Structure aDrawblData3 { get; set; } //8   8: Array: 0: aDrawblData3  {0: Structure: CPVDrawblData: 256}
     }
-    [TC(typeof(EXP))] public class MCPVComponentData : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCPVComponentData : MetaWrapper
     {
         public MCPedVariationInfo Owner { get; set; }
 
@@ -6199,7 +6081,7 @@ namespace CodeWalker.GameFiles
         public Array_Structure aTexData { get; set; } //8   8: Array: 0: aTexData  {0: Structure: CPVTextureData: 256}
         public CPVDrawblData__CPVClothComponentData clothData { get; set; } //24   24: Structure: CPVDrawblData__CPVClothComponentData: clothData
     }
-    [TC(typeof(EXP))] public class MCPVDrawblData : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCPVDrawblData : MetaWrapper
     {
         public MCPVComponentData Owner { get; set; }
 
@@ -6350,7 +6232,7 @@ namespace CodeWalker.GameFiles
         public ArrayOfBytes6 propTexId { get; set; } //40   40: ArrayOfBytes: 6: propTexId
         public ushort Unused0 { get; set; }//46
     }
-    [TC(typeof(EXP))] public class MCPedSelectionSet : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCPedSelectionSet : MetaWrapper
     {
         public MCPedVariationInfo Owner { get; set; }
 
@@ -6389,7 +6271,7 @@ namespace CodeWalker.GameFiles
         public byte pedXml_drawblIdx { get; set; } //45   45: UnsignedByte: 0: 4196345791
         public ushort Unused5 { get; set; }//46
     }
-    [TC(typeof(EXP))] public class MCComponentInfo : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCComponentInfo : MetaWrapper
     {
         public MCPedVariationInfo Owner { get; set; }
 
@@ -6439,7 +6321,7 @@ namespace CodeWalker.GameFiles
             return this;
         }
     }
-    [TC(typeof(EXP))] public class MCPedPropInfo : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCPedPropInfo : MetaWrapper
     {
         public MCPedVariationInfo Owner { get; set; }
 
@@ -6509,7 +6391,7 @@ namespace CodeWalker.GameFiles
         public byte Unused5 { get; set; }//53
         public ushort Unused6 { get; set; }//54
     }
-    [TC(typeof(EXP))] public class MCPedPropMetaData : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCPedPropMetaData : MetaWrapper
     {
         public MCPedPropInfo Owner { get; set; }
 
@@ -6553,7 +6435,7 @@ namespace CodeWalker.GameFiles
         public eAnchorPoints anchor { get; set; } //16   16: IntEnum: eAnchorPoints: anchor
         public uint Unused0 { get; set; }//20
     }
-    [TC(typeof(EXP))] public class MCAnchorProps : MetaWrapper
+    [TC(typeof(EXP))] public sealed class MCAnchorProps : MetaWrapper
     {
         public MCPedPropInfo Owner { get; set; }
 

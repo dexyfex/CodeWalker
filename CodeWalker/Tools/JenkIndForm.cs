@@ -1,13 +1,16 @@
 ﻿using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -15,7 +18,7 @@ namespace CodeWalker.Tools
 {
     public partial class JenkIndForm : Form
     {
-        Dictionary<uint, string> extraStrings = new Dictionary<uint, string>();
+        ConcurrentDictionary<uint, string> extraStrings = new ConcurrentDictionary<uint, string>();
 
 
 
@@ -36,7 +39,7 @@ namespace CodeWalker.Tools
                 {
                     Task.Run(() =>
                     {
-                        GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, Settings.Default.Key);
+                        GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
                         GameFileCache gfc = GameFileCacheFactory.Create();
                         gfc.DoFullStringIndex = true;
                         gfc.Init(UpdateStatus, UpdateStatus);
@@ -219,25 +222,35 @@ namespace CodeWalker.Tools
 
             try
             {
-                string txt = File.ReadAllText(file);
-                string[] lines = txt.Split('\n');
-                foreach (string line in lines)
+                var start = Stopwatch.StartNew();
+                var count = 0;
+                Parallel.ForEach(File.ReadLines(file), (line) =>
                 {
                     string str = line.Trim();
                     if (str.Length > 2) //remove double quotes from start and end, if both present...
                     {
-                        if ((str[0] == '\"') && (str[str.Length - 1] == '\"'))
+                        if ((str[0] == '\"') && (str[^1] == '\"'))
                         {
-                            str = str.Substring(1, str.Length - 2);
+                            str = str[1..^1];
                         }
                     }
-                    var hash = JenkHash.GenHash(str);
-                    extraStrings[hash] = str;
-                }
-                MessageBox.Show(lines.Length.ToString() + " strings imported successfully.");
+                    var hash = JenkHash.GenHash(line);
+                    var hashl = JenkHash.GenHashLower(line);
+
+                    extraStrings.TryAdd(hash, str);
+                    extraStrings.TryAdd(hashl, str);
+
+
+                    JenkIndex.Ensure(str, hash);
+                    JenkIndex.Ensure(str, hashl);
+                    Interlocked.Increment(ref count);
+                });
+                start.Stop();
+                MessageBox.Show($"{count} strings imported successfully in {start.Elapsed.TotalSeconds} s.");
             }
-            catch
+            catch (Exception ex)
             {
+                Trace.TraceError(ex.ToString());
                 MessageBox.Show("Error reading file.");
             }
 
@@ -254,14 +267,15 @@ namespace CodeWalker.Tools
 
             try
             {
-                string[] lines = JenkIndex.GetAllStrings();
+                var lines = JenkIndex.GetAllStrings().Concat(extraStrings.Values).ToArray();
 
                 File.WriteAllLines(file, lines);
 
                 MessageBox.Show(lines.Length.ToString() + " strings exported successfully.");
             }
-            catch
+            catch (Exception ex)
             {
+                Trace.TraceError(ex.ToString());
                 MessageBox.Show("Error saving strings file.");
             }
         }

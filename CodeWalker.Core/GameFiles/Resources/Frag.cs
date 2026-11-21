@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -23,6 +23,7 @@
 //shamelessly stolen and mangled
 
 
+using CommunityToolkit.HighPerformance.Helpers;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -38,7 +39,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragType : ResourceFileBase
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragType : ResourceFileBase
     {
         public override long BlockLength
         {
@@ -72,8 +73,8 @@ namespace CodeWalker.GameFiles
         public int Unknown_BCh { get; set; } // 0, -1
         public int Unknown_C0h { get; set; } // 0, 256, 512, 768, 1024, 65280
         public int Unknown_C4h { get; set; } // 1, 3, 65, 67
-        public int Unknown_C8h = -1; // -1
-        public float Unknown_CCh { get; set; }
+        public int ClientClassID = -1; // -1
+        public float UnbrokenElasticity { get; set; }
         public float GravityFactor { get; set; }
         public float BuoyancyFactor { get; set; }
         public byte Unknown_D8h; // 0x00
@@ -106,11 +107,11 @@ namespace CodeWalker.GameFiles
 
         public YftFile Yft { get; set; }
 
-#if DEBUG
+#if RESOURCE_ANALYZER
         public ResourceAnalyzer Analyzer { get; set; }
 #endif
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -141,8 +142,8 @@ namespace CodeWalker.GameFiles
             this.Unknown_BCh = reader.ReadInt32();
             this.Unknown_C0h = reader.ReadInt32();
             this.Unknown_C4h = reader.ReadInt32();
-            this.Unknown_C8h = reader.ReadInt32();
-            this.Unknown_CCh = reader.ReadSingle();
+            this.ClientClassID = reader.ReadInt32();
+            this.UnbrokenElasticity = reader.ReadSingle();
             this.GravityFactor = reader.ReadSingle();
             this.BuoyancyFactor = reader.ReadSingle();
             this.Unknown_D8h = reader.ReadByte();
@@ -200,7 +201,7 @@ namespace CodeWalker.GameFiles
             AssignChildrenShaders();
             AssignGlassWindowsGroups();
 
-#if DEBUG
+#if RESOURCE_ANALYZER
             Analyzer = new ResourceAnalyzer(reader);
 #endif
 
@@ -310,7 +311,7 @@ namespace CodeWalker.GameFiles
             //        break;//no hit
             //}
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -355,8 +356,8 @@ namespace CodeWalker.GameFiles
             writer.Write(this.Unknown_BCh);
             writer.Write(this.Unknown_C0h);
             writer.Write(this.Unknown_C4h);
-            writer.Write(this.Unknown_C8h);
-            writer.Write(this.Unknown_CCh);
+            writer.Write(this.ClientClassID);
+            writer.Write(this.UnbrokenElasticity);
             writer.Write(this.GravityFactor);
             writer.Write(this.BuoyancyFactor);
             writer.Write(this.Unknown_D8h);
@@ -383,7 +384,7 @@ namespace CodeWalker.GameFiles
             YftXml.ValueTag(sb, indent, "UnknownBC", Unknown_BCh.ToString());
             YftXml.ValueTag(sb, indent, "UnknownC0", Unknown_C0h.ToString());
             YftXml.ValueTag(sb, indent, "UnknownC4", Unknown_C4h.ToString());
-            YftXml.ValueTag(sb, indent, "UnknownCC", FloatUtil.ToString(Unknown_CCh));
+            YftXml.ValueTag(sb, indent, "UnknownCC", FloatUtil.ToString(UnbrokenElasticity));
             YftXml.ValueTag(sb, indent, "GravityFactor", FloatUtil.ToString(GravityFactor));
             YftXml.ValueTag(sb, indent, "BuoyancyFactor", FloatUtil.ToString(BuoyancyFactor));
             if ((Drawable != null) && (Drawable.OwnerCloth == null))
@@ -461,7 +462,7 @@ namespace CodeWalker.GameFiles
             Unknown_BCh = Xml.GetChildIntAttribute(node, "UnknownBC", "value");
             Unknown_C0h = Xml.GetChildIntAttribute(node, "UnknownC0", "value");
             Unknown_C4h = Xml.GetChildIntAttribute(node, "UnknownC4", "value");
-            Unknown_CCh = Xml.GetChildFloatAttribute(node, "UnknownCC", "value");
+            UnbrokenElasticity = Xml.GetChildFloatAttribute(node, "UnknownCC", "value");
             GravityFactor = Xml.GetChildFloatAttribute(node, "GravityFactor", "value");
             BuoyancyFactor = Xml.GetChildFloatAttribute(node, "BuoyancyFactor", "value");
             var dnode = node.SelectSingleNode("Drawable");
@@ -472,9 +473,9 @@ namespace CodeWalker.GameFiles
             var danode = node.SelectSingleNode("DrawableArray");
             if (danode != null)
             {
-                var dlist = new List<FragDrawable>();
-                var nlist = new List<string_r>();
                 var dnodes = danode.SelectNodes("Item");
+                var dlist = new List<FragDrawable>(dnodes.Count);
+                var nlist = new List<string_r>(dnodes.Count);
                 foreach (XmlNode dn in dnodes)
                 {
                     var d = FragDrawable.ReadXmlNode(dn, ddsfolder);
@@ -523,7 +524,7 @@ namespace CodeWalker.GameFiles
                 var inodes = cnode.SelectNodes("Item");
                 if (inodes?.Count > 0)
                 {
-                    var vlist = new List<EnvironmentCloth>();
+                    var vlist = new List<EnvironmentCloth>(inodes.Count);
                     foreach (XmlNode inode in inodes)
                     {
                         var v = new EnvironmentCloth();
@@ -725,6 +726,40 @@ namespace CodeWalker.GameFiles
         }
 
 
+
+        public void EnsureGen9()
+        {
+
+            Drawable?.EnsureGen9();
+            DrawableCloth?.EnsureGen9();
+
+            if (DrawableArray?.data_items != null)
+            {
+                foreach (var arrd in DrawableArray.data_items)
+                {
+                    arrd?.EnsureGen9();
+                }
+            }
+
+            void ensure(FragPhysicsLOD lod)
+            {
+                var children = lod?.Children?.data_items;
+                if (children == null) return;
+                for (int i = 0; i < children.Length; i++)
+                {
+                    var child = children[i];
+                    child?.Drawable1?.EnsureGen9();
+                    child?.Drawable2?.EnsureGen9();
+                }
+            };
+
+            ensure(PhysicsLODGroup?.PhysicsLOD1);
+            ensure(PhysicsLODGroup?.PhysicsLOD2);
+            ensure(PhysicsLODGroup?.PhysicsLOD3);
+
+        }
+
+
         public override IResourceBlock[] GetReferences()
         {
             var list = new List<IResourceBlock>(base.GetReferences());
@@ -744,21 +779,18 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x60, Cloths),
-                new Tuple<long, IResourceBlock>(0x110, LightAttributes)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x60, Cloths),
+                new ValueTuple<long, IResourceBlock>(0x110, LightAttributes)
             };
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragDrawable : DrawableBase
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragDrawable : DrawableBase
     {
-        public override long BlockLength
-        {
-            get { return 336; }
-        }
+        public override long BlockLength => 336;
 
         // structure data
         public ulong Unknown_0A8h; // 0x0000000000000000
@@ -795,7 +827,7 @@ namespace CodeWalker.GameFiles
         private ResourceSystemStructBlock<Matrix4F_s> FragMatricesBlock = null;
         private string_r NameBlock = null;
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -895,7 +927,7 @@ namespace CodeWalker.GameFiles
             //}
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -973,9 +1005,9 @@ namespace CodeWalker.GameFiles
             var msnode = node.SelectSingleNode("Matrices");
             if (msnode != null)
             {
-                var mats = new List<Matrix4F_s>();
-                var matinds = new List<ulong>();
                 var cap = Xml.GetIntAttribute(msnode, "capacity");
+                var mats = new List<Matrix4F_s>(cap);
+                var matinds = new List<ulong>(cap);
                 var inodes = msnode.SelectNodes("Item");
                 foreach (XmlNode inode in inodes)
                 {
@@ -1042,7 +1074,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragBoneTransforms : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragBoneTransforms : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -1059,7 +1091,7 @@ namespace CodeWalker.GameFiles
         public ulong Unknown_18h; // 0x0000000000000000
         public Matrix3_s[] Items { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Unknown_00h = reader.ReadUInt64();
@@ -1085,7 +1117,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.Unknown_00h);
@@ -1138,12 +1170,10 @@ namespace CodeWalker.GameFiles
 
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragGlassWindow : ResourceSystemBlock, IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragGlassWindow : ResourceSystemBlock, IMetaXmlItem
     {
-        public override long BlockLength
-        {
-            get { return 112; }
-        }
+        public override long BlockLength => 112;
+        public override long BlockLength_Gen9 => 416;
 
         // structure data
         public Vector3 ProjectionRow1 { get; set; }
@@ -1156,7 +1186,8 @@ namespace CodeWalker.GameFiles
         public float UnkFloat14 { get; set; } //offset?
         public float UnkFloat15 { get; set; } //scale? sum of this and above often gives integers eg 1, 6
         public float UnkFloat16 { get; set; } //(as above, Vector2)
-        public VertexDeclaration VertexDeclaration { get; set; } = new VertexDeclaration(); //this all equates to VertexTypePNCTT
+        public VertexDeclaration VertexDeclaration { get; set; } //VertexTypePNCTT
+        public VertexDeclarationG9 VertexDeclarationG9 { get; set; }
         public float Thickness { get; set; } //probably
         public ushort UnkUshort1 = 2; //2
         public ushort Flags { get; set; }//512, 768, 1280 etc ... flags
@@ -1170,7 +1201,7 @@ namespace CodeWalker.GameFiles
         public FragPhysTypeGroup Group { get; set; }
         public FragPhysicsLOD GroupLOD { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.ProjectionRow1 = reader.ReadVector3();
@@ -1183,7 +1214,17 @@ namespace CodeWalker.GameFiles
             this.UnkFloat14 = reader.ReadSingle();
             this.UnkFloat15 = reader.ReadSingle();
             this.UnkFloat16 = reader.ReadSingle();
-            this.VertexDeclaration.Read(reader);
+            if (reader.IsGen9)
+            {
+                VertexDeclarationG9 = new VertexDeclarationG9();
+                VertexDeclarationG9.Read(reader);
+                VertexDeclaration = VertexDeclarationG9.GetLegacyDeclaration();
+            }
+            else
+            {
+                this.VertexDeclaration = new VertexDeclaration();
+                this.VertexDeclaration.Read(reader);
+            }
             this.Thickness = reader.ReadSingle();
             this.UnkUshort1 = reader.ReadUInt16();
             this.Flags = reader.ReadUInt16();
@@ -1205,7 +1246,7 @@ namespace CodeWalker.GameFiles
             //if (UnkFloat17 > 1.0f)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.ProjectionRow1);
@@ -1218,7 +1259,19 @@ namespace CodeWalker.GameFiles
             writer.Write(this.UnkFloat14);
             writer.Write(this.UnkFloat15);
             writer.Write(this.UnkFloat16);
-            this.VertexDeclaration.Write(writer);
+            if (VertexDeclaration == null) VertexDeclaration = CreateVertexDeclaration();
+            if (writer.IsGen9)
+            {
+                if (VertexDeclarationG9 == null)
+                {
+                    VertexDeclarationG9 = VertexDeclarationG9.FromLegacyDeclaration(VertexDeclaration);
+                }
+                VertexDeclarationG9.Write(writer);
+            }
+            else
+            {
+                VertexDeclaration.Write(writer);
+            }
             writer.Write(this.Thickness);
             writer.Write(this.UnkUshort1);
             writer.Write(this.Flags);
@@ -1241,7 +1294,7 @@ namespace CodeWalker.GameFiles
             YftXml.ValueTag(sb, indent, "UnkFloat18", FloatUtil.ToString(UnkFloat18));
             YftXml.ValueTag(sb, indent, "UnkFloat19", FloatUtil.ToString(UnkFloat19));
             YftXml.SelfClosingTag(sb, indent, "Tangent " + FloatUtil.GetVector3XmlString(Tangent));
-            VertexDeclaration.WriteXml(sb, indent, "Layout");
+            VertexDeclaration?.WriteXml(sb, indent, "Layout");
         }
         public void ReadXml(XmlNode node)
         {
@@ -1261,16 +1314,25 @@ namespace CodeWalker.GameFiles
             UnkFloat18 = Xml.GetChildFloatAttribute(node, "UnkFloat18", "value");
             UnkFloat19 = Xml.GetChildFloatAttribute(node, "UnkFloat19", "value");
             Tangent = Xml.GetChildVector3Attributes(node, "Tangent");
+            VertexDeclaration = new VertexDeclaration();
             VertexDeclaration.ReadXml(node.SelectSingleNode("Layout"));
+        }
+
+        private VertexDeclaration CreateVertexDeclaration()
+        {
+            var vd = new VertexDeclaration()
+            {
+                Types = VertexDeclarationTypes.GTAV4,
+                Flags = (uint)VertexType.PNCTT,
+            };
+            vd.UpdateCountAndStride();
+            return vd;
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragVehicleGlassWindows : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragVehicleGlassWindows : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return TotalLength; }
-        }
+        public override long BlockLength => TotalLength;
 
         [TypeConverter(typeof(ExpandableObjectConverter))] public struct WindowOffset
         {
@@ -1281,7 +1343,7 @@ namespace CodeWalker.GameFiles
                 return ItemID.ToString() + ": " + Offset.ToString();
             }
         }
-        [TypeConverter(typeof(ExpandableObjectConverter))] public class Window
+        [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class Window
         {
             public Matrix Projection { get; set; } //NOTE: M44 is not actually part of this matrix, what actually is it? the value needs to be 1.0 for projection to be correct, but file contains other values. maybe some scaling factor?
             public uint UnkUint1 { get; set; } = 0x56475743; // "VGWC"    vehicle glass window C..?
@@ -1593,7 +1655,7 @@ namespace CodeWalker.GameFiles
                 return ItemID.ToString() + ": " + UnkUshort1.ToString() + ": " + ShatterMapWidth.ToString() + ": " + ItemDataCount.ToString() + ": " + ItemDataByteLength.ToString() + ": " + UnkUshort3.ToString();
             }
         }
-        [TypeConverter(typeof(ExpandableObjectConverter))] public class WindowShatterMapRow
+        [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class WindowShatterMapRow
         {
             public byte Start1 { get; set; }
             public byte End1 { get; set; }
@@ -1836,7 +1898,7 @@ namespace CodeWalker.GameFiles
         public Window[] Windows { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             Unknown_0h = reader.ReadUInt32(); // "VGWH"   ...vehicle glass window H..?
@@ -1881,7 +1943,7 @@ namespace CodeWalker.GameFiles
             //// just testing
             //BuildOffsets();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             BuildOffsets();
 
@@ -1994,7 +2056,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysicsLODGroup : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysicsLODGroup : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -2015,7 +2077,7 @@ namespace CodeWalker.GameFiles
         public FragPhysicsLOD PhysicsLOD2 { get; set; }
         public FragPhysicsLOD PhysicsLOD3 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -2038,7 +2100,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_28h != 0)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.PhysicsLOD1Pointer = (ulong)(this.PhysicsLOD1 != null ? this.PhysicsLOD1.FilePosition : 0);
@@ -2107,7 +2169,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysicsLOD : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysicsLOD : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -2187,7 +2249,7 @@ namespace CodeWalker.GameFiles
         private ResourceSystemStructBlock<byte> UnknownData2Block = null;
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -2372,7 +2434,7 @@ namespace CodeWalker.GameFiles
             //{ }//hit
             //BuildGroupsData();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.ArticulatedBodyTypePointer = (ulong)(this.ArticulatedBodyType != null ? this.ArticulatedBodyType.FilePosition : 0);
@@ -2758,7 +2820,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysArticulatedBodyType : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysArticulatedBodyType : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -2788,7 +2850,7 @@ namespace CodeWalker.GameFiles
         private ResourceSystemStructBlock<Vector4> UnknownVectorsBlock = null;//only used for saving
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -2828,7 +2890,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.JointsPointer = (ulong)(this.Joints != null ? this.Joints.FilePosition : 0);
@@ -2935,10 +2997,7 @@ namespace CodeWalker.GameFiles
     }
     [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysJointType : ResourceSystemBlock, IResourceXXSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 32; }
-        }
+        public override long BlockLength => 32;
 
         // structure data
         public uint VFT { get; set; }
@@ -2951,7 +3010,7 @@ namespace CodeWalker.GameFiles
         public byte FragIndex2 { get; set; }
         public ulong Unknown_18h; // 0x0000000000000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -2978,7 +3037,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.VFT);
@@ -3013,7 +3072,7 @@ namespace CodeWalker.GameFiles
                 default: return null;// throw new Exception("Unknown type");
             }
         }
-        public IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters)
+        public IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
         {
             reader.Position += 21;
             var type = (FragJointType)reader.ReadByte();
@@ -3021,7 +3080,7 @@ namespace CodeWalker.GameFiles
             return Create(type);
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysJoint1DofType : FragPhysJointType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysJoint1DofType : FragPhysJointType
     {
         public override long BlockLength
         {
@@ -3039,7 +3098,7 @@ namespace CodeWalker.GameFiles
         public Vector4 Unknown_90h { get; set; }
         public Vector4 Unknown_A0h { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -3076,7 +3135,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3120,7 +3179,7 @@ namespace CodeWalker.GameFiles
             VFT = 1080212656;
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysJoint3DofType : FragPhysJointType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysJoint3DofType : FragPhysJointType
     {
         public override long BlockLength
         {
@@ -3142,7 +3201,7 @@ namespace CodeWalker.GameFiles
         public Vector4 Unknown_D0h { get; set; } = new Vector4(-1e8f); // 0xCCBEBC20 -1e8f
         public Vector4 Unknown_E0h { get; set; } // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -3189,7 +3248,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3246,12 +3305,9 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysTransforms : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysTransforms : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 32 + ((Matrices?.Length ?? 0) * 64); }
-        }
+        public override long BlockLength => 32 + ((Matrices?.Length ?? 0) * 64);
 
         // structure data
         public uint VFT { get; set; } = 1080043536;
@@ -3262,7 +3318,7 @@ namespace CodeWalker.GameFiles
         public ulong Unknown_18h; // 0x0000000000000000
         public Matrix[] Matrices { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -3282,7 +3338,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_18h != 0)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             MatricesCount = (uint)(Matrices?.Length ?? 0);
 
@@ -3321,7 +3377,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysArchetype : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysArchetype : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -3374,7 +3430,7 @@ namespace CodeWalker.GameFiles
         public FragPhysicsLOD Owner { get; set; } //required for correct bounds BVH generation
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -3502,7 +3558,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_DCh != 0x7f800001)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.NamePointer = (ulong)(this.NameBlock != null ? this.NameBlock.FilePosition : 0);
@@ -3596,12 +3652,9 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysTypeChild : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysTypeChild : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 256; }
-        }
+        public override long BlockLength => 256;
 
         // structure data
         public uint VFT { get; set; } = 1080061712;
@@ -3656,7 +3709,7 @@ namespace CodeWalker.GameFiles
         public FragPhysTypeGroup Group { get; set; }
         public string GroupName { get { return Group?.ToString(); } }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -3772,7 +3825,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_F8h != 0)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.Drawable1Pointer = (ulong)(this.Drawable1 != null ? this.Drawable1.FilePosition : 0);
@@ -3883,12 +3936,9 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysEvtSet : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysEvtSet : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 48; }
-        }
+        public override long BlockLength => 48;
 
         // structure data
         public uint VFT { get; set; } = 1080060072;
@@ -3899,7 +3949,7 @@ namespace CodeWalker.GameFiles
         public ulong Unknown_20h; // 0x0000000000000000
         public ulong Unknown_28h; // 0x0000000000000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -3925,7 +3975,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_28h != 0)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.VFT);
@@ -3946,7 +3996,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysTypeGroup : ResourceSystemBlock, IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysTypeGroup : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength => 176;
 
@@ -3993,7 +4043,7 @@ namespace CodeWalker.GameFiles
         public float UnkFloatA8 { get; set; }
         public float Unknown_ACh; // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             this.Unknown_00h = reader.ReadSingle();
             this.Unknown_04h = reader.ReadSingle();
@@ -4116,7 +4166,7 @@ namespace CodeWalker.GameFiles
             //if ((UnkFloatA8 != 1.0f) && (UnkFloatA8 != 0.0f) && (UnkFloatA8 != 0.6f) && (UnkFloatA8 != 0.5f) && (UnkFloatA8 != 0.1f))
             //{ }//hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             writer.Write(Unknown_00h);
             writer.Write(Unknown_04h);
@@ -4225,20 +4275,14 @@ namespace CodeWalker.GameFiles
             UnkFloatA8 = Xml.GetChildFloatAttribute(node, "UnkFloatA8", "value");
         }
 
-        public override string ToString()
-        {
-            return Name.ToString();
-        }
+        public override string ToString() => Name.ToString();
 
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class FragPhysGroupNamesBlock : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysGroupNamesBlock : ResourceSystemBlock
     {
 
-        public override long BlockLength
-        {
-            get { return (data_items?.Length ?? 0) * 8 + 8; }
-        }
+        public override long BlockLength => (data_items?.Length ?? 0) * 8 + 8;
 
 
         public ulong[] data_pointers { get; set; }
@@ -4252,7 +4296,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             int numElements = Convert.ToInt32(parameters[0]);
             Groups = parameters[1] as FragPhysTypeGroup[];
@@ -4301,7 +4345,7 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
 
 
@@ -4383,7 +4427,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class UintStringBuilder
+    public sealed class UintStringBuilder
     {
         public StringBuilder sb = new StringBuilder();
 
@@ -4395,10 +4439,7 @@ namespace CodeWalker.GameFiles
             sb.Append((char)((u & 0xFF000000) >> 24));
         }
 
-        public override string ToString()
-        {
-            return sb.ToString().Replace("\0", "");
-        }
+        public override string ToString() => sb.ToString().Replace("\0", "");
     }
 
 

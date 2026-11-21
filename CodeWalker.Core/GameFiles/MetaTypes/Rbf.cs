@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -35,7 +35,7 @@ namespace CodeWalker.GameFiles
 {
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RbfFile
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RbfFile
     {
         private const int RBF_IDENT = 0x30464252;
 
@@ -288,7 +288,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RbfEntryDescription
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RbfEntryDescription
     {
         public string Name { get; set; }
         public int Type { get; set; }
@@ -300,7 +300,7 @@ namespace CodeWalker.GameFiles
         byte DataType { get; }
         void Save(RbfFile file, DataWriter writer);
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RbfBytes : IRbfType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RbfBytes : IRbfType
     {
         public string Name { get; set; }
         public byte[] Value { get; set; }
@@ -314,7 +314,7 @@ namespace CodeWalker.GameFiles
         }
         public override string ToString() { return Name + ": " + Value.ToString(); }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RbfUint32 : IRbfType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RbfUint32 : IRbfType
     {
         public string Name { get; set; }
         public uint Value { get; set; }
@@ -326,7 +326,7 @@ namespace CodeWalker.GameFiles
         }
         public override string ToString() { return Name + ": " + Value.ToString(); }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RbfBoolean : IRbfType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RbfBoolean : IRbfType
     {
         public string Name { get; set; }
         public bool Value { get; set; }
@@ -337,7 +337,7 @@ namespace CodeWalker.GameFiles
         }
         public override string ToString() { return Name + ": " + Value.ToString(); }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RbfFloat : IRbfType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RbfFloat : IRbfType
     {
         public string Name { get; set; }
         public float Value { get; set; }
@@ -349,7 +349,7 @@ namespace CodeWalker.GameFiles
         }
         public override string ToString() { return Name + ": " + Value.ToString(); }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RbfFloat3 : IRbfType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RbfFloat3 : IRbfType
     {
         public string Name { get; set; }
         public float X { get; set; }
@@ -365,7 +365,7 @@ namespace CodeWalker.GameFiles
         }
         public override string ToString() { return string.Format("{0}: X:{1}, Y:{2}, Z:{3}", Name, X, Y, Z); }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RbfString : IRbfType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RbfString : IRbfType
     {
         public string Name { get; set; }
         public string Value { get; set; }
@@ -378,7 +378,7 @@ namespace CodeWalker.GameFiles
         }
         public override string ToString() { return Name + ": " + Value.ToString(); }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class RbfStructure : IRbfType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RbfStructure : IRbfType
     {
         public string Name { get; set; }
         public List<IRbfType> Children { get; set; } = new List<IRbfType>();

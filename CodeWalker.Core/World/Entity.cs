@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -43,7 +43,7 @@ namespace CodeWalker.World
 
 
 
-    public class PedEntity : Entity
+    public sealed class PedEntity : Entity
     {
 
         public Vector2 ControlMovement;

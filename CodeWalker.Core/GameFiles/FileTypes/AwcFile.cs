@@ -10,7 +10,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))]public class AwcFile : PackedFile
+    [TC(typeof(EXP))]public sealed class AwcFile : PackedFile
     {
         public string Name { get; set; }
         public RpfFileEntry FileEntry { get; set; }
@@ -272,10 +272,16 @@ namespace CodeWalker.GameFiles
 
         private void Write(DataWriter w)
         {
+            // A loaded file is written back with its recorded chunk layout, since game files don't follow
+            // consistent padding rules (see TestChunkOrdering). Once a chunk's size changes, that layout no
+            // longer fits, so lay the chunks out again.
+            if (!ChunkLayoutIsValid(GetHeaderLength()))
+            {
+                BuildStreamInfos();
+            }
+
             StreamCount = StreamInfos?.Length ?? 0;
-            var infoStart = 16 + (ChunkIndicesFlag ? (StreamCount * 2) : 0);
-            var dataOffset = infoStart + StreamCount * 4;
-            foreach (var info in StreamInfos) dataOffset += (int)info.ChunkCount * 8;
+            var dataOffset = GetHeaderLength();
             DataOffset = dataOffset;
 
             w.Write(Magic);
@@ -308,51 +314,108 @@ namespace CodeWalker.GameFiles
             }
 
 
-            var chunks = GetSortedChunks();
-            foreach (var chunk in chunks)
+            foreach (var chunk in GetChunksByOffset())
             {
-                var chunkinfo = chunk.ChunkInfo;
-                var align = chunkinfo.Align;
-                if (align > 0)
-                {
-                    var padc = (align - (w.Position % align)) % align;
-                    if (padc > 0) w.Write(new byte[padc]);
-                }
+                var padc = chunk.ChunkInfo.Offset - w.Position;
+                if (padc > 0) w.Write(new byte[padc]);
+
                 if (chunk is AwcDataChunk datachunk && (datachunk.Data != null))
                 {
-                    if (MultiChannelFlag)
-                    {
-                        if (MultiChannelEncryptFlag && !WholeFileEncrypted)
-                        {
-                            var bcount = (int)(MultiChannelSource.StreamFormatChunk?.BlockCount ?? 0);
-                            var bsize = (int)(MultiChannelSource.StreamFormatChunk?.BlockSize ?? 0);
-                            for (int b = 0; b < bcount; b++)
-                            {
-                                int srcoff = b * bsize;
-                                int blen = Math.Max(Math.Min(bsize, datachunk.Data.Length - srcoff), 0);
-                                var bdat = new byte[blen];
-                                Buffer.BlockCopy(datachunk.Data, srcoff, bdat, 0, blen);
-                                Encrypt_RSXXTEA(bdat);
-                                Buffer.BlockCopy(bdat, 0, datachunk.Data, srcoff, blen);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if (SingleChannelEncryptFlag && !WholeFileEncrypted)
-                        {
-                            if (datachunk.Data.Length % 4 != 0)
-                            {
-                                throw new Exception($"Unable to encrypt data chunk of length {datachunk.Data.Length}: Data to encrypt must be a multiple of 4 bytes long.\nEnsure that PCM streams have an even number of samples, and ADPCM streams have a multiple of 8 samples.");
-                            }
-                            Encrypt_RSXXTEA(datachunk.Data);
-                        }
-                    }
+                    w.Write(GetStoredData(datachunk.Data));
                 }
-                chunk.Write(w);
+                else
+                {
+                    chunk.Write(w);
+                }
             }
 
 
+        }
+
+        private int GetHeaderLength()
+        {
+            var streamCount = StreamInfos?.Length ?? 0;
+            var length = 16 + (ChunkIndicesFlag ? (streamCount * 2) : 0) + streamCount * 4;
+            foreach (var info in StreamInfos ?? []) length += (int)info.ChunkCount * 8;
+            return length;
+        }
+
+        /// <summary>All chunks in the order they are stored, by their recorded offset.</summary>
+        private AwcChunk[] GetChunksByOffset()
+        {
+            return (Streams ?? [])
+                .SelectMany(s => s.Chunks ?? [])
+                .OrderBy(c => c.ChunkInfo?.Offset ?? 0)
+                .ToArray();
+        }
+
+        /// <summary>
+        /// True when every chunk still has the size recorded in its info and the recorded offsets place
+        /// the chunks after the header in order without overlapping.
+        /// </summary>
+        private bool ChunkLayoutIsValid(int headerLength)
+        {
+            var streamChunkCount = (Streams ?? []).Sum(s => s.Chunks?.Length ?? 0);
+            var infoChunkCount = (StreamInfos ?? []).Sum(i => (int)i.ChunkCount);
+            if ((StreamInfos?.Length ?? 0) != (Streams?.Length ?? 0) || streamChunkCount != infoChunkCount)
+            {
+                return false;
+            }
+
+            var position = headerLength;
+            foreach (var chunk in GetChunksByOffset())
+            {
+                var info = chunk.ChunkInfo;
+                if ((info == null) || (info.Size != chunk.ChunkSize) || (info.Offset < position))
+                {
+                    return false;
+                }
+                position = info.Offset + info.Size;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The bytes to store for a data chunk. Encryption is applied to a copy, so the chunk keeps its
+        /// decrypted data and Save() can be called more than once.
+        /// </summary>
+        private byte[] GetStoredData(byte[] data)
+        {
+            if (WholeFileEncrypted)
+            {
+                return data; // Save() encrypts the whole file afterwards.
+            }
+            if (MultiChannelFlag)
+            {
+                if (!MultiChannelEncryptFlag)
+                {
+                    return data;
+                }
+                var encrypted = (byte[])data.Clone();
+                var bcount = (int)(MultiChannelSource.StreamFormatChunk?.BlockCount ?? 0);
+                var bsize = (int)(MultiChannelSource.StreamFormatChunk?.BlockSize ?? 0);
+                for (int b = 0; b < bcount; b++)
+                {
+                    int srcoff = b * bsize;
+                    int blen = Math.Max(Math.Min(bsize, encrypted.Length - srcoff), 0);
+                    var bdat = new byte[blen];
+                    Buffer.BlockCopy(encrypted, srcoff, bdat, 0, blen);
+                    Encrypt_RSXXTEA(bdat);
+                    Buffer.BlockCopy(bdat, 0, encrypted, srcoff, blen);
+                }
+                return encrypted;
+            }
+            if (!SingleChannelEncryptFlag)
+            {
+                return data;
+            }
+            if (data.Length % 4 != 0)
+            {
+                throw new Exception($"Unable to encrypt data chunk of length {data.Length}: Data to encrypt must be a multiple of 4 bytes long.\nEnsure that PCM streams have an even number of samples, and ADPCM streams have a multiple of 8 samples.");
+            }
+            var copy = (byte[])data.Clone();
+            Encrypt_RSXXTEA(copy);
+            return copy;
         }
 
 
@@ -793,7 +856,7 @@ namespace CodeWalker.GameFiles
         ADPCM = 4
     }
 
-    [TC(typeof(EXP))] public class AwcStreamInfo
+    [TC(typeof(EXP))] public sealed class AwcStreamInfo
     {
         public uint RawVal { get; set; }
         public uint ChunkCount { get; set; }
@@ -820,7 +883,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcChunkInfo
+    [TC(typeof(EXP))] public sealed class AwcChunkInfo
     {
         public ulong RawVal { get; set; }
         public AwcChunkType Type { get; set; }
@@ -889,7 +952,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcStream
+    [TC(typeof(EXP))] public sealed class AwcStream
     {
         public AwcFile Awc { get; set; }
         public AwcStreamInfo StreamInfo { get; set; }
@@ -1272,6 +1335,8 @@ namespace CodeWalker.GameFiles
                         if (Awc.MultiChannelEncryptFlag && !Awc.WholeFileEncrypted)
                         {
                             AwcFile.Decrypt_RSXXTEA(bdat);
+                            // Keep the chunk's data decrypted too (as for single channel data), since Save() encrypts it.
+                            Buffer.BlockCopy(bdat, 0, DataChunk.Data, srcoff, blen);
                         }
                         var blk = new AwcStreamDataBlock(bdat, StreamFormatChunk, endianess, mcsoff);
                         blist.Add(blk);
@@ -1698,7 +1763,7 @@ namespace CodeWalker.GameFiles
         public abstract void ReadXml(XmlNode node);
     }
 
-    [TC(typeof(EXP))] public class AwcDataChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcDataChunk : AwcChunk
     {
         public override int ChunkSize => Data?.Length ?? 0;
 
@@ -1730,7 +1795,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcFormatChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcFormatChunk : AwcChunk
     {
         public override int ChunkSize => Peak.HasValue ? 24 : 20;
 
@@ -1745,7 +1810,7 @@ namespace CodeWalker.GameFiles
         public AwcCodecType Codec { get; set; }
         public uint? Peak { get; set; }
         public ushort PeakVal { get { return (ushort)((Peak ?? 0) & 0xFFFF); } set { Peak = ((Peak ?? 0) & 0xFFFF0000) + value; } }
-        public ushort PeakUnk { get { return (ushort)((Peak ?? 0) >> 16); } set { Peak = ((Peak ?? 0) & 0xFFFF) + (ushort)(value << 16); } }
+        public ushort PeakUnk { get { return (ushort)((Peak ?? 0) >> 16); } set { Peak = ((Peak ?? 0) & 0xFFFF) + ((uint)value << 16); } }
 
 
         public AwcFormatChunk(AwcChunkInfo info) : base(info)
@@ -1831,7 +1896,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcStreamFormatChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcStreamFormatChunk : AwcChunk
     {
         public override int ChunkSize => 12 + (Channels?.Length ?? 0) * 16;
 
@@ -1899,7 +1964,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcStreamFormat
+    [TC(typeof(EXP))] public sealed class AwcStreamFormat
     {
         public uint Id { get; set; }
         public uint Samples { get; set; }
@@ -1975,7 +2040,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcAnimationChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcAnimationChunk : AwcChunk
     {
         public override int ChunkSize => Data?.Length ?? 0;
 
@@ -2050,7 +2115,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcPeakChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcPeakChunk : AwcChunk
     {
         public override int ChunkSize => (Data?.Length ?? 0) * 2;
 
@@ -2106,13 +2171,13 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcGestureChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcGestureChunk : AwcChunk
     {
         public override int ChunkSize => (Gestures?.Length ?? 0) * 36;
 
         public Gesture[] Gestures { get; set; }
 
-        public class Gesture : IMetaXmlItem
+        public sealed class Gesture : IMetaXmlItem
         {
             public MetaHash Name { get; set; }
             public uint UnkUint1 { get; set; }
@@ -2135,47 +2200,8 @@ namespace CodeWalker.GameFiles
                 UnkFloat5 = r.ReadSingle();
                 UnkFloat6 = r.ReadSingle();
                 UnkUint2 = r.ReadUInt32();
-
-                //switch (Name)
-                //{
-                //    case 0xceda50be: // 
-                //    case 0x452c06fc: // 
-                //    case 0xba377ce2: // 
-                //    case 0xbe4c6d06: // 
-                //    case 0x9db051b4: // 
-                //    case 0x8a726e9f: // 
-                //    case 0x1f60ea95: // 
-                //    case 0x14e63a65: // 
-                //    case 0x32b4abf4: // 
-                //    case 0xe2b1dd62: // 
-                //    case 0x482d3572: // 
-                //    case 0x32f8d7a7: // 
-                //    case 0x9144296b: // 
-                //    case 0x3c73a8a4: // 
-                //    case 0x057c10c5: // 
-                //    case 0x981a4da0: // 
-                //    case 0x519d5f74: // 
-                //    case 0x0de43bc8: // 
-                //    case 0x89c16359: // 
-                //    case 0xd8884a6b: // 
-                //    case 0xfec7eb20: // 
-                //    case 0x06f0f709: // 
-                //    case 0x788a8abd: //
-                //        break;
-                //    default:
-                //        break;//and more...
-                //}
-
-                //switch (UnkUint2)
-                //{
-                //    case 1:
-                //    case 0:
-                //        break;
-                //    default:
-                //        break;//no hit
-                //}
-
             }
+            
             public void Write(DataWriter w)
             {
                 w.Write(Name);
@@ -2188,18 +2214,20 @@ namespace CodeWalker.GameFiles
                 w.Write(UnkFloat6);
                 w.Write(UnkUint2);
             }
+            
             public void WriteXml(StringBuilder sb, int indent)
             {
-                AwcXml.StringTag(sb, indent, "Name", AwcXml.HashString(Name));
-                AwcXml.ValueTag(sb, indent, "UnkUint1", UnkUint1.ToString());
-                AwcXml.ValueTag(sb, indent, "UnkFloat1", FloatUtil.ToString(UnkFloat1));
-                AwcXml.ValueTag(sb, indent, "UnkFloat2", FloatUtil.ToString(UnkFloat2));
-                AwcXml.ValueTag(sb, indent, "UnkFloat3", FloatUtil.ToString(UnkFloat3));
-                AwcXml.ValueTag(sb, indent, "UnkFloat4", FloatUtil.ToString(UnkFloat4));
-                AwcXml.ValueTag(sb, indent, "UnkFloat5", FloatUtil.ToString(UnkFloat5));
-                AwcXml.ValueTag(sb, indent, "UnkFloat6", FloatUtil.ToString(UnkFloat6));
-                AwcXml.ValueTag(sb, indent, "UnkUint2", UnkUint2.ToString());
+                MetaXmlBase.StringTag(sb, indent, "Name", MetaXmlBase.HashString(Name));
+                MetaXmlBase.ValueTag(sb, indent, "UnkUint1", UnkUint1.ToString());
+                MetaXmlBase.ValueTag(sb, indent, "UnkFloat1", FloatUtil.ToString(UnkFloat1));
+                MetaXmlBase.ValueTag(sb, indent, "UnkFloat2", FloatUtil.ToString(UnkFloat2));
+                MetaXmlBase.ValueTag(sb, indent, "UnkFloat3", FloatUtil.ToString(UnkFloat3));
+                MetaXmlBase.ValueTag(sb, indent, "UnkFloat4", FloatUtil.ToString(UnkFloat4));
+                MetaXmlBase.ValueTag(sb, indent, "UnkFloat5", FloatUtil.ToString(UnkFloat5));
+                MetaXmlBase.ValueTag(sb, indent, "UnkFloat6", FloatUtil.ToString(UnkFloat6));
+                MetaXmlBase.ValueTag(sb, indent, "UnkUint2", UnkUint2.ToString());
             }
+            
             public void ReadXml(XmlNode node)
             {
                 Name = XmlMeta.GetHash(Xml.GetChildInnerText(node, "Name"));
@@ -2213,10 +2241,8 @@ namespace CodeWalker.GameFiles
                 UnkUint2 = Xml.GetChildUIntAttribute(node, "UnkUint2");
             }
 
-            public override string ToString()
-            {
-                return Name.ToString() + ": " + UnkUint1.ToString() + ", " + UnkFloat1.ToString() + ", " + UnkFloat2.ToString() + ", " + UnkFloat3.ToString() + ", " + UnkFloat4.ToString() + ", " + UnkFloat5.ToString() + ", " + UnkFloat6.ToString() + ", " + UnkUint2.ToString();
-            }
+            public override string ToString() =>
+                $"{Name}: {UnkUint1}, {UnkFloat1}, {UnkFloat2}, {UnkFloat3}, {UnkFloat4}, {UnkFloat5}, {UnkFloat6}, {UnkUint2}";
         }
 
         public AwcGestureChunk(AwcChunkInfo info) : base(info)
@@ -2226,9 +2252,7 @@ namespace CodeWalker.GameFiles
         {
 
             // (hash, uint, 6x floats, uint) * n
-
-            //if ((ChunkInfo.Size % 36) != 0)
-            //{ }//no hit
+            
             var count = ChunkInfo.Size / 36;
             Gestures = new Gesture[count];
             for (int i = 0; i < count; i++)
@@ -2248,28 +2272,26 @@ namespace CodeWalker.GameFiles
         }
         public override void WriteXml(StringBuilder sb, int indent)
         {
-            AwcXml.StringTag(sb, indent, "Type", ChunkInfo?.Type.ToString());
-            AwcXml.WriteItemArray(sb, Gestures, indent, "Gestures");
+            MetaXmlBase.StringTag(sb, indent, "Type", ChunkInfo?.Type.ToString());
+            MetaXmlBase.WriteItemArray(sb, Gestures, indent, "Gestures");
         }
+        
         public override void ReadXml(XmlNode node)
         {
             Gestures = XmlMeta.ReadItemArray<Gesture>(node, "Gestures");
         }
 
-        public override string ToString()
-        {
-            return "gesture: " + (Gestures?.Length ?? 0).ToString() + " items";
-        }
+        public override string ToString() => $"gesture: {Gestures?.Length ?? 0} items";
     }
 
-    [TC(typeof(EXP))] public class AwcGranularGrainsChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcGranularGrainsChunk : AwcChunk
     {
         public override int ChunkSize => 4 + (GranularGrains?.Length ?? 0) * 12;
 
-        public GranularGrain[] GranularGrains { get; set; }
+        public GranularGrain[]? GranularGrains { get; set; }
         public float UnkFloat1 { get; set; }
 
-        public class GranularGrain : IMetaXmlItem
+        public sealed class GranularGrain : IMetaXmlItem
         {
             public uint UnkUint1 { get; set; } //sample offset?
             public float UnkFloat1 { get; set; } // duration..? rpm..?
@@ -2303,22 +2325,21 @@ namespace CodeWalker.GameFiles
             }
             public void ReadLine(string s)
             {
-                var split = s.Split(new[] { " " }, StringSplitOptions.RemoveEmptyEntries);
+                var split = s.Split(" ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 var list = new List<string>();
                 foreach (var str in split)
                 {
-                    var tstr = str.Trim();
-                    if (!string.IsNullOrEmpty(tstr))
+                    if (!string.IsNullOrEmpty(str))
                     {
-                        list.Add(tstr);
+                        list.Add(str);
                     }
                 }
                 if (list.Count >= 4)
                 {
-                    uint.TryParse(list[0], out uint u1);
-                    FloatUtil.TryParse(list[1], out float f1);
-                    ushort.TryParse(list[2], out ushort s1);
-                    ushort.TryParse(list[3], out ushort s2);
+                    _ = uint.TryParse(list[0], out var u1);
+                    _ = FloatUtil.TryParse(list[1], out var f1);
+                    _ = ushort.TryParse(list[2], out var s1);
+                    _ = ushort.TryParse(list[3], out var s2);
                     UnkUint1 = u1;
                     UnkFloat1 = f1;
                     UnkUshort1 = s1;
@@ -2334,16 +2355,13 @@ namespace CodeWalker.GameFiles
             }
             public void WriteXml(StringBuilder sb, int indent)
             {
-                AwcXml.ValueTag(sb, indent, "UnkUint1", UnkUint1.ToString());
-                AwcXml.ValueTag(sb, indent, "UnkFloat1", FloatUtil.ToString(UnkFloat1));
-                AwcXml.ValueTag(sb, indent, "UnkUshort1", UnkUshort1.ToString());
-                AwcXml.ValueTag(sb, indent, "UnkUshort2", UnkUshort2.ToString());
+                MetaXmlBase.ValueTag(sb, indent, "UnkUint1", UnkUint1.ToString());
+                MetaXmlBase.ValueTag(sb, indent, "UnkFloat1", FloatUtil.ToString(UnkFloat1));
+                MetaXmlBase.ValueTag(sb, indent, "UnkUshort1", UnkUshort1.ToString());
+                MetaXmlBase.ValueTag(sb, indent, "UnkUshort2", UnkUshort2.ToString());
             }
 
-            public override string ToString()
-            {
-                return UnkUint1.ToString() + ", " + UnkFloat1.ToString() + ", " + UnkUshort1.ToString() + ", " + UnkUshort2.ToString();
-            }
+            public override string ToString() => $"{UnkUint1}, {UnkFloat1}, {UnkUshort1}, {UnkUshort2}";
         }
 
         public AwcGranularGrainsChunk(AwcChunkInfo info) : base(info)
@@ -2375,27 +2393,30 @@ namespace CodeWalker.GameFiles
         }
         public override void Write(DataWriter w)
         {
-            for (int i = 0; i < (GranularGrains?.Length ?? 0); i++)
+            if (GranularGrains is not null)
             {
-                GranularGrains[i].Write(w);
+                for (int i = 0; i < GranularGrains.Length; i++)
+                {
+                    GranularGrains[i].Write(w);
+                }
             }
             w.Write(UnkFloat1);
         }
         public override void WriteXml(StringBuilder sb, int indent)
         {
-            AwcXml.StringTag(sb, indent, "Type", ChunkInfo?.Type.ToString());
-            AwcXml.ValueTag(sb, indent, "UnkFloat1", FloatUtil.ToString(UnkFloat1));
+            MetaXmlBase.StringTag(sb, indent, "Type", ChunkInfo?.Type.ToString());
+            MetaXmlBase.ValueTag(sb, indent, "UnkFloat1", FloatUtil.ToString(UnkFloat1));
             //AwcXml.WriteCustomItemArray(sb, GranularGrains, indent, "GranularGrains");
-            if (GranularGrains != null)
+            if (GranularGrains is not null)
             {
-                AwcXml.OpenTag(sb, indent, "GranularGrains");
+                MetaXmlBase.OpenTag(sb, indent, "GranularGrains");
                 var cind = indent + 1;
                 foreach (var grain in GranularGrains)
                 {
-                    AwcXml.Indent(sb, cind);
+                    MetaXmlBase.Indent(sb, cind);
                     grain.WriteLine(sb);
                 }
-                AwcXml.CloseTag(sb, indent, "GranularGrains");
+                MetaXmlBase.CloseTag(sb, indent, "GranularGrains");
             }
         }
         public override void ReadXml(XmlNode node)
@@ -2425,7 +2446,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcGranularLoopsChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcGranularLoopsChunk : AwcChunk
     {
         public override int ChunkSize
         {
@@ -2446,7 +2467,7 @@ namespace CodeWalker.GameFiles
         public uint GranularLoopsCount { get; set; }
         public GranularLoop[] GranularLoops { get; set; }
 
-        public class GranularLoop : IMetaXmlItem
+        public sealed class GranularLoop : IMetaXmlItem
         {
             public uint UnkUint1 { get; set; } = 2; //style="walk"?
             public uint GrainCount { get; set; }
@@ -2555,13 +2576,13 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcMarkersChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcMarkersChunk : AwcChunk
     {
         public override int ChunkSize => (Markers?.Length ?? 0) * 16;
 
         public Marker[] Markers { get; set; }
 
-        public class Marker : IMetaXmlItem
+        public sealed class Marker : IMetaXmlItem
         {
             public MetaHash Name { get; set; }
             public MetaHash Value { get; set; }//usually a float, but in some cases a hash, or other value
@@ -2718,7 +2739,7 @@ namespace CodeWalker.GameFiles
         }
     }
    
-    [TC(typeof(EXP))] public class AwcMIDIChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcMIDIChunk : AwcChunk
     {
         public override int ChunkSize => Data?.Length ?? 0;
 
@@ -2751,7 +2772,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcSeekTableChunk : AwcChunk
+    [TC(typeof(EXP))] public sealed class AwcSeekTableChunk : AwcChunk
     {
         public override int ChunkSize => (SeekTable?.Length ?? 0) * 4;
 
@@ -2796,7 +2817,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class AwcStreamDataBlock
+    [TC(typeof(EXP))] public sealed class AwcStreamDataBlock
     {
         public int DataLength { get; set; }//just for convenience
         public int SampleOffset { get; set; }//just for convenience
@@ -2878,7 +2899,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class AwcStreamDataChannel
+    [TC(typeof(EXP))] public sealed class AwcStreamDataChannel
     {
         public int StartBlock { get; set; }
         public int BlockCount { get; set; }
@@ -2955,7 +2976,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class ADPCMCodec
+    public sealed class ADPCMCodec
     {
 
         private static int[] ima_index_table = 
@@ -3047,51 +3068,40 @@ namespace CodeWalker.GameFiles
                 dataPCM[writingOffset++] = ba[1];
             }
 
+            // Mirrors DecodeADPCM exactly: picks the nibble whose decoded sample is closest to the input,
+            // then updates the state the way the decoder will. Re-encoding decoded audio is then lossless,
+            // and the encoder never drifts from what the decoder reconstructs.
             byte encodeNibble(int pcm16)
             {
-                int delta = pcm16 - predictor;
-                uint value = 0;
-                if (delta < 0)
-                {
-                    value = 8;
-                    delta = -delta;
-                }
-
                 var step = ima_step_table[stepIndex];
-                var diff = step >> 3;
-                if (delta > step)
+                int best = 0, bestError = int.MaxValue, bestDrift = int.MaxValue, bestPredictor = predictor;
+                for (int nibble = 0; nibble < 16; nibble++)
                 {
-                    value |= 4;
-                    delta -= step;
-                    diff += step;
-                }
-                step >>= 1;
-                if (delta > step)
-                {
-                    value |= 2;
-                    delta -= step;
-                    diff += step;
-                }
-                step >>= 1;
-                if (delta > step)
-                {
-                    value |= 1;
-                    diff += step;
+                    int diff = ((((nibble & 7) << 1) + 1) * step) >> 3;
+                    if ((nibble & 8) != 0) diff = -diff;
+                    int p = predictor + diff;
+                    int error = Math.Abs(clip(p, -32768, 32767) - pcm16);
+                    int drift = Math.Abs(p - pcm16); // tie-break for clipped samples: keep the predictor close
+                    if ((error < bestError) || ((error == bestError) && (drift < bestDrift)))
+                    {
+                        best = nibble;
+                        bestError = error;
+                        bestDrift = drift;
+                        bestPredictor = p;
+                    }
                 }
 
-                predictor += (((value & 8) != 0) ? -diff : diff);
-                predictor = clip(predictor, short.MinValue, short.MaxValue);
-
-                stepIndex += ima_index_table[value & 7];
-                stepIndex = clip(stepIndex, 0, 88);
-
-                return (byte)value;
+                predictor = bestPredictor;
+                stepIndex = clip(stepIndex + ima_index_table[best], 0, 88);
+                return (byte)best;
             }
 
             while ((writingOffset < dataPCM.Length) && (sampleCount > 0))
             {
                 if (bytesInBlock == 0)
                 {
+                    // The decoder restarts each block from these header values, so continue from them too.
+                    predictor = clip(predictor, short.MinValue, short.MaxValue);
                     writeInt16((short)stepIndex);
                     writeInt16((short)predictor);
                     bytesInBlock = 2044;
@@ -3118,7 +3128,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class AwcXml : MetaXmlBase
+    public sealed class AwcXml : MetaXmlBase
     {
 
         public static string GetXml(AwcFile awc, string outputFolder = "")
@@ -3136,7 +3146,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlAwc
+    public sealed class XmlAwc
     {
 
         public static AwcFile AwcYft(string xml, string inputFolder = "")

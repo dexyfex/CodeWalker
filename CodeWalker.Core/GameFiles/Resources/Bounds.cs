@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -37,17 +37,16 @@ using CodeWalker.World;
 
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
+using System.Diagnostics;
+using System.Buffers;
 
 namespace CodeWalker.GameFiles
 {
 
 
-    [TC(typeof(EXP))] public class BoundsDictionary : ResourceFileBase
+    [TC(typeof(EXP))] public sealed class BoundsDictionary : ResourceFileBase
     {
-        public override long BlockLength
-        {
-            get { return 64; }
-        }
+        public override long BlockLength => 64;
 
         // structure data
         public uint Unknown_10h { get; set; } // 0x00000001
@@ -60,7 +59,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -76,7 +75,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -89,12 +88,12 @@ namespace CodeWalker.GameFiles
             writer.WriteBlock(this.Bounds);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x20, BoundNameHashes),
-                new Tuple<long, IResourceBlock>(0x30, Bounds)
-            };
+            return [
+                new ValueTuple<long, IResourceBlock>(0x20, BoundNameHashes),
+                new ValueTuple<long, IResourceBlock>(0x30, Bounds)
+            ];
         }
     }
 
@@ -114,10 +113,7 @@ namespace CodeWalker.GameFiles
 
     [TC(typeof(EXP))] public class Bounds : ResourceFileBase, IResourceXXSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 112; }
-        }
+        public override long BlockLength => 112;
 
         // structure data
         public BoundsType Type { get; set; }
@@ -268,7 +264,7 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -375,7 +371,7 @@ namespace CodeWalker.GameFiles
             }
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -491,7 +487,7 @@ namespace CodeWalker.GameFiles
             return b;
         }
 
-        public IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters)
+        public IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
         {
             reader.Position += 16;
             var type = (BoundsType)reader.ReadByte();
@@ -546,7 +542,7 @@ namespace CodeWalker.GameFiles
         }
 
     }
-    [TC(typeof(EXP))] public class BoundSphere : Bounds
+    [TC(typeof(EXP))] public sealed class BoundSphere : Bounds
     {
         public override void ReadXml(XmlNode node)
         {
@@ -585,7 +581,7 @@ namespace CodeWalker.GameFiles
             return res;
         }
     }
-    [TC(typeof(EXP))] public class BoundCapsule : Bounds
+    [TC(typeof(EXP))] public sealed class BoundCapsule : Bounds
     {
         public override long BlockLength
         {
@@ -598,7 +594,7 @@ namespace CodeWalker.GameFiles
         public uint Unknown_78h { get; set; } // 0x00000000
         public uint Unknown_7Ch { get; set; } // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -608,7 +604,7 @@ namespace CodeWalker.GameFiles
             this.Unknown_78h = reader.ReadUInt32();
             this.Unknown_7Ch = reader.ReadUInt32();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -659,7 +655,7 @@ namespace CodeWalker.GameFiles
             return res;
         }
     }
-    [TC(typeof(EXP))] public class BoundBox : Bounds
+    [TC(typeof(EXP))] public sealed class BoundBox : Bounds
     {
         public override void ReadXml(XmlNode node)
         {
@@ -717,7 +713,7 @@ namespace CodeWalker.GameFiles
             return res;
         }
     }
-    [TC(typeof(EXP))] public class BoundDisc : Bounds
+    [TC(typeof(EXP))] public sealed class BoundDisc : Bounds
     {
         public override long BlockLength
         {
@@ -730,7 +726,7 @@ namespace CodeWalker.GameFiles
         public uint Unknown_78h { get; set; } // 0x00000000
         public uint Unknown_7Ch { get; set; } // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -740,7 +736,7 @@ namespace CodeWalker.GameFiles
             this.Unknown_78h = reader.ReadUInt32();
             this.Unknown_7Ch = reader.ReadUInt32();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -792,7 +788,7 @@ namespace CodeWalker.GameFiles
             return res;
         }
     }
-    [TC(typeof(EXP))] public class BoundCylinder : Bounds
+    [TC(typeof(EXP))] public sealed class BoundCylinder : Bounds
     {
         public override long BlockLength
         {
@@ -805,7 +801,7 @@ namespace CodeWalker.GameFiles
         public uint Unknown_78h { get; set; } // 0x00000000
         public uint Unknown_7Ch { get; set; } // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -815,7 +811,7 @@ namespace CodeWalker.GameFiles
             this.Unknown_78h = reader.ReadUInt32();
             this.Unknown_7Ch = reader.ReadUInt32();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -870,7 +866,7 @@ namespace CodeWalker.GameFiles
             return res;
         }
     }
-    [TC(typeof(EXP))] public class BoundCloth : Bounds
+    [TC(typeof(EXP))] public sealed class BoundCloth : Bounds
     {
         //public override long BlockLength
         //{
@@ -884,7 +880,7 @@ namespace CodeWalker.GameFiles
         //public uint Unknown_7Ch { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -909,7 +905,7 @@ namespace CodeWalker.GameFiles
             //dt1_21_dtzz_cloth_c.yft
             //dt1_21_dtzz_cloth_d.yft
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -999,7 +995,7 @@ namespace CodeWalker.GameFiles
         private BoundVertex[] VertexObjects = null; //for use by the editor, created as needed by GetVertexObject()
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -1123,7 +1119,7 @@ namespace CodeWalker.GameFiles
             //}
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -1188,29 +1184,29 @@ namespace CodeWalker.GameFiles
         {
             base.WriteXml(sb, indent);
 
-            YbnXml.SelfClosingTag(sb, indent, "GeometryCenter " + FloatUtil.GetVector3XmlString(CenterGeom));
-            YbnXml.ValueTag(sb, indent, "UnkFloat1", FloatUtil.ToString(Unknown_9Ch));
-            YbnXml.ValueTag(sb, indent, "UnkFloat2", FloatUtil.ToString(Unknown_ACh));
+            MetaXmlBase.SelfClosingTag(sb, indent, "GeometryCenter " + FloatUtil.GetVector3XmlString(CenterGeom));
+            MetaXmlBase.ValueTag(sb, indent, "UnkFloat1", FloatUtil.ToString(Unknown_9Ch));
+            MetaXmlBase.ValueTag(sb, indent, "UnkFloat2", FloatUtil.ToString(Unknown_ACh));
 
-            if (Materials != null)
+            if (Materials is not null)
             {
-                YbnXml.WriteItemArray(sb, Materials, indent, "Materials");
+                MetaXmlBase.WriteItemArray(sb, Materials, indent, "Materials");
             }
-            if (MaterialColours != null)
+            if (MaterialColours is not null)
             {
-                YbnXml.WriteRawArray(sb, MaterialColours, indent, "MaterialColours", "", YbnXml.FormatBoundMaterialColour, 1);
+                MetaXmlBase.WriteRawArray(sb, MaterialColours, indent, "MaterialColours", "", YbnXml.FormatBoundMaterialColour, 1);
             }
-            if (Vertices != null)
+            if (Vertices is not null)
             {
-                YbnXml.WriteRawArray(sb, Vertices, indent, "Vertices", "", YbnXml.FormatVector3, 1);
+                MetaXmlBase.WriteRawArray(sb, Vertices, indent, "Vertices", "", YbnXml.FormatVector3, 1);
             }
-            if (VertexColours != null)
+            if (VertexColours is not null)
             {
-                YbnXml.WriteRawArray(sb, VertexColours, indent, "VertexColours", "", YbnXml.FormatBoundMaterialColour, 1);
+                MetaXmlBase.WriteRawArray(sb, VertexColours, indent, "VertexColours", "", YbnXml.FormatBoundMaterialColour, 1);
             }
-            if (Polygons != null)
+            if (Polygons is not null)
             {
-                YbnXml.WriteCustomItemArray(sb, Polygons, indent, "Polygons");
+                MetaXmlBase.WriteCustomItemArray(sb, Polygons, indent, "Polygons");
             }
         }
         public override void ReadXml(XmlNode node)
@@ -1235,6 +1231,7 @@ namespace CodeWalker.GameFiles
                     var polylist = new List<BoundPolygon>();
                     foreach (XmlNode inode in inodes)
                     {
+                        if (inode.NodeType != XmlNodeType.Element) continue;
                         var typestr = inode.Name;
                         var type = Xml.GetEnumValue<BoundPolygonType>(typestr);
                         var poly = CreatePolygon(type);
@@ -1804,7 +1801,8 @@ namespace CodeWalker.GameFiles
             //https://github.com/ranstar74/rageAm/blob/master/projects/app/src/rage/physics/bounds/boundgeometry.cpp
 
             VerticesShrunk = null;
-            if (Type != BoundsType.Geometry) return;//don't use VerticesShrunk for BoundBVH
+            if (Type != BoundsType.Geometry)
+                return;//don't use VerticesShrunk for BoundBVH
             if (Vertices == null) return;//must have existing vertices for this!
             var size = Vector3.Abs(BoxMax - BoxMin) * 0.5f;
             var margin = Math.Min(Math.Min(Math.Min(Margin, size.X), size.Y), size.Z);
@@ -1843,41 +1841,49 @@ namespace CodeWalker.GameFiles
         }
         private Vector3[] ShrinkPolysByMargin(float margin)
         {
-            var verts = new Vector3[Vertices.Length];
-            Array.Copy(Vertices, verts, Vertices.Length);
+            Debug.Assert(Type == BoundsType.Geometry);
+            var vertices = Vertices;
+            var polygons = Polygons;
+            var verts = new Vector3[vertices.Length];
+            Array.Copy(vertices, verts, vertices.Length);
 
             var vc = verts.Length;
-            var polyNormals = new Vector3[Polygons.Length];//precompute all the poly normals.
-            for (int polyIndex = 0; polyIndex < Polygons.Length; polyIndex++)
+            var polyNormals = new Vector3[polygons.Length];//precompute all the poly normals.
+            for (int polyIndex = 0; polyIndex < polygons.Length; polyIndex++)
             {
-                var tri = Polygons[polyIndex] as BoundPolygonTriangle;
-                if (tri == null) { continue; }//can only compute poly normals for triangles!
-                var vi1 = tri.vertIndex1;
-                var vi2 = tri.vertIndex2;
-                var vi3 = tri.vertIndex3;
+                if (!(polygons[polyIndex] is BoundPolygonTriangle { vertIndex1: var vi1, vertIndex2: var vi2, vertIndex3: var vi3 }))
+                {
+                    continue;
+                }//can only compute poly normals for triangles!
                 if ((vi1 >= vc) || (vi2 >= vc) || (vi3 >= vc)) continue;//vertex index out of range!?
-                var v1 = Vertices[vi1];//test against non-shrunk triangle
-                var v2 = Vertices[vi2];
-                var v3 = Vertices[vi3];
+                var v1 = vertices[vi1];//test against non-shrunk triangle
+                var v2 = vertices[vi2];
+                var v3 = vertices[vi3];
                 polyNormals[polyIndex] = Vector3.Normalize(Vector3.Cross(v3 - v2, v1 - v2));
             }
 
-            var normals = new Vector3[64];//first is current poly normal, and remaining are neighbours (assumes 63 neighbours is enough!) 
-            var processedVertices = new uint[2048];//2048*32 = 65536 vertices max
+            var normals = ArrayPool<Vector3>.Shared.Rent(64);//first is current poly normal, and remaining are neighbours (assumes 63 neighbours is enough!) 
+            var processedVertices = ArrayPool<uint>.Shared.Rent(2048);//2048*32 = 65536 vertices max
+            Array.Clear(processedVertices, 0, 2048);//rented arrays are not zeroed, and this is used as a bitset
             var negMargin = -margin;
-            for (int polyIndex = 0; polyIndex < Polygons.Length; polyIndex++)
+            for (int polyIndex = 0; polyIndex < polygons.Length; polyIndex++)
             {
-                var tri = Polygons[polyIndex] as BoundPolygonTriangle;
-                if (tri == null) { continue; }
+                if (polygons[polyIndex] is not BoundPolygonTriangle tri)
+                {
+                    continue;
+                }
                 for (int polyVertexIndex = 0; polyVertexIndex < 3; polyVertexIndex++)
                 {
                     var vertexIndex = tri.GetVertexIndex(polyVertexIndex);
                     var bucket = vertexIndex >> 5;
                     var mask = 1u << (vertexIndex & 0x1F);
-                    if ((processedVertices[bucket] & mask) != 0) continue;//already processed this vertex
+                    if ((processedVertices[bucket] & mask) != 0)
+                    {
+                        continue;//already processed this vertex
+                    }
                     processedVertices[bucket] |= mask;
 
-                    var vertex = verts[vertexIndex];
+                    ref var vertex = ref verts[vertexIndex];
                     var normal = polyNormals[polyIndex];
                     normals[0] = normal;//used for weighted normal computation
                     var averageNormal = normal;//compute average normal from surrounding polygons
@@ -1889,18 +1895,16 @@ namespace CodeWalker.GameFiles
                     if (neighbour < 0)
                     {
                         neighbour = tri.GetEdgeIndex(polyVertexIndex);
-                        polyNeighbourIndex = polyVertexIndex;//is this needed?
                     }
                     while (neighbour >= 0)
                     {
-                        var neighbourPoly = Polygons[neighbour] as BoundPolygonTriangle;
                         var neighbourNormal = polyNormals[neighbour];
                         averageNormal += neighbourNormal;
                         normals[neighbourCount + 1] = neighbourNormal;
                         normalCount++;
                         neighbourCount++;
                         var newNeighbour = -1;
-                        if (neighbourPoly != null)
+                        if (polygons[neighbour] is BoundPolygonTriangle neighbourPoly)
                         {
                             for (var j = 0; j < 3; j++)
                             {
@@ -1920,7 +1924,11 @@ namespace CodeWalker.GameFiles
                             }
                         }
                         if (newNeighbour == polyIndex) break; //check the circle is closed and iterated all neighbours
-                        if (neighbourCount >= 63) break;//too many neighbours! possibly a mesh error
+                        if (neighbourCount >= 63)
+                        {
+                            Debug.Assert(neighbourCount >= 63);
+                            break;//too many neighbours! possibly a mesh error
+                        }
                     }
                     averageNormal = Vector3.Normalize(averageNormal);
 
@@ -1930,7 +1938,7 @@ namespace CodeWalker.GameFiles
                     }
                     else if (normalCount == 2)
                     {
-                        var cross = Vector3.Cross(normal, normals[1]);
+                        Vector3.Cross(ref normal, ref normals[1], out var cross);
                         var crossMagSq = cross.LengthSquared();
                         if (crossMagSq < 0.1f)//small angle between normals, just shrink by base normal
                         {
@@ -1941,7 +1949,10 @@ namespace CodeWalker.GameFiles
                         normals[2] = cross * lengthInv;
                         normalCount = 3;
                     }
-                    if (normalCount < 3) continue;
+                    if (normalCount < 3)
+                    {
+                        continue;
+                    }
 
                     var neighbourNormalCount = normalCount - 1;
                     var shrunk = vertex + (averageNormal * negMargin);
@@ -1951,16 +1962,16 @@ namespace CodeWalker.GameFiles
                         {
                             for (var k = 0; k < neighbourNormalCount - j - i - 1; k++)
                             {
-                                var normal1 = normals[i];
-                                var normal2 = normals[i + j + 1];
-                                var normal3 = normals[i + j + k + 2];
-                                var cross23 = Vector3.Cross(normal2, normal3);
-                                var dot = Vector3.Dot(normal1, cross23);
+                                ref var normal1 = ref normals[i];
+                                ref var normal2 = ref normals[i + j + 1];
+                                ref var normal3 = ref normals[i + j + k + 2];
+                                Vector3.Cross(ref normal2, ref normal3, out var cross23);
+                                Vector3.Dot(ref normal1, ref cross23, out var dot);
                                 if (Math.Abs(dot) > 0.25f)//check only neighbours with large angle between neighbour normals and poly normal
                                 {
                                     var dotinv = 1.0f / dot;//normals with angle closer to 0.25 will contribute more to weighted normal
-                                    var cross31 = Vector3.Cross(normal3, normal1);
-                                    var cross12 = Vector3.Cross(normal1, normal2);
+                                    Vector3.Cross(ref normal3, ref normal1, out var cross31);
+                                    Vector3.Cross(ref normal1, ref normal2, out var cross12);
                                     var newNormal = (cross23 + cross31 + cross12) * dotinv;//compute weighted normal
                                     var newShrink = vertex + (newNormal * negMargin);
                                     var toOld = shrunk - vertex;//choose shrunk vertex that is furthest from original vertex
@@ -1977,44 +1988,54 @@ namespace CodeWalker.GameFiles
                 }
             }
 
+            ArrayPool<uint>.Shared.Return(processedVertices);
+            ArrayPool<Vector3>.Shared.Return(normals);
+
             return verts;
         }
         private bool CheckShrunkPolys(Vector3[] verts)
         {
-            bool rayIntersects(in Ray ray, ref Vector3 v1, ref Vector3 v2, ref Vector3 v3, float maxDist)
+            static bool rayIntersects(ref Ray ray, ref Vector3 v1, ref Vector3 v2, ref Vector3 v3, float maxDist)
             {
                 var hit = ray.Intersects(ref v1, ref v2, ref v3, out float dist);
                 return hit && (dist <= maxDist);
             }
             var vc = verts.Length;
-            if (vc != Vertices.Length) return false;//vertex count mismatch!?
+            var vertices = Vertices;
+            if (vc != vertices.Length)
+            {
+                Debug.Assert(vc != vertices.Length, "Vertex count mismatch?");
+                return false;//vertex count mismatch!?
+            }
             for (var i = 0; i < vc; i++)
             {
-                var vertex = Vertices[i];
-                var shrunkVertex = verts[i];
+                ref var vertex = ref vertices[i];
+                ref var shrunkVertex = ref verts[i];
                 var segmentPos = shrunkVertex;
-                var segmentDir = vertex - shrunkVertex;
+                Vector3.Subtract(ref vertex, ref shrunkVertex, out var segmentDir);
                 var segmentLength = segmentDir.Length();
-                if (segmentLength == 0) continue;//vertex wasn't shrunk!?
+                if (segmentLength == 0)
+                {
+                    Debug.Assert(segmentLength == 0, "Vertex wasn't shrunk?");
+                    continue;//vertex wasn't shrunk!?
+                }
                 segmentDir *= (1.0f / segmentLength);
                 var segmentRay = new Ray(segmentPos, segmentDir);
-                for (int p = 0; p < Polygons.Length; p++)
+                var polygons = Polygons;
+                foreach(BoundPolygon tri in polygons.AsSpan())
                 {
-                    var tri = Polygons[p] as BoundPolygonTriangle;
-                    if (tri == null) { continue; }
-                    var vi1 = tri.vertIndex1;
-                    var vi2 = tri.vertIndex2;
-                    var vi3 = tri.vertIndex3;
-                    if ((vi1 >= vc) || (vi2 >= vc) || (vi3 >= vc)) return false;//vertex index out of range!?
-                    if ((vi1 == i) || (vi2 == i) || (vi3 == i)) continue;//only test polys not using this vertex
-                    var v1 = Vertices[vi1];//test against non-shrunk triangle
-                    var v2 = Vertices[vi2];
-                    var v3 = Vertices[vi3];
-                    if (rayIntersects(segmentRay, ref v1, ref v2, ref v3, segmentLength)) return false;
-                    var vs1 = verts[vi1];//test against shrunk triangle
-                    var vs2 = verts[vi2];
-                    var vs3 = verts[vi3];
-                    if (rayIntersects(segmentRay, ref vs1, ref vs2, ref vs3, segmentLength)) return false;
+                    if (!(tri is BoundPolygonTriangle { vertIndex1: var vi1, vertIndex2: var vi2, vertIndex3: var vi3 }))
+                    {
+                        continue;
+                    }
+                    if ((vi1 >= vc) || (vi2 >= vc) || (vi3 >= vc))
+                        return false;//vertex index out of range!?
+                    if ((vi1 == i) || (vi2 == i) || (vi3 == i))
+                        continue;//only test polys not using this vertex
+                    if (rayIntersects(ref segmentRay, ref vertices[vi1], ref vertices[vi2], ref vertices[vi3], segmentLength))
+                        return false;
+                    if (rayIntersects(ref segmentRay, ref verts[vi1], ref verts[vi2], ref verts[vi3], segmentLength))
+                        return false;
                 }
             }
             return true;
@@ -2030,34 +2051,38 @@ namespace CodeWalker.GameFiles
             }
 
             Vector3[] vertNormals = CalculateVertNormals();
-            VerticesShrunk = new Vector3[Vertices.Length];
+            var vertices = Vertices;
+            var verticesShrunk = new Vector3[vertices.Length];
+            var margin = Margin;
 
-            for (int i = 0; i < Vertices.Length; i++)
+            for (int i = 0; i < vertices.Length; i++)
             {
-                Vector3 normalShrunk = vertNormals[i] * -Margin;
-                VerticesShrunk[i] = Vertices[i] + normalShrunk;
+                Vector3 normalShrunk = vertNormals[i] * -margin;
+                verticesShrunk[i] = vertices[i] + normalShrunk;
             }
+            VerticesShrunk = verticesShrunk;
         }
         public Vector3[] CalculateVertNormals()
         {
             Vector3[] vertNormals = new Vector3[Vertices.Length];
 
-            for (int i = 0; i < Polygons.Length; i++)
+            var polygons = Polygons;
+            for (int i = 0; i < polygons.Length; i++)
             {
-                var tri = Polygons[i] as BoundPolygonTriangle;
-                if (tri == null) { continue; }
+                if (polygons[i] is not BoundPolygonTriangle tri)
+                    continue;
 
                 var p1 = tri.Vertex1;
                 var p2 = tri.Vertex2;
                 var p3 = tri.Vertex3;
                 var p1Local = p1 - p2;
                 var p3Local = p3 - p2;
-                var normal = Vector3.Cross(p1Local, p3Local);
+                Vector3.Cross(ref p1Local, ref p3Local, out var normal);
                 normal.Normalize();
 
-                vertNormals[tri.vertIndex1] += normal;
-                vertNormals[tri.vertIndex2] += normal;
-                vertNormals[tri.vertIndex3] += normal;
+                Vector3.Add(ref vertNormals[tri.vertIndex1], ref normal, out vertNormals[tri.vertIndex1]);
+                Vector3.Add(ref vertNormals[tri.vertIndex2], ref normal, out vertNormals[tri.vertIndex2]);
+                Vector3.Add(ref vertNormals[tri.vertIndex3], ref normal, out vertNormals[tri.vertIndex3]);
             }
 
             for (int i = 0; i < vertNormals.Length; i++)
@@ -2077,18 +2102,18 @@ namespace CodeWalker.GameFiles
             var max = new Vector3(float.MinValue);
             if (Vertices != null)
             {
-                foreach (var v in Vertices)
+                foreach (ref var v in Vertices.AsSpan())
                 {
-                    min = Vector3.Min(min, v);
-                    max = Vector3.Max(max, v);
+                    Vector3.Min(ref min, ref v, out min);
+                    Vector3.Max(ref max, ref v, out max);
                 }
             }
             if (VerticesShrunk != null)//this shouldn't be needed
             {
-                foreach (var v in VerticesShrunk)
+                foreach (ref var v in VerticesShrunk.AsSpan())
                 {
-                    min = Vector3.Min(min, v);
-                    max = Vector3.Max(max, v);
+                    Vector3.Min(ref min, ref v, out min);
+                    Vector3.Max(ref max, ref v, out max);
                 }
             }
             if (min.X == float.MaxValue) min = Vector3.Zero;
@@ -2100,6 +2125,19 @@ namespace CodeWalker.GameFiles
         public void CalculateQuantum()
         {
             Quantum = (BoxMax - BoxMin) * 0.5f / 32767.0f;
+
+            //vertices are stored relative to CenterGeom, which BuildBVH doesn't move when it replaces the box with
+            //the BVH bounds. So make sure every vertex fits in +-32767 quanta, or it gets clamped onto the edge.
+            var extent = Vector3.Zero;
+            if (Vertices != null)
+            {
+                foreach (var v in Vertices) extent = Vector3.Max(extent, v.Abs());
+            }
+            if (VerticesShrunk != null)
+            {
+                foreach (var v in VerticesShrunk) extent = Vector3.Max(extent, v.Abs());
+            }
+            Quantum = Vector3.Max(Quantum, extent / 32767.0f);
 
 
             //var min = new Vector3(float.MaxValue);
@@ -2176,11 +2214,11 @@ namespace CodeWalker.GameFiles
             var edgedict = new Dictionary<BoundEdgeRef, BoundEdge>();
             foreach (var poly in Polygons)
             {
-                if (poly is BoundPolygonTriangle btri)
+                if (poly is BoundPolygonTriangle { vertIndex1: var vi1, vertIndex2: var vi2, vertIndex3: var vi3} btri)
                 {
-                    var e1 = new BoundEdgeRef(btri.vertIndex1, btri.vertIndex2);
-                    var e2 = new BoundEdgeRef(btri.vertIndex2, btri.vertIndex3);
-                    var e3 = new BoundEdgeRef(btri.vertIndex3, btri.vertIndex1);
+                    var e1 = new BoundEdgeRef(vi1, vi2);
+                    var e2 = new BoundEdgeRef(vi2, vi3);
+                    var e3 = new BoundEdgeRef(vi3, vi1);
 
                     if (edgedict.TryGetValue(e1, out BoundEdge edge1))
                     {
@@ -2255,18 +2293,18 @@ namespace CodeWalker.GameFiles
             }
 
 
-            foreach (var poly in Polygons)
-            {
-                if (poly is BoundPolygonTriangle btri)
-                {
-                    if (btri.edgeIndex1 >= Polygons.Length)
-                    { } //just checking....
-                    if (btri.edgeIndex2 >= Polygons.Length)
-                    { }
-                    if (btri.edgeIndex3 >= Polygons.Length)
-                    { }
-                }
-            }
+            //foreach (var poly in Polygons)
+            //{
+            //    if (poly is BoundPolygonTriangle btri)
+            //    {
+            //        if (btri.edgeIndex1 >= Polygons.Length)
+            //        { } //just checking....
+            //        if (btri.edgeIndex2 >= Polygons.Length)
+            //        { }
+            //        if (btri.edgeIndex3 >= Polygons.Length)
+            //        { }
+            //    }
+            //}
 
         }
 
@@ -2504,12 +2542,9 @@ namespace CodeWalker.GameFiles
             return p;
         }
     }
-    [TC(typeof(EXP))] public class BoundBVH : BoundGeometry
+    [TC(typeof(EXP))] public sealed class BoundBVH : BoundGeometry
     {
-        public override long BlockLength
-        {
-            get { return 336; }
-        }
+        public override long BlockLength => 336;
 
         // structure data
         public ulong BvhPointer { get; set; }
@@ -2524,7 +2559,7 @@ namespace CodeWalker.GameFiles
         // reference data
         public BVH BVH { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -2563,7 +2598,7 @@ namespace CodeWalker.GameFiles
                 //this can happen in some ydr's for some reason
             }
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -2660,9 +2695,9 @@ namespace CodeWalker.GameFiles
                         var edgeIndex1 = ((ptri.edgeIndex1 >= 0) && (ptri.edgeIndex1 < itemlookup.Length)) ? itemlookup[ptri.edgeIndex1] : -1;
                         var edgeIndex2 = ((ptri.edgeIndex2 >= 0) && (ptri.edgeIndex2 < itemlookup.Length)) ? itemlookup[ptri.edgeIndex2] : -1;
                         var edgeIndex3 = ((ptri.edgeIndex3 >= 0) && (ptri.edgeIndex3 < itemlookup.Length)) ? itemlookup[ptri.edgeIndex3] : -1;
-                        ptri.SetEdgeIndex(1, edgeIndex1);
-                        ptri.SetEdgeIndex(2, edgeIndex2);
-                        ptri.SetEdgeIndex(3, edgeIndex3);
+                        ptri.SetEdgeIndex(0, edgeIndex1);
+                        ptri.SetEdgeIndex(1, edgeIndex2);
+                        ptri.SetEdgeIndex(2, edgeIndex3);
                     }
                 }
             }
@@ -2817,13 +2852,15 @@ namespace CodeWalker.GameFiles
             return res;
         }
 
-    }
-    [TC(typeof(EXP))] public class BoundComposite : Bounds
-    {
-        public override long BlockLength
+        public override string ToString()
         {
-            get { return 176; }
+            return $"BoundBVH: {VerticesCount} verts, {Polygons?.Length.ToString() ?? "null"} polygons";
         }
+
+    }
+    [TC(typeof(EXP))] public sealed class BoundComposite : Bounds
+    {
+        public override long BlockLength => 176;
 
         // structure data
         public ulong ChildrenPointer { get; set; }
@@ -2855,7 +2892,7 @@ namespace CodeWalker.GameFiles
         private ResourceSystemStructBlock<BoundCompositeChildrenFlags> ChildrenFlags2Block = null;
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -2993,7 +3030,7 @@ namespace CodeWalker.GameFiles
             //{ }//some props ydr's
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3479,7 +3516,7 @@ namespace CodeWalker.GameFiles
             return Type.ToString();
         }
     }
-    [TC(typeof(EXP))] public class BoundPolygonTriangle : BoundPolygon
+    [TC(typeof(EXP))] public sealed class BoundPolygonTriangle : BoundPolygon
     {
         public float triArea { get; set; }
         public ushort triIndex1 { get; set; }
@@ -3738,7 +3775,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + ": " + vertIndex1.ToString() + ", " + vertIndex2.ToString() + ", " + vertIndex3.ToString();
         }
     }
-    [TC(typeof(EXP))] public class BoundPolygonSphere : BoundPolygon
+    [TC(typeof(EXP))] public sealed class BoundPolygonSphere : BoundPolygon
     {
         public ushort sphereType { get; set; }
         public ushort sphereIndex { get; set; }
@@ -3854,7 +3891,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + ": " + sphereIndex.ToString() + ", " + sphereRadius.ToString();
         }
     }
-    [TC(typeof(EXP))] public class BoundPolygonCapsule : BoundPolygon
+    [TC(typeof(EXP))] public sealed class BoundPolygonCapsule : BoundPolygon
     {
         public ushort capsuleType { get; set; }
         public ushort capsuleIndex1 { get; set; }
@@ -4026,7 +4063,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + ": " + capsuleIndex1.ToString() + ", " + capsuleIndex2.ToString() + ", " + capsuleRadius.ToString();
         }
     }
-    [TC(typeof(EXP))] public class BoundPolygonBox : BoundPolygon
+    [TC(typeof(EXP))] public sealed class BoundPolygonBox : BoundPolygon
     {
         public uint boxType { get; set; }
         public short boxIndex1 { get; set; }
@@ -4229,7 +4266,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + ": " + boxIndex1.ToString() + ", " + boxIndex2.ToString() + ", " + boxIndex3.ToString() + ", " + boxIndex4.ToString();
         }
     }
-    [TC(typeof(EXP))] public class BoundPolygonCylinder : BoundPolygon
+    [TC(typeof(EXP))] public sealed class BoundPolygonCylinder : BoundPolygon
     {
         public ushort cylinderType { get; set; }
         public ushort cylinderIndex1 { get; set; }
@@ -4414,7 +4451,7 @@ namespace CodeWalker.GameFiles
             Vertex2 = Math.Max(i1, i2);
         }
     }
-    [TC(typeof(EXP))] public class BoundEdge //convenience class for updating edge indices
+    [TC(typeof(EXP))] public sealed class BoundEdge //convenience class for updating edge indices
     {
         public BoundPolygonTriangle Triangle1 { get; set; }
         public BoundPolygonTriangle Triangle2 { get; set; }
@@ -4495,7 +4532,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class BoundGeomOctants : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class BoundGeomOctants : ResourceSystemBlock
     {
         public uint[] Counts { get; set; } = new uint[8];
         public uint[][] Items { get; private set; } = new uint[8][];
@@ -4514,9 +4551,9 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
-            if ((parameters?.Length ?? 0) < 1)
+            if (parameters.Length < 1)
             { return; } //shouldn't happen!
 
             ulong ptr = (ulong)parameters[0]; //pointer array pointer
@@ -4549,7 +4586,7 @@ namespace CodeWalker.GameFiles
             //    { }//no hit
             //}
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             var ptr = writer.Position + 96;
             for (int i = 0; i < 8; i++)
@@ -4628,20 +4665,14 @@ namespace CodeWalker.GameFiles
     {
         public EBoundCompositeFlags Flags1 { get; set; }
         public EBoundCompositeFlags Flags2 { get; set; }
-        public override string ToString()
-        {
-            return Flags1.ToString() + ", " + Flags2.ToString();
-        }
+        public override string ToString() => $"{Flags1}, {Flags2}";
     }
 
 
 
-    [TC(typeof(EXP))] public class BVH : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class BVH : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 128; }
-        }
+        public override long BlockLength => 128;
 
         // structure data
         public ResourceSimpleList64b_s<BVHNode_s> Nodes { get; set; }
@@ -4659,7 +4690,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Nodes = reader.ReadBlock<ResourceSimpleList64b_s<BVHNode_s>>();
@@ -4678,7 +4709,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
 
             // write structure data
@@ -4700,18 +4731,17 @@ namespace CodeWalker.GameFiles
         /// </summary>
         public override IResourceBlock[] GetReferences()
         {
-            var list = new List<IResourceBlock>();
             //if (Nodes != null) list.Add(Nodes);
             //if (Trees != null) list.Add(Trees);
-            return list.ToArray();
+            return [];
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override (long, IResourceBlock)[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x0, Nodes),
-                new Tuple<long, IResourceBlock>(0x70, Trees)
-            };
+            return [
+                (0x0, Nodes),
+                (0x70, Trees)
+            ];
         }
     }
     [TC(typeof(EXP))] public struct BVHTreeInfo_s
@@ -4770,7 +4800,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class BVHBuilder
+    public sealed class BVHBuilder
     {
         public static int MaxNodeItemCount = 4; //item threshold: 1 for composites, 4 for geometries
         public static int MaxTreeNodeCount = 127; //max number of nodes found in any tree
@@ -4892,7 +4922,7 @@ namespace CodeWalker.GameFiles
         }
 
     }
-    public class BVHBuilderNode
+    public sealed class BVHBuilderNode
     {
         public List<BVHBuilderNode> Children;
         public List<BVHBuilderItem> Items;
@@ -5123,7 +5153,7 @@ namespace CodeWalker.GameFiles
             return cstr + ", " + istr;
         }
     }
-    public class BVHBuilderItem
+    public sealed class BVHBuilderItem
     {
         public Vector3 Min;
         public Vector3 Max;
@@ -5275,7 +5305,7 @@ namespace CodeWalker.GameFiles
             return new BoundsMaterialType() { Index = b };
         }
     }
-    [TC(typeof(EXP))] public class BoundsMaterialData
+    [TC(typeof(EXP))] public sealed class BoundsMaterialData
     {
         public string Name { get; set; }
         public string Filter { get; set; }

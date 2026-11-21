@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -9,7 +9,7 @@ using System.Xml;
 
 namespace CodeWalker.World
 {
-    public class Timecycle
+    public sealed class Timecycle
     {
         public volatile bool Inited = false;
 
@@ -104,7 +104,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class TimecycleSample
+    public sealed class TimecycleSample
     {
         public string name { get; set; }
         public float hour { get; set; }

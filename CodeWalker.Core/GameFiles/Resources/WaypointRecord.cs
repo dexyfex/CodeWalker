@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +9,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
 
-    public class WaypointRecordList : ResourceFileBase
+    public sealed class WaypointRecordList : ResourceFileBase
     {
         public override long BlockLength => 0x30;
 
@@ -23,7 +23,7 @@ namespace CodeWalker.GameFiles
 
         public ResourceSimpleArray<WaypointRecordEntry> Entries;
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -40,7 +40,7 @@ namespace CodeWalker.GameFiles
                 this.EntriesCount
             );
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -122,7 +122,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class WaypointRecordEntry : ResourceSystemBlock
+    public sealed class WaypointRecordEntry : ResourceSystemBlock
     {
         public override long BlockLength => 20;
 
@@ -132,7 +132,7 @@ namespace CodeWalker.GameFiles
         public ushort Unk2;
         public ushort Unk3;
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Position = reader.ReadVector3();
@@ -141,7 +141,7 @@ namespace CodeWalker.GameFiles
             this.Unk2 = reader.ReadUInt16();
             this.Unk3 = reader.ReadUInt16();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.Position);

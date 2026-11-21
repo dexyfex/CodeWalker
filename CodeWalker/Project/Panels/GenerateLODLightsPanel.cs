@@ -1,12 +1,7 @@
 ﻿using CodeWalker.GameFiles;
-using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -15,7 +10,10 @@ namespace CodeWalker.Project.Panels
 {
     public partial class GenerateLODLightsPanel : ProjectPanel
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectForm ProjectForm { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectFile CurrentProjectFile { get; set; }
 
 
@@ -90,7 +88,7 @@ namespace CodeWalker.Project.Panels
 
             var pname = NameTextBox.Text;
 
-            Task.Run(() =>
+            Task.Run(async () =>
             {
 
                 var lights = new List<Light>();
@@ -103,12 +101,14 @@ namespace CodeWalker.Project.Panels
                         if (ent.Archetype == null) continue;
 
                         bool waiting = false;
-                        var dwbl = gameFileCache.TryGetDrawable(ent.Archetype, out waiting);
+                        DrawableBase dwbl = null;
+
+                        (dwbl, waiting) = await gameFileCache.TryGetDrawableAsync(ent.Archetype);
                         while (waiting)
                         {
-                            dwbl = gameFileCache.TryGetDrawable(ent.Archetype, out waiting);
+                            (dwbl, waiting) = await gameFileCache.TryGetDrawableAsync(ent.Archetype);
+
                             UpdateStatus("Waiting for " + ent.Archetype.AssetName + " to load...");
-                            Thread.Sleep(20);
                         }
                         UpdateStatus("Adding lights from " + ent.Archetype.Name + "...");
                         if (dwbl != null)
@@ -166,7 +166,10 @@ namespace CodeWalker.Project.Panels
                                     light.hash = h;
                                     light.coneInnerAngle = inner;
                                     light.coneOuterAngleOrCapExt = outer;
-                                    light.coronaIntensity = (byte)(la.CoronaIntensity * 6);
+                                    if (la.CoronaSize != 0)
+                                    {
+                                        light.coronaIntensity = (byte)(la.CoronaIntensity * 6);
+                                    }
                                     light.isStreetLight = isStreetLight;
                                     lights.Add(light);
 
@@ -264,12 +267,10 @@ namespace CodeWalker.Project.Panels
                 lodymap._CMapData.name = JenkHash.GenHash(lodname);
                 lodymap.RpfFileEntry = new RpfResourceFileEntry();
                 lodymap.RpfFileEntry.Name = lodname + ".ymap";
-                lodymap.RpfFileEntry.NameLower = lodname + ".ymap";
                 distymap.Name = distname;
                 distymap._CMapData.name = JenkHash.GenHash(distname);
                 distymap.RpfFileEntry = new RpfResourceFileEntry();
                 distymap.RpfFileEntry.Name = distname + ".ymap";
-                distymap.RpfFileEntry.NameLower = distname + ".ymap";
 
                 lodymap._CMapData.parent = distymap._CMapData.name;
                 lodymap.Loaded = true;

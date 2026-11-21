@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -6,7 +6,7 @@ using System.Text;
 
 namespace CodeWalker.World
 {
-    public class Watermaps : BasePathData
+    public sealed class Watermaps : BasePathData
     {
         public volatile bool Inited = false;
         public GameFileCache GameFileCache;

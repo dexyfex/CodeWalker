@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -10,10 +10,11 @@ using System.Xml;
 
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
+using CodeWalker.Core.GameFiles.Utils;
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))] public class CarColsFile : GameFile, PackedFile
+    [TC(typeof(EXP))] public sealed class CarColsFile : GameFile, PackedFile
     {
         public PsoFile Pso { get; set; }
         public string Xml { get; set; }
@@ -47,7 +48,7 @@ namespace CodeWalker.GameFiles
                 Xml = TextUtil.GetUTF8Text(data);
             }
 
-            XmlDocument xdoc = new XmlDocument();
+            XmlDocument xdoc = new XmlDocument(XmlUtils.NameTable);
             if (!string.IsNullOrEmpty(Xml))
             {
                 try
@@ -77,7 +78,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class CVehicleModelInfoVarGlobal
+    [TC(typeof(EXP))] public sealed class CVehicleModelInfoVarGlobal
     {
         public CVehicleModelInfoVarGlobal_465922034 VehiclePlates { get; set; }
         public CVehicleModelColor[] Colors { get; set; }
@@ -233,7 +234,7 @@ namespace CodeWalker.GameFiles
 
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModelInfoVarGlobal_465922034 //VehiclePlates
+    [TC(typeof(EXP))] public sealed class CVehicleModelInfoVarGlobal_465922034 //VehiclePlates
     {
         public CVehicleModelInfoVarGlobal_3027500557[] Textures { get; set; }
         public int DefaultTexureIndex { get; set; }
@@ -271,7 +272,7 @@ namespace CodeWalker.GameFiles
             return (Textures?.Length ?? 0).ToString() + " Textures";
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModelInfoVarGlobal_3027500557 //VehiclePlates Texture
+    [TC(typeof(EXP))] public sealed class CVehicleModelInfoVarGlobal_3027500557 //VehiclePlates Texture
     {
         public MetaHash TextureSetName { get; set; }
         public MetaHash DiffuseMapName { get; set; }
@@ -301,7 +302,7 @@ namespace CodeWalker.GameFiles
             return TextureSetName.ToString() + ", " + DiffuseMapName.ToString() + ", " + NormalMapName.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModelColor
+    [TC(typeof(EXP))] public sealed class CVehicleModelColor
     {
         public uint color { get; set; }
         public CVehicleModelColor_360458334 metallicID { get; set; }
@@ -327,7 +328,7 @@ namespace CodeWalker.GameFiles
             return colorName;
         }
     }
-    [TC(typeof(EXP))] public class CVehicleMetallicSetting
+    [TC(typeof(EXP))] public sealed class CVehicleMetallicSetting
     {
         public float specInt { get; set; }
         public float specFalloff { get; set; }
@@ -344,7 +345,7 @@ namespace CodeWalker.GameFiles
             return specInt.ToString() + ", " + specFalloff.ToString() + ", " + specFresnel.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CVehicleWindowColor
+    [TC(typeof(EXP))] public sealed class CVehicleWindowColor
     {
         public uint color { get; set; }
         public MetaHash name { get; set; }
@@ -359,7 +360,7 @@ namespace CodeWalker.GameFiles
             return name.ToString();
         }
     }
-    [TC(typeof(EXP))] public class vehicleLightSettings
+    [TC(typeof(EXP))] public sealed class vehicleLightSettings
     {
         public byte id { get; set; }
         public vehicleLight indicator { get; set; }
@@ -435,7 +436,7 @@ namespace CodeWalker.GameFiles
             return id.ToString() + ": " + name;
         }
     }
-    [TC(typeof(EXP))] public class vehicleLight
+    [TC(typeof(EXP))] public sealed class vehicleLight
     {
         public float intensity { get; set; }
         public float falloffMax { get; set; }
@@ -460,7 +461,7 @@ namespace CodeWalker.GameFiles
             mirrorTexture = Xml.GetChildBoolAttribute(node, "mirrorTexture", "value");
         }
     }
-    [TC(typeof(EXP))] public class vehicleCorona
+    [TC(typeof(EXP))] public sealed class vehicleCorona
     {
         public float size { get; set; }
         public float size_far { get; set; }
@@ -493,7 +494,7 @@ namespace CodeWalker.GameFiles
             pullCoronaIn = Xml.GetChildBoolAttribute(node, "pullCoronaIn", "value");
         }
     }
-    [TC(typeof(EXP))] public class sirenSettings
+    [TC(typeof(EXP))] public sealed class sirenSettings
     {
         public byte id { get; set; }
         public string name { get; set; }
@@ -574,7 +575,7 @@ namespace CodeWalker.GameFiles
             return id.ToString() + ": " + name;
         }
     }
-    [TC(typeof(EXP))] public class sirenSettings_188820339
+    [TC(typeof(EXP))] public sealed class sirenSettings_188820339
     {
         public uint sequencer { get; set; }
 
@@ -583,7 +584,7 @@ namespace CodeWalker.GameFiles
             sequencer = Xml.GetChildUIntAttribute(node, "sequencer", "value");
         }
     }
-    [TC(typeof(EXP))] public class sirenLight
+    [TC(typeof(EXP))] public sealed class sirenLight
     {
         public sirenLight_1356743507 rotation { get; set; }
         public sirenLight_1356743507 flashiness { get; set; }
@@ -630,7 +631,7 @@ namespace CodeWalker.GameFiles
 
         }
     }
-    [TC(typeof(EXP))] public class sirenLight_1356743507
+    [TC(typeof(EXP))] public sealed class sirenLight_1356743507
     {
         public float delta { get; set; }
         public float start { get; set; }
@@ -651,7 +652,7 @@ namespace CodeWalker.GameFiles
             syncToBpm = Xml.GetChildBoolAttribute(node, "syncToBpm", "value");
         }
     }
-    [TC(typeof(EXP))] public class sirenCorona
+    [TC(typeof(EXP))] public sealed class sirenCorona
     {
         public float intensity { get; set; }
         public float size { get; set; }
@@ -666,7 +667,7 @@ namespace CodeWalker.GameFiles
             faceCamera = Xml.GetChildBoolAttribute(node, "faceCamera", "value");
         }
     }
-    [TC(typeof(EXP))] public class CVehicleKit
+    [TC(typeof(EXP))] public sealed class CVehicleKit
     {
         public MetaHash kitName { get; set; }
         public ushort id { get; set; }
@@ -770,7 +771,7 @@ namespace CodeWalker.GameFiles
             return id.ToString() + ": " + kitName.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModVisible
+    [TC(typeof(EXP))] public sealed class CVehicleModVisible
     {
         public MetaHash modelName { get; set; }
         public string modShopLabel { get; set; }
@@ -845,7 +846,7 @@ namespace CodeWalker.GameFiles
             return modelName.ToString() + ": " + modShopLabel + ": " + type.ToString() + ": " + bone.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModLink
+    [TC(typeof(EXP))] public sealed class CVehicleModLink
     {
         public MetaHash modelName { get; set; }
         public CVehicleMod_3635907608 bone { get; set; }
@@ -863,7 +864,7 @@ namespace CodeWalker.GameFiles
             return modelName.ToString() + ": " + bone.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModStat
+    [TC(typeof(EXP))] public sealed class CVehicleModStat
     {
         public MetaHash identifier { get; set; }
         public uint modifier { get; set; }
@@ -884,7 +885,7 @@ namespace CodeWalker.GameFiles
             return identifier.ToString() + ": " + type.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CVehicleKit_427606548
+    [TC(typeof(EXP))] public sealed class CVehicleKit_427606548
     {
         public eVehicleModType slot { get; set; }
         public string name { get; set; }
@@ -899,7 +900,7 @@ namespace CodeWalker.GameFiles
             return name + ": " + slot.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CVehicleWheel
+    [TC(typeof(EXP))] public sealed class CVehicleWheel
     {
         public MetaHash wheelName { get; set; }
         public MetaHash wheelVariation { get; set; }
@@ -920,7 +921,7 @@ namespace CodeWalker.GameFiles
             return wheelName.ToString() + ": " + wheelVariation.ToString() + ": " + modShopLabel;
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModelInfoVarGlobal_3062246906 //GlobalVariationData
+    [TC(typeof(EXP))] public sealed class CVehicleModelInfoVarGlobal_3062246906 //GlobalVariationData
     {
         public uint xenonLightColor { get; set; }
         public uint xenonCoronaColor { get; set; }
@@ -935,7 +936,7 @@ namespace CodeWalker.GameFiles
             xenonCoronaIntensityModifier = Xml.GetChildFloatAttribute(node, "xenonCoronaIntensityModifier", "value");
         }
     }
-    [TC(typeof(EXP))] public class CVehicleXenonLightColor
+    [TC(typeof(EXP))] public sealed class CVehicleXenonLightColor
     {
         public uint lightColor { get; set; }
         public uint coronaColor { get; set; }

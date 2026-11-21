@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -10,7 +10,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YptFile : GameFile, PackedFile
+    public sealed class YptFile : GameFile, PackedFile
     {
         public ParticleEffectsList PtfxList { get; set; }
 
@@ -21,7 +21,7 @@ namespace CodeWalker.GameFiles
 
         public string ErrorMessage { get; set; }
 
-#if DEBUG
+#if RESOURCE_ANALYZER
         public ResourceAnalyzer Analyzer { get; set; }
 #endif
 
@@ -32,6 +32,14 @@ namespace CodeWalker.GameFiles
         {
         }
 
+        public void Load(byte[] data)
+        {
+            //direct load from a raw, compressed ypt file
+
+            RpfFile.LoadResourceFile(this, data, (uint)GetVersion(RpfManager.IsGen9));
+
+            Loaded = true;
+        }
         public void Load(byte[] data, RpfFileEntry entry)
         {
             Name = entry.Name;
@@ -45,6 +53,20 @@ namespace CodeWalker.GameFiles
             }
 
             ResourceDataReader rd = new ResourceDataReader(resentry, data);
+
+            if (rd.IsGen9)
+            {
+                switch (resentry.Version)
+                {
+                    case 71:
+                        break;
+                    case 68:
+                        rd.IsGen9 = false;
+                        break;
+                    default:
+                        break;
+                }
+            }
 
             //MemoryUsage = 0;
 
@@ -63,7 +85,7 @@ namespace CodeWalker.GameFiles
             BuildDrawableDict();
             BuildParticleDict();
 
-#if DEBUG
+#if RESOURCE_ANALYZER
             Analyzer = new ResourceAnalyzer(rd);
 #endif
 
@@ -74,9 +96,28 @@ namespace CodeWalker.GameFiles
 
         public byte[] Save()
         {
-            byte[] data = ResourceBuilder.Build(PtfxList, 68); //ypt is type/version 68...
+            var drawables = PtfxList?.DrawableDictionary?.Drawables?.data_items;
+            var gen9 = RpfManager.IsGen9;
+            if (gen9)
+            {
+                PtfxList?.TextureDictionary?.EnsureGen9();
+                if (drawables != null)
+                {
+                    foreach (var drawable in drawables)
+                    {
+                        drawable?.EnsureGen9();
+                    }
+                }
+            }
+
+            byte[] data = ResourceBuilder.Build(PtfxList, GetVersion(gen9), true, gen9);
 
             return data;
+        }
+
+        public int GetVersion(bool gen9)
+        {
+            return gen9 ? 71 : 68;
         }
 
 
@@ -149,7 +190,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class YptXml : MetaXmlBase
+    public sealed class YptXml : MetaXmlBase
     {
 
         public static string GetXml(YptFile ypt, string outputFolder = "")
@@ -167,7 +208,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlYpt
+    public sealed class XmlYpt
     {
 
         public static YptFile GetYpt(string xml, string inputFolder = "")

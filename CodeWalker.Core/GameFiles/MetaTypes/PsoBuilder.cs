@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.GameFiles
 {
-    public class PsoBuilder
+    public sealed class PsoBuilder
     {
 
 
@@ -44,7 +44,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public PsoBuilderPointer AddItem<T>(MetaName type, T item) where T : struct
+        public PsoBuilderPointer AddItem<T>(MetaName type, T item) where T : unmanaged
         {
             byte[] data = MetaTypes.ConvertToBytes(item);
             return AddItem(type, data);
@@ -69,7 +69,7 @@ namespace CodeWalker.GameFiles
             return r;
         }
 
-        public PsoBuilderPointer AddItemArray<T>(MetaName type, T[] items) where T : struct
+        public PsoBuilderPointer AddItemArray<T>(MetaName type, T[] items) where T : unmanaged
         {
             byte[] data = MetaTypes.ConvertArrayToBytes(items);
             return AddItemArray(type, data, items.Length);
@@ -98,7 +98,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        public PsoPOINTER AddItemPtr<T>(MetaName type, T item) where T : struct //helper method for AddItem<T>
+        public PsoPOINTER AddItemPtr<T>(MetaName type, T item) where T : unmanaged //helper method for AddItem<T>
         {
             var ptr = AddItem(type, item);
             return new PsoPOINTER(ptr.BlockID, ptr.Offset);
@@ -110,7 +110,7 @@ namespace CodeWalker.GameFiles
             return new PsoPOINTER(ptr.BlockID, ptr.Offset);
         }
 
-        public Array_Structure AddItemArrayPtr<T>(MetaName type, T[] items) where T : struct //helper method for AddItemArray<T>
+        public Array_Structure AddItemArrayPtr<T>(MetaName type, T[] items) where T : unmanaged //helper method for AddItemArray<T>
         {
             if ((items == null) || (items.Length == 0)) return new Array_Structure();
             var ptr = AddItemArray(type, items);
@@ -439,7 +439,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class PsoBuilderBlock
+    public sealed class PsoBuilderBlock
     {
         public MetaName StructureNameHash { get; set; }
         public List<byte[]> Items { get; set; } = new List<byte[]>();

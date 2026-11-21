@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -10,21 +11,32 @@ namespace CodeWalker.GameFiles
 
     public static class MetaNames
     {
+        public static Dictionary<uint, string> Names = new Dictionary<uint, string>();
+
         public static bool TryGetString(uint h, out string str)
         {
-            if (Enum.IsDefined(typeof(MetaName), h))
+            ref var value = ref CollectionsMarshal.GetValueRefOrAddDefault(Names, h, out bool exists);
+            if (exists)
+            {
+                str = value;
+                return str is not null;
+            }
+
+            if (Enum.IsDefined((MetaName)h))
             {
                 str = ((MetaName)h).ToString();
-                if (str.StartsWith("@")) str = str.Substring(1); //mainly to handle the @null entry
+                if (str.StartsWith('@')) str = str.Substring(1); //mainly to handle the @null entry
+                value = str;
                 return true;
             }
+            value = null;
             str = null;
             return false;
         }
     }
 
     
-    public class MetaNamesUtil
+    public sealed class MetaNamesUtil
     {
 
 
@@ -2291,6 +2303,8 @@ namespace CodeWalker.GameFiles
         _vecvehcollb = 4034110113,
         _vecvehcollm = 4084115603,
         _vecvehcollr = 2902956998,
+        //radius = 1337695475,
+        //Softness = 187712958, //softness is already in the list, used by types other than shaders!
         acceleration_delta = 4042077187,
         accumulationbuffersampler0 = 8230410,
         accumulationbuffersampler1 = 272905623,
@@ -2316,9 +2330,11 @@ namespace CodeWalker.GameFiles
         adapttime = 1514540018,
         airresist = 1208302886,
         alphaadjust = 1287606900,
+        alphaclampnormal = 929789562,
         alphamaskmapsampler = 1705051233,
         alpharange = 1331056747,
         alphascale = 931055822,
+        alphascalenormal = 2215041894,
         alphatest = 950204405,
         alphatestvalue = 3310830370,
         altremap = 285573515,
@@ -2536,6 +2552,7 @@ namespace CodeWalker.GameFiles
         depthbuffer2_sampler = 720934291,
         depthbuffersamp = 2492728818,
         depthbuffersampler = 3497598060,
+        depthbuffertex = 2391072543,
         depthmappointsampler = 4215380418,
         depthmapsampler = 847477652,
         depthmaptexsampler = 2784473838,
@@ -2562,6 +2579,7 @@ namespace CodeWalker.GameFiles
         detailuvscale = 3418497265,
         diffuse2specmod = 1788442252,
         diffusecol = 1517692383,
+        diffusecolor2 = 3234004556,
         diffuseextrasampler = 58635929,
         diffusehfsampler = 2946270081,
         diffusemod = 1685953011,
@@ -2586,12 +2604,12 @@ namespace CodeWalker.GameFiles
         directionalmotionbluriterparams = 2777949533,
         directionalmotionblurlength = 544111294,
         directionalmotionblurparams = 3408424243,
+        dirtbumpsampler = 3157820509,//thanks CP  //(was DirtBumpSampler but fixed casing -dexy)
         dirtcolor = 1146381126,
         dirtdecalmask = 1050016400,
         dirtlevel = 47191856,
         dirtlevelmod = 3961814809,
         dirtsampler = 2124031998,
-        DirtBumpSampler = 3157820509,//thanks CP
         diskbrakeglow = 1035405954,
         displparams = 1163050293,
         distancemapsampler = 1616890976,
@@ -2696,6 +2714,8 @@ namespace CodeWalker.GameFiles
         foliagebranchbendstiffnessadjust = 3429332683,
         fontnormalsampler = 3140496408,
         fontnormalscale = 91417371,
+        fontoutlinecolor = 2978483003,
+        fontoutlineminmaxdepthenabled = 1517263459,
         fontsampler = 2048139100,
         fonttexture = 3394800319,
         fourplanedof = 2764191939,
@@ -3192,11 +3212,13 @@ namespace CodeWalker.GameFiles
         matdiffusecolor = 408880252,
         matdiffusecolor2 = 1577977996,
         matdiffusecolortint = 99676333,
+        matdiffusespecularrampenabled = 3685162956,
         materialdiffuse = 424198508,
         materialidsampler = 892830080,
         materialwetnessmultiplier = 3170143313,
         matgrasstransform = 72771513,
         matmaterialcolorscale = 2492093682,
+        matwheelprevworldviewproj0 = 3846821405,
         matwheeltransform = 2829072482,
         matwheelworld = 3178367768,
         matwheelworldviewproj = 2078334811,
@@ -3359,7 +3381,6 @@ namespace CodeWalker.GameFiles
         radialfadearea = 3417034203,
         radialfadetime = 820208297,
         radialwaveparam = 4020440334,
-        //radius = 1337695475,
         rainnormalcontrols = 2413728713,
         rainnormalsampler = 205121072,
         rawinstancebuffer = 2533822745,
@@ -3406,10 +3427,10 @@ namespace CodeWalker.GameFiles
         sampfiltered = 200703167,
         sampleangle = 1030071922,
         samplescale = 65527032,
-        Scale_ = 116180525,
-        scale_ = 3279249823,
         Scale = 1018839014,
         scale = 1342385372,
+        Scale_ = 116180525,
+        scale_ = 3279249823,
         scalein = 1489667163,
         scalerlum = 1241172112,
         scanlinefilterparams = 3994711222,
@@ -3459,7 +3480,6 @@ namespace CodeWalker.GameFiles
         snowsampler0 = 43291740,
         snowsampler1 = 296170113,
         soakframeinfo = 2322806119,
-        //Softness = 187712958, //softness is already in the list, used by types other than shaders!
         source = 572563616,
         specdesaturateexponent = 3019471088,
         specdesaturateintensity = 716647240,
@@ -3477,6 +3497,7 @@ namespace CodeWalker.GameFiles
         specsampler_layer01 = 2048257998,
         specsampler_layer23 = 3596135066,
         spectextileuv = 1430901041,
+        specular = 2717254793,
         specular2color = 685871723,
         specular2color_dirlerp = 2732605880,
         specular2colorintensity = 3929351910,
@@ -3501,6 +3522,7 @@ namespace CodeWalker.GameFiles
         specularintensity = 2841625909,
         specularintensitymult = 4095226703,
         specularintensitymultspecmap = 1058366663,
+        specularmapintensitymask = 2463830523,
         specularnoisemapuvscalefactor = 3472765508,
         specularpower = 2313518026,
         speedconstants = 4031543803,
@@ -3720,6 +3742,7 @@ namespace CodeWalker.GameFiles
         zoomfocusdistance = 2687037299,
         zshift = 2743864906,
         zshiftscale = 273550094,
+
 
 
 
@@ -5339,6 +5362,7 @@ namespace CodeWalker.GameFiles
         CustomSettings = 2827051945,
         CutsceneBlendSpringConstant = 777008740,
         CutsceneBlendSpringDampingRatio = 2366444870,
+        CutsceneBlendToVehicleLighting = 0xB8336AF5,
         CycleTargetAngularLimit = 1394170274,
         CycleTargetAngularLimitMelee = 3789965859,
         DEFAULT_TASK_DATA_FILE = 2701401283,
@@ -9605,6 +9629,11 @@ namespace CodeWalker.GameFiles
         vDirection = 3788713491,
         vExtraRoomPos = 1493683017,
         vHaltFrequency = 220202594,
+        VisibleToScript = 4076986677,
+        @event = 2915749078,
+        Shove = 0xEB17960E,
+        Handcuff = 0xC5C4CAC3,
+        Interruptible = 0x550A14CF,
         vOffset = 281069076,
         vPosition = 1835178760,
         vRotation = 330442780,
@@ -9932,6 +9961,7 @@ namespace CodeWalker.GameFiles
         lightType = 482065968,
         groupId = 2501631252,
         cullingPlane = 1689591312,
+        padding0 = 1941482115,
         padding1 = 3180641850,
         padding2 = 2346113727,
         padding3 = 3521603295,
@@ -18720,6 +18750,8 @@ namespace CodeWalker.GameFiles
         attachments = 2740828529,
         audFootstepEventTuning = 2212433529,
         audio = 3087821544,
+        LoopingAudio = 0xA31D8F23,
+        Facial = 0x511E56C2,
         audioNameHash = 890352393,
         automatic = 1960029243,
         availableInSP = 2865078620,
@@ -20649,5 +20681,28 @@ namespace CodeWalker.GameFiles
         MinVehVelMagForBicycleSideSwipeCNC = 4160452608,
         bUseAmmoCaching = 1408872353,
         CrimeInfosArcadeCNC = 2698893089,
+
+
+        //scenario flags
+        ChooseModelFromDriversWhenAttachedToVehicle = 3369967320,
+        DontActivateRagdollForCollisionWithAnyPedImpact = 2836407593,
+        DontActivateRagdollForCollisionWithPlayerRagdollImpact = 1121167016,
+        DontSpawnWithHighWantedLevel = 4012275818,
+        DrivingVehicleScenario = 231600990,
+        IgnoreCreationZones = 556209950,
+        IgnoredByCars = 1483007959,
+        OnlySpawnWithHighWantedLevel = 1458403396,
+        QuitWithNoProp = 2247205221,
+        UseLastTypeUsageTimer = 3219390705,
+        BlockNonTempEvents = 2186016405,
+        DisableSpeaking = 2031098696,
+        DontSpawnOnConcealedPlayerMachines = 1244505495,
+        PermanentlyDisablePedImpacts = 2531768524,
+        AlwaysAttachToWorld = 1216274607,
+        AllowPlayerIgnoreSpawnRestrictions = 889046320,
+        CheckForObstructionEvenInClusters = 676804087,
+        IgnoreShockingPlayerRunOverEvent = 3954306790,
+        ForceWantedLevelWhenKilled = 3646964027,
+
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -122,7 +122,7 @@ namespace CodeWalker
     /// <summary>
     /// Reads FBX nodes from a text stream
     /// </summary>
-    public class FbxAsciiReader
+    public sealed class FbxAsciiReader
     {
         private readonly Stream stream;
         private readonly FbxErrorLevel errorLevel;
@@ -223,7 +223,7 @@ namespace CodeWalker
         }
 
         // Token to mark the end of the stream
-        class EndOfStream
+        sealed class EndOfStream
         {
             public override string ToString()
             {
@@ -233,7 +233,7 @@ namespace CodeWalker
 
         // Wrapper around a string to mark it as an identifier
         // (as opposed to a string literal)
-        class Identifier
+        sealed class Identifier
         {
             public readonly string String;
 
@@ -655,7 +655,7 @@ namespace CodeWalker
     /// <summary>
     /// Writes an FBX document in a text format
     /// </summary>
-    public class FbxAsciiWriter
+    public sealed class FbxAsciiWriter
     {
         private readonly Stream stream;
 
@@ -1030,7 +1030,7 @@ namespace CodeWalker
     /// <summary>
     /// Reads FBX nodes from a binary stream
     /// </summary>
-    public class FbxBinaryReader : FbxBinary
+    public sealed class FbxBinaryReader : FbxBinary
     {
         private readonly BinaryReader stream;
         private readonly FbxErrorLevel errorLevel;
@@ -1282,7 +1282,7 @@ namespace CodeWalker
     /// <summary>
     /// Writes an FBX document to a binary stream
     /// </summary>
-    public class FbxBinaryWriter : FbxBinary
+    public sealed class FbxBinaryWriter : FbxBinary
     {
         private readonly Stream output;
         private readonly MemoryStream memory;
@@ -1523,7 +1523,7 @@ namespace CodeWalker
     /// <summary>
     /// A top-level FBX node
     /// </summary>
-    public class FbxDocument : FbxNodeList
+    public sealed class FbxDocument : FbxNodeList
     {
         /// <summary>
         /// Describes the format and data of the document
@@ -1602,7 +1602,7 @@ namespace CodeWalker
     /// <summary>
     /// An error with the FBX data input
     /// </summary>
-    public class FbxException : Exception
+    public sealed class FbxException : Exception
     {
         /// <summary>
         /// An error at a binary stream offset
@@ -1640,7 +1640,7 @@ namespace CodeWalker
     /// <summary>
     /// Represents a node in an FBX file
     /// </summary>
-    public class FbxNode : FbxNodeList
+    public sealed class FbxNode : FbxNodeList
     {
         /// <summary>
         /// The node name, which is often a class type
@@ -1800,7 +1800,7 @@ namespace CodeWalker
     /// <summary>
     /// A wrapper for DeflateStream that calculates the Adler32 checksum of the payload
     /// </summary>
-    public class FbxDeflateWithChecksum : DeflateStream
+    public sealed class FbxDeflateWithChecksum : DeflateStream
     {
         private const int modAdler = 65521;
         private uint checksumA;

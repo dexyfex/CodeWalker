@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -9,11 +9,12 @@ using System.Xml;
 
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
+using CodeWalker.Core.GameFiles.Utils;
 
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))] public class PedsFile : GameFile, PackedFile
+    [TC(typeof(EXP))] public sealed class PedsFile : GameFile, PackedFile
     {
         public PsoFile Pso { get; set; }
         public string Xml { get; set; }
@@ -46,7 +47,7 @@ namespace CodeWalker.GameFiles
                 Xml = TextUtil.GetUTF8Text(data);
             }
 
-            XmlDocument xdoc = new XmlDocument();
+            XmlDocument xdoc = new XmlDocument(XmlUtils.NameTable);
             if (!string.IsNullOrEmpty(Xml))
             {
                 try
@@ -76,7 +77,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TC(typeof(EXP))] public class CPedModelInfo__InitDataList
+    [TC(typeof(EXP))] public sealed class CPedModelInfo__InitDataList
     {
         public string residentTxd { get; set; }
         public string[] residentAnims { get; set; }
@@ -130,7 +131,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CPedModelInfo__InitData
+    [TC(typeof(EXP))] public sealed class CPedModelInfo__InitData
     {
         public string Name { get; set; }
         public string PropsName { get; set; }
@@ -295,7 +296,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CTxdRelationship
+    [TC(typeof(EXP))] public sealed class CTxdRelationship
     {
         public string parent { get; set; }
         public string child { get; set; }
@@ -312,7 +313,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CMultiTxdRelationship
+    [TC(typeof(EXP))] public sealed class CMultiTxdRelationship
     {
         public string parent { get; set; }
         public string[] children { get; set; }

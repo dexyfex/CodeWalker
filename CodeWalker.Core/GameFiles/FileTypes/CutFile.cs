@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -12,7 +12,7 @@ using EXP = System.ComponentModel.ExpandableObjectConverter;
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))] public class CutFile : PackedFile
+    [TC(typeof(EXP))] public sealed class CutFile : PackedFile
     {
         public RpfFileEntry FileEntry { get; set; }
         public PsoFile Pso { get; set; }
@@ -67,7 +67,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class CutsceneFile2 : CutBase  // rage__cutfCutsceneFile2
+    [TC(typeof(EXP))] public sealed class CutsceneFile2 : CutBase  // rage__cutfCutsceneFile2
     {
         public float fTotalDuration { get; set; } //fTotalDuration, PsoDataType.Float, 268, 0, 0),
         public string cFaceDir { get; set; } //cFaceDir, PsoDataType.String, 272, 0, (MetaName)16777216),
@@ -315,7 +315,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class CutParAttributeList : CutBase  // rage__parAttributeList
+    [TC(typeof(EXP))] public sealed class CutParAttributeList : CutBase  // rage__parAttributeList
     {
         public byte UserData1 { get; set; } // PsoDataType.UByte, 8, 0, 0),
         public byte UserData2 { get; set; } // PsoDataType.UByte, 9, 0, 0)
@@ -335,7 +335,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CutFAttributeList : CutBase  // rage__cutfAttributeList
+    [TC(typeof(EXP))] public sealed class CutFAttributeList : CutBase  // rage__cutfAttributeList
     {
         public object[] Items { get; set; } // PsoDataType.Array, 0, 0, 0)//ARRAYINFO, PsoDataType.Structure, 0, 3, 0),
 
@@ -352,7 +352,7 @@ namespace CodeWalker.GameFiles
             return (Items?.Length ?? 0).ToString() + " items";
         }
     }
-    [TC(typeof(EXP))] public class CutInt : CutBase
+    [TC(typeof(EXP))] public sealed class CutInt : CutBase
     {
         public MetaHash Name { get; set; } // PsoDataType.String, 8, 8, 0),
         public int Value { get; set; } // PsoDataType.SInt, 16, 0, 0)
@@ -368,7 +368,7 @@ namespace CodeWalker.GameFiles
             return Name.ToString() + ": " + Value.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CutFloat : CutBase
+    [TC(typeof(EXP))] public sealed class CutFloat : CutBase
     {
         public MetaHash Name { get; set; } // PsoDataType.String, 8, 8, 0),
         public float Value { get; set; } // PsoDataType.Float, 16, 0, 0)
@@ -384,7 +384,7 @@ namespace CodeWalker.GameFiles
             return Name.ToString() + ": " + Value.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CutString : CutBase
+    [TC(typeof(EXP))] public sealed class CutString : CutBase
     {
         public MetaHash Name { get; set; } // PsoDataType.String, 8, 8, 0),
         public string Value { get; set; } // PsoDataType.String, 16, 3, 0)
@@ -401,7 +401,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CutConcatData : CutBase  // rage__cutfCutsceneFile2__SConcatData
+    [TC(typeof(EXP))] public sealed class CutConcatData : CutBase  // rage__cutfCutsceneFile2__SConcatData
     {
         public MetaHash cSceneName { get; set; } // PsoDataType.String, 0, 7, 0),
         public Vector3 vOffset { get; set; } // PsoDataType.Float3, 16, 0, 0),
@@ -427,7 +427,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CutHaltFrequency : CutBase  // vHaltFrequency
+    [TC(typeof(EXP))] public sealed class CutHaltFrequency : CutBase  // vHaltFrequency
     {
         public MetaHash cSceneName { get; set; } // PsoDataType.String, 0, 7, 0),
         public int[] frames { get; set; } // PsoDataType.Array, 8, 0, (MetaName)1)//ARRAYINFO, PsoDataType.SInt, 0, 0, 0),
@@ -458,10 +458,10 @@ namespace CodeWalker.GameFiles
             return iObjectId.ToString() + ": " + base.ToString().Replace("CodeWalker.GameFiles.Cut", "");
         }
     }
-    [TC(typeof(EXP))] public class CutAssetManagerObject : CutObject  // rage__cutfAssetManagerObject
+    [TC(typeof(EXP))] public sealed class CutAssetManagerObject : CutObject  // rage__cutfAssetManagerObject
     {
     }
-    [TC(typeof(EXP))] public class CutAnimationManagerObject : CutObject  // rage__cutfAnimationManagerObject
+    [TC(typeof(EXP))] public sealed class CutAnimationManagerObject : CutObject  // rage__cutfAnimationManagerObject
     {
     }
     [TC(typeof(EXP))] public abstract class CutNamedObject : CutObject
@@ -479,7 +479,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + ": " + cName.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CutCameraObject : CutNamedObject  // rage__cutfCameraObject
+    [TC(typeof(EXP))] public sealed class CutCameraObject : CutNamedObject  // rage__cutfCameraObject
     {
         public uint AnimStreamingBase { get; set; } // PsoDataType.UInt, 48, 0, 0),
         public float fNearDrawDistance { get; set; } // PsoDataType.Float, 56, 0, 0),
@@ -493,7 +493,7 @@ namespace CodeWalker.GameFiles
             fFarDrawDistance = Xml.GetChildFloatAttribute(node, "fFarDrawDistance", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutPedModelObject : CutNamedObject  // rage__cutfPedModelObject
+    [TC(typeof(EXP))] public sealed class CutPedModelObject : CutNamedObject  // rage__cutfPedModelObject
     {
         public MetaHash StreamingName { get; set; } // PsoDataType.String, 48, 7, 0),
         public uint AnimStreamingBase { get; set; } // PsoDataType.UInt, 56, 0, 0),
@@ -530,7 +530,7 @@ namespace CodeWalker.GameFiles
             faceAttributesFilename = XmlMeta.GetHash(Xml.GetChildInnerText(node, "faceAttributesFilename"));
         }
     }
-    [TC(typeof(EXP))] public class CutPropModelObject : CutNamedObject  // rage__cutfPropModelObject
+    [TC(typeof(EXP))] public sealed class CutPropModelObject : CutNamedObject  // rage__cutfPropModelObject
     {
         public MetaHash StreamingName { get; set; } // PsoDataType.String, 48, 7, 0),
         public uint AnimStreamingBase { get; set; } // PsoDataType.UInt, 56, 0, 0),
@@ -552,7 +552,7 @@ namespace CodeWalker.GameFiles
             typeFile = XmlMeta.GetHash(Xml.GetChildInnerText(node, "typeFile"));
         }
     }
-    [TC(typeof(EXP))] public class CutBlockingBoundsObject : CutNamedObject  // rage__cutfBlockingBoundsObject
+    [TC(typeof(EXP))] public sealed class CutBlockingBoundsObject : CutNamedObject  // rage__cutfBlockingBoundsObject
     {
         public Vector3[] vCorners { get; set; } // PsoDataType.Array, 48, 4, (MetaName)262148),//ARRAYINFO, PsoDataType.Float3, 0, 0, 0),
         public float fHeight { get; set; } // PsoDataType.Float, 112, 0, 0)
@@ -564,7 +564,7 @@ namespace CodeWalker.GameFiles
             fHeight = Xml.GetChildFloatAttribute(node, "fHeight", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutAudioObject : CutNamedObject  // rage__cutfAudioObject
+    [TC(typeof(EXP))] public sealed class CutAudioObject : CutNamedObject  // rage__cutfAudioObject
     {
         public float fOffset { get; set; } // PsoDataType.Float, 56, 0, 0)
 
@@ -574,7 +574,7 @@ namespace CodeWalker.GameFiles
             fOffset = Xml.GetChildFloatAttribute(node, "fOffset", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutHiddenModelObject : CutNamedObject  // rage__cutfHiddenModelObject
+    [TC(typeof(EXP))] public sealed class CutHiddenModelObject : CutNamedObject  // rage__cutfHiddenModelObject
     {
         public Vector3 vPosition { get; set; } // PsoDataType.Float3, 48, 0, 0),
         public float fRadius { get; set; } // PsoDataType.Float, 64, 0, 0)
@@ -586,7 +586,7 @@ namespace CodeWalker.GameFiles
             fRadius = Xml.GetChildFloatAttribute(node, "fRadius", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutOverlayObject : CutNamedObject  // rage__cutfOverlayObject
+    [TC(typeof(EXP))] public sealed class CutOverlayObject : CutNamedObject  // rage__cutfOverlayObject
     {
         public string cRenderTargetName { get; set; } // PsoDataType.String, 56, 3, 0),
         public uint iOverlayType { get; set; } // PsoDataType.UInt, 72, 0, 0),
@@ -600,10 +600,10 @@ namespace CodeWalker.GameFiles
             modelHashName = XmlMeta.GetHash(Xml.GetChildInnerText(node, "modelHashName"));
         }
     }
-    [TC(typeof(EXP))] public class CutSubtitleObject : CutNamedObject  // rage__cutfSubtitleObject
+    [TC(typeof(EXP))] public sealed class CutSubtitleObject : CutNamedObject  // rage__cutfSubtitleObject
     {
     }
-    [TC(typeof(EXP))] public class CutLightObject : CutNamedObject  // rage__cutfLightObject
+    [TC(typeof(EXP))] public sealed class CutLightObject : CutNamedObject  // rage__cutfLightObject
     {
         public Vector3 vDirection { get; set; } // PsoDataType.Float3, 64, 0, 0),
         public Vector3 vColour { get; set; } // PsoDataType.Float3, 80, 0, 0),
@@ -653,7 +653,7 @@ namespace CodeWalker.GameFiles
             bStatic = Xml.GetChildBoolAttribute(node, "bStatic", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutAnimatedLightObject : CutNamedObject  // rage__cutfAnimatedLightObject
+    [TC(typeof(EXP))] public sealed class CutAnimatedLightObject : CutNamedObject  // rage__cutfAnimatedLightObject
     {
         public Vector3 vDirection { get; set; } // PsoDataType.Float3, 64, 0, 0),
         public Vector3 vColour { get; set; } // PsoDataType.Float3, 80, 0, 0),
@@ -709,7 +709,7 @@ namespace CodeWalker.GameFiles
             AnimStreamingBase = Xml.GetChildUIntAttribute(node, "AnimStreamingBase", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutVehicleModelObject : CutNamedObject  // rage__cutfVehicleModelObject
+    [TC(typeof(EXP))] public sealed class CutVehicleModelObject : CutNamedObject  // rage__cutfVehicleModelObject
     {
         public MetaHash StreamingName { get; set; } // PsoDataType.String, 48, 7, 0),
         public uint AnimStreamingBase { get; set; } // PsoDataType.UInt, 56, 0, 0),
@@ -735,7 +735,7 @@ namespace CodeWalker.GameFiles
             bCanApplyRealDamage = Xml.GetChildBoolAttribute(node, "bCanApplyRealDamage", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutWeaponModelObject : CutNamedObject  // rage__cutfWeaponModelObject
+    [TC(typeof(EXP))] public sealed class CutWeaponModelObject : CutNamedObject  // rage__cutfWeaponModelObject
     {
         public MetaHash StreamingName { get; set; } // PsoDataType.String, 48, 7, 0),
         public uint AnimStreamingBase { get; set; } // PsoDataType.UInt, 56, 0, 0),
@@ -759,7 +759,7 @@ namespace CodeWalker.GameFiles
             GenericWeaponType = Xml.GetChildUIntAttribute(node, "GenericWeaponType", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutRayfireObject : CutNamedObject  // rage__cutfRayfireObject
+    [TC(typeof(EXP))] public sealed class CutRayfireObject : CutNamedObject  // rage__cutfRayfireObject
     {
         public MetaHash StreamingName { get; set; } // PsoDataType.String, 48, 7, 0),
         public Vector3 vStartPosition { get; set; } // PsoDataType.Float3, 64, 0, 0)
@@ -771,7 +771,7 @@ namespace CodeWalker.GameFiles
             vStartPosition = Xml.GetChildVector3Attributes(node, "vStartPosition");
         }
     }
-    [TC(typeof(EXP))] public class CutParticleEffectObject : CutNamedObject  // rage__cutfParticleEffectObject
+    [TC(typeof(EXP))] public sealed class CutParticleEffectObject : CutNamedObject  // rage__cutfParticleEffectObject
     {
         public MetaHash StreamingName { get; set; } // PsoDataType.String, 48, 7, 0),
         public MetaHash athFxListHash { get; set; } // PsoDataType.String, 56, 7, 0)
@@ -783,7 +783,7 @@ namespace CodeWalker.GameFiles
             athFxListHash = XmlMeta.GetHash(Xml.GetChildInnerText(node, "athFxListHash"));
         }
     }
-    [TC(typeof(EXP))] public class CutAnimatedParticleEffectObject : CutNamedObject  // rage__cutfAnimatedParticleEffectObject
+    [TC(typeof(EXP))] public sealed class CutAnimatedParticleEffectObject : CutNamedObject  // rage__cutfAnimatedParticleEffectObject
     {
         public MetaHash StreamingName { get; set; } // PsoDataType.String, 48, 7, 0),
         public uint AnimStreamingBase { get; set; } // PsoDataType.UInt, 56, 0, 0),
@@ -797,7 +797,7 @@ namespace CodeWalker.GameFiles
             athFxListHash = XmlMeta.GetHash(Xml.GetChildInnerText(node, "athFxListHash"));
         }
     }
-    [TC(typeof(EXP))] public class CutDecalObject : CutNamedObject  // rage__cutfDecalObject
+    [TC(typeof(EXP))] public sealed class CutDecalObject : CutNamedObject  // rage__cutfDecalObject
     {
         public MetaHash StreamingName { get; set; } // PsoDataType.String, 48, 7, 0),
         public uint RenderId { get; set; } // PsoDataType.UInt, 56, 0, 0)
@@ -809,10 +809,10 @@ namespace CodeWalker.GameFiles
             RenderId = Xml.GetChildUIntAttribute(node, "RenderId", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutScreenFadeObject : CutNamedObject  // rage__cutfScreenFadeObject
+    [TC(typeof(EXP))] public sealed class CutScreenFadeObject : CutNamedObject  // rage__cutfScreenFadeObject
     {
     }
-    [TC(typeof(EXP))] public class CutFixupModelObject : CutNamedObject  // rage__cutfFixupModelObject
+    [TC(typeof(EXP))] public sealed class CutFixupModelObject : CutNamedObject  // rage__cutfFixupModelObject
     {
         public Vector3 vPosition { get; set; } // PsoDataType.Float3, 48, 0, 0),
         public float fRadius { get; set; } // PsoDataType.Float, 64, 0, 0)
@@ -909,7 +909,7 @@ namespace CodeWalker.GameFiles
             return fTime.ToString("0.00") + " : " + iEventId.ToString();
         }
     }
-    [TC(typeof(EXP))] public class CutObjectIdEvent : CutEvent  // rage__cutfObjectIdEvent
+    [TC(typeof(EXP))] public sealed class CutObjectIdEvent : CutEvent  // rage__cutfObjectIdEvent
     {
         public int iObjectId { get; set; } // PsoDataType.SInt, 48, 0, 0)
 
@@ -943,7 +943,7 @@ namespace CodeWalker.GameFiles
             cName = XmlMeta.GetHash(Xml.GetChildInnerText(node, "cName"));
         }
     }
-    [TC(typeof(EXP))] public class CutFinalNameEventArgs : CutEventArgs  // rage__cutfFinalNameEventArgs
+    [TC(typeof(EXP))] public sealed class CutFinalNameEventArgs : CutEventArgs  // rage__cutfFinalNameEventArgs
     {
         public string cName { get; set; } // PsoDataType.String, 32, 3, 0)
 
@@ -965,7 +965,7 @@ namespace CodeWalker.GameFiles
             iObjectId = Xml.GetChildIntAttribute(node, "iObjectId", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutObjectIdListEventArgs : CutEventArgs  // rage__cutfObjectIdListEventArgs
+    [TC(typeof(EXP))] public sealed class CutObjectIdListEventArgs : CutEventArgs  // rage__cutfObjectIdListEventArgs
     {
         public int[] iObjectIdList { get; set; } // PsoDataType.Array, 32, 0, (MetaName)2)//ARRAYINFO, PsoDataType.SInt, 0, 0, 0),
 
@@ -977,7 +977,7 @@ namespace CodeWalker.GameFiles
             iObjectIdList = Xml.GetChildRawIntArray(node, "iObjectIdList");
         }
     }
-    [TC(typeof(EXP))] public class CutFloatValueEventArgs : CutEventArgs  // rage__cutfFloatValueEventArgs
+    [TC(typeof(EXP))] public sealed class CutFloatValueEventArgs : CutEventArgs  // rage__cutfFloatValueEventArgs
     {
         public float fValue { get; set; } // PsoDataType.Float, 32, 0, 0)
 
@@ -987,7 +987,7 @@ namespace CodeWalker.GameFiles
             fValue = Xml.GetChildFloatAttribute(node, "fValue", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutBoolValueEventArgs : CutEventArgs  // rage__cutfBoolValueEventArgs
+    [TC(typeof(EXP))] public sealed class CutBoolValueEventArgs : CutEventArgs  // rage__cutfBoolValueEventArgs
     {
         public bool bValue { get; set; } // PsoDataType.Bool, 32, 0, 0)
 
@@ -998,7 +998,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CutLoadSceneEventArgs : CutNameEventArgs  // rage__cutfLoadSceneEventArgs
+    [TC(typeof(EXP))] public sealed class CutLoadSceneEventArgs : CutNameEventArgs  // rage__cutfLoadSceneEventArgs
     {
         public Vector3 vOffset { get; set; } // PsoDataType.Float3, 48, 0, 0),
         public float fRotation { get; set; } // PsoDataType.Float, 64, 0, 0),
@@ -1014,7 +1014,7 @@ namespace CodeWalker.GameFiles
             fRoll = Xml.GetChildFloatAttribute(node, "fRoll", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutSubtitleEventArgs : CutNameEventArgs  // rage__cutfSubtitleEventArgs
+    [TC(typeof(EXP))] public sealed class CutSubtitleEventArgs : CutNameEventArgs  // rage__cutfSubtitleEventArgs
     {
         public int iLanguageID { get; set; } // PsoDataType.SInt, 40, 0, 0),
         public int iTransitionIn { get; set; } // PsoDataType.SInt, 44, 0, 0),
@@ -1034,7 +1034,7 @@ namespace CodeWalker.GameFiles
             fSubtitleDuration = Xml.GetChildFloatAttribute(node, "fSubtitleDuration", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutCameraCutEventArgs : CutNameEventArgs  // rage__cutfCameraCutEventArgs
+    [TC(typeof(EXP))] public sealed class CutCameraCutEventArgs : CutNameEventArgs  // rage__cutfCameraCutEventArgs
     {
         public Vector3 vPosition { get; set; } // PsoDataType.Float3, 48, 0, 0),
         public Quaternion vRotationQuaternion { get; set; } // PsoDataType.Float4, 64, 0, 0),
@@ -1106,7 +1106,7 @@ namespace CodeWalker.GameFiles
             TimeOfDayDofModifers = XmlMeta.ReadItemArrayNullable<CutCameraCutTimeOfDayDofModifier>(node, "TimeOfDayDofModifers");
         }
     }
-    [TC(typeof(EXP))] public class CutCameraCutCharacterLightParams : CutBase  // rage__cutfCameraCutCharacterLightParams
+    [TC(typeof(EXP))] public sealed class CutCameraCutCharacterLightParams : CutBase  // rage__cutfCameraCutCharacterLightParams
     {
         public bool bUseTimeCycleValues { get; set; } // PsoDataType.Bool, 8, 0, 0),
         public Vector3 vDirection { get; set; } // PsoDataType.Float3, 16, 0, 0),
@@ -1121,12 +1121,12 @@ namespace CodeWalker.GameFiles
             fIntensity = Xml.GetChildFloatAttribute(node, "fIntensity", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutCameraCutTimeOfDayDofModifier : CutBase  // rage__cutfCameraCutTimeOfDayDofModifier
+    [TC(typeof(EXP))] public sealed class CutCameraCutTimeOfDayDofModifier : CutBase  // rage__cutfCameraCutTimeOfDayDofModifier
     {
         //no definition available for this??
     }
 
-    [TC(typeof(EXP))] public class CutObjectIdNameEventArgs : CutObjectIdEventArgs  // rage__cutfObjectIdNameEventArgs
+    [TC(typeof(EXP))] public sealed class CutObjectIdNameEventArgs : CutObjectIdEventArgs  // rage__cutfObjectIdNameEventArgs
     {
         public MetaHash cName { get; set; } // PsoDataType.String, 40, 7, 0)
 
@@ -1136,7 +1136,7 @@ namespace CodeWalker.GameFiles
             cName = XmlMeta.GetHash(Xml.GetChildInnerText(node, "cName"));
         }
     }
-    [TC(typeof(EXP))] public class CutObjectVariationEventArgs : CutObjectIdEventArgs  // rage__cutfObjectVariationEventArgs
+    [TC(typeof(EXP))] public sealed class CutObjectVariationEventArgs : CutObjectIdEventArgs  // rage__cutfObjectVariationEventArgs
     {
         public int iComponent { get; set; } // PsoDataType.SInt, 40, 0, 0),
         public int iDrawable { get; set; } // PsoDataType.SInt, 44, 0, 0),
@@ -1150,7 +1150,7 @@ namespace CodeWalker.GameFiles
             iTexture = Xml.GetChildIntAttribute(node, "iTexture", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutVehicleVariationEventArgs : CutObjectIdEventArgs  // rage__cutfVehicleVariationEventArgs
+    [TC(typeof(EXP))] public sealed class CutVehicleVariationEventArgs : CutObjectIdEventArgs  // rage__cutfVehicleVariationEventArgs
     {
         public int iMainBodyColour { get; set; } // PsoDataType.SInt, 40, 0, 0),
         public int iSecondBodyColour { get; set; } // PsoDataType.SInt, 44, 0, 0),
@@ -1174,7 +1174,7 @@ namespace CodeWalker.GameFiles
             fDirtLevel = Xml.GetChildFloatAttribute(node, "fDirtLevel", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutVehicleExtraEventArgs : CutObjectIdEventArgs  // rage__cutfVehicleExtraEventArgs
+    [TC(typeof(EXP))] public sealed class CutVehicleExtraEventArgs : CutObjectIdEventArgs  // rage__cutfVehicleExtraEventArgs
     {
         public int[] pExtraBoneIds { get; set; } // PsoDataType.Array, 40, 0, (MetaName)3)//ARRAYINFO, PsoDataType.SInt, 0, 0, 0),
 
@@ -1185,7 +1185,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CutDecalEventArgs : CutEventArgs  // rage__cutfDecalEventArgs
+    [TC(typeof(EXP))] public sealed class CutDecalEventArgs : CutEventArgs  // rage__cutfDecalEventArgs
     {
         public Vector3 vPosition { get; set; } // PsoDataType.Float3, 32, 0, 0),
         public Quaternion vRotation { get; set; } // PsoDataType.Float4, 48, 0, 0),
@@ -1205,7 +1205,7 @@ namespace CodeWalker.GameFiles
             fLifeTime = Xml.GetChildFloatAttribute(node, "fLifeTime", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutScreenFadeEventArgs : CutEventArgs  // rage__cutfScreenFadeEventArgs
+    [TC(typeof(EXP))] public sealed class CutScreenFadeEventArgs : CutEventArgs  // rage__cutfScreenFadeEventArgs
     {
         public float fValue { get; set; } // PsoDataType.Float, 32, 0, 0),
         public uint color { get; set; } // PsoDataType.UInt, 40, 1, 0)
@@ -1217,7 +1217,7 @@ namespace CodeWalker.GameFiles
             color = Xml.GetChildUIntAttribute(node, "color", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutCascadeShadowEventArgs : CutEventArgs  // rage__cutfCascadeShadowEventArgs
+    [TC(typeof(EXP))] public sealed class CutCascadeShadowEventArgs : CutEventArgs  // rage__cutfCascadeShadowEventArgs
     {
         public MetaHash cameraCutHashName { get; set; } // PsoDataType.String, 32, 7, 0),
         public Vector3 position { get; set; } // PsoDataType.Float3, 48, 0, 0),
@@ -1239,7 +1239,7 @@ namespace CodeWalker.GameFiles
             interpolateToDisabled = Xml.GetChildBoolAttribute(node, "interpolateToDisabled", "value");
         }
     }
-    [TC(typeof(EXP))] public class CutTriggerLightEffectEventArgs : CutEventArgs  // rage__cutfTriggerLightEffectEventArgs
+    [TC(typeof(EXP))] public sealed class CutTriggerLightEffectEventArgs : CutEventArgs  // rage__cutfTriggerLightEffectEventArgs
     {
         public int iAttachParentId { get; set; } // PsoDataType.SInt, 32, 0, 0),
         public ushort iAttachBoneHash { get; set; } // PsoDataType.UShort, 36, 0, 0),
@@ -1253,7 +1253,7 @@ namespace CodeWalker.GameFiles
             AttachedParentName = XmlMeta.GetHash(Xml.GetChildInnerText(node, "AttachedParentName"));
         }
     }
-    [TC(typeof(EXP))] public class CutPlayParticleEffectEventArgs : CutEventArgs  // rage__cutfPlayParticleEffectEventArgs
+    [TC(typeof(EXP))] public sealed class CutPlayParticleEffectEventArgs : CutEventArgs  // rage__cutfPlayParticleEffectEventArgs
     {
         public Quaternion vInitialBoneRotation { get; set; } // PsoDataType.Float4, 32, 0, 0),
         public Vector3 vInitialBoneOffset { get; set; } // PsoDataType.Float3, 48, 0, 0),

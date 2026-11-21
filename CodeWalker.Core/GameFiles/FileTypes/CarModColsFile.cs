@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -9,10 +9,11 @@ using System.Xml;
 
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
+using CodeWalker.Core.GameFiles.Utils;
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))] public class CarModColsFile : GameFile, PackedFile
+    [TC(typeof(EXP))] public sealed class CarModColsFile : GameFile, PackedFile
     {
         public PsoFile Pso { get; set; }
         public string Xml { get; set; }
@@ -42,7 +43,7 @@ namespace CodeWalker.GameFiles
             }
 
 
-            XmlDocument xdoc = new XmlDocument();
+            XmlDocument xdoc = new XmlDocument(XmlUtils.NameTable);
             if (!string.IsNullOrEmpty(Xml))
             {
                 try
@@ -70,7 +71,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class CVehicleModColours
+    [TC(typeof(EXP))] public sealed class CVehicleModColours
     {
         public CVehicleModColor[] metallic { get; set; }
         public CVehicleModColor[] classic { get; set; }
@@ -155,7 +156,7 @@ namespace CodeWalker.GameFiles
 
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModColor
+    [TC(typeof(EXP))] public sealed class CVehicleModColor
     {
         public string name { get; set; }
         public byte col { get; set; }
@@ -172,7 +173,7 @@ namespace CodeWalker.GameFiles
             return name;
         }
     }
-    [TC(typeof(EXP))] public class CVehicleModPearlescentColors
+    [TC(typeof(EXP))] public sealed class CVehicleModPearlescentColors
     {
         public CVehicleModColor[] baseCols { get; set; }
         public CVehicleModColor[] specCols { get; set; }

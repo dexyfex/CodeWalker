@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -11,7 +11,7 @@ using EXP = System.ComponentModel.ExpandableObjectConverter;
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))] public class PedFile : GameFile, PackedFile
+    [TC(typeof(EXP))] public sealed class PedFile : GameFile, PackedFile
     {
         public Meta Meta { get; set; }
         public PsoFile Pso { get; set; }

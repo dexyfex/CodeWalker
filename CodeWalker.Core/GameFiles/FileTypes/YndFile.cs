@@ -1,15 +1,16 @@
-﻿using CodeWalker.World;
+using CodeWalker.World;
 using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YndFile : GameFile, PackedFile, BasePathData
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YndFile : GameFile, PackedFile, BasePathData
     {
 
         public NodeDictionary NodeDictionary { get; set; }
@@ -31,10 +32,7 @@ namespace CodeWalker.GameFiles
 
         public int AreaID
         {
-            get
-            {
-                return CellY * 32 + CellX;
-            }
+            get => CellY * 32 + CellX;
             set
             {
                 CellX = value % 32;
@@ -70,7 +68,7 @@ namespace CodeWalker.GameFiles
             RpfFile.LoadResourceFile(this, data, 1);
 
             Loaded = true;
-            LoadQueued = true;
+            LoadQueued = false;
         }
 
         public void Load(byte[] data, RpfFileEntry entry)
@@ -109,7 +107,7 @@ namespace CodeWalker.GameFiles
 
 
             Loaded = true;
-            LoadQueued = true;
+            LoadQueued = false;
         }
 
 
@@ -135,6 +133,7 @@ namespace CodeWalker.GameFiles
             List<NodeJunction> newjuncs = new List<NodeJunction>();
             List<NodeJunctionRef> newjuncrefs = new List<NodeJunctionRef>();
             List<byte> newjuncheightmaps = new List<byte>();
+            var oldlinks = NodeDictionary.Links;
 
             if (Nodes != null)
             {
@@ -143,7 +142,17 @@ namespace CodeWalker.GameFiles
                 for (int i = 0; i < count; i++)
                 {
                     var node = Nodes[i];
-                    if (node.Links != null)
+                    if ((node.Links == null) && (oldlinks != null) && (node.LinkCount > 0) && (node.LinkID + node.LinkCount <= oldlinks.Length))
+                    {
+                        //links are only built once the ynd is in a space, until then the loaded ones are still current.
+                        var linkid = node.LinkID;
+                        node.LinkID = (ushort)newlinks.Count;
+                        for (int l = 0; l < node.LinkCount; l++)
+                        {
+                            newlinks.Add(oldlinks[linkid + l]);
+                        }
+                    }
+                    else if (node.Links != null)
                     {
                         node.LinkCount = node.Links.Length;
                         node.LinkID = (ushort)newlinks.Count;
@@ -251,6 +260,13 @@ namespace CodeWalker.GameFiles
                         j.Init(this, juncs[juncref.JunctionID], juncref);
                         j.Heightmap = new YndJunctionHeightmap(NodeDictionary.JunctionHeightmapBytes, j);
                         Junctions[i] = j;
+
+                        //attach to its node here too (the space does the same), so saving without a space keeps it
+                        if ((Nodes != null) && (juncref.NodeID < Nodes.Length) && (Nodes[juncref.NodeID].Junction == null))
+                        {
+                            Nodes[juncref.NodeID].Junction = j;
+                            Nodes[juncref.NodeID].HasJunction = true;
+                        }
                     }
                 }
             }
@@ -665,14 +681,13 @@ namespace CodeWalker.GameFiles
 
 
 
-        public YndNode AddYndNode(Space space, out YndFile[] affectedFiles)
+        public YndNode AddYndNode(Space space, out HashSet<YndFile> affectedFiles)
         {
-
             var n = AddNode();
-
             affectedFiles = space.GetYndFilesThatDependOnYndFile(this);
             return n;
         }
+
 
         public bool RemoveYndNode(Space space, YndNode node, bool removeLinks, out YndFile[] affectedFiles)
         {
@@ -727,7 +742,7 @@ namespace CodeWalker.GameFiles
         OffRoadJunction = 20
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YndNode : BasePathNode
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YndNode : BasePathNode
     {
         public Node _RawData;
 
@@ -1293,7 +1308,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YndLink
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YndLink
     {
         public YndFile Ynd { get; set; }
         public YndNode Node1 { get; set; }
@@ -1516,7 +1531,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YndJunction
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YndJunction
     {
         public YndFile Ynd { get; set; }
         public NodeJunction _RawData;
@@ -1559,7 +1574,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YndJunctionHeightmap
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YndJunctionHeightmap
     {
         public YndJunctionHeightmapRow[] Rows { get; set; }
         public int CountX { get; set; }
@@ -1666,7 +1681,7 @@ namespace CodeWalker.GameFiles
             return CountX.ToString() + " x " + CountY.ToString();
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YndJunctionHeightmapRow
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YndJunctionHeightmapRow
     {
         public byte[] Values { get; set; }
 
@@ -1696,16 +1711,17 @@ namespace CodeWalker.GameFiles
         public int Depth;
         public int MaxDepth;
         public int Threshold;
-        public List<BasePathNode> Nodes;
+        public List<BasePathNode>? Nodes;
         public BoundingBox Box;
         public BoundingSphere Sphere;
-        public PathBVHNode Node1;
-        public PathBVHNode Node2;
+        public PathBVHNode? Node1;
+        public PathBVHNode? Node2;
 
 
         public void CalcBounds()
         {
-            if ((Nodes == null) || (Nodes.Count <= 0)) return;
+            if (Nodes is not { Count: > 0 })
+                return;
 
             Box.Minimum = new Vector3(float.MaxValue);
             Box.Maximum = new Vector3(float.MinValue);
@@ -1731,7 +1747,7 @@ namespace CodeWalker.GameFiles
             Vector3 avg = avgsum * (1.0f / Nodes.Count);
 
             int countx = 0, county = 0, countz = 0;
-            foreach (var node in Nodes)
+            foreach (var node in CollectionsMarshal.AsSpan(Nodes))
             {
                 if (node.Position.X < avg.X) countx++;
                 if (node.Position.Y < avg.Y) county++;
@@ -1743,43 +1759,46 @@ namespace CodeWalker.GameFiles
             int dy = Math.Abs(target - county);
             int dz = Math.Abs(target - countz);
 
-            int axis = -1;
+            int axis;
             if ((dx <= dy) && (dx <= dz)) axis = 0; //x seems best
             else if (dy <= dz) axis = 1; //y seems best
             else axis = 2; //z seems best
 
 
-            List<BasePathNode> l1 = new List<BasePathNode>();
-            List<BasePathNode> l2 = new List<BasePathNode>();
-            foreach (var node in Nodes)
+            List<BasePathNode> l1 = [];
+            List<BasePathNode> l2 = [];
+            foreach (var node in CollectionsMarshal.AsSpan(Nodes))
             {
-                bool s = false;
-                switch (axis)
+                bool s = axis switch
                 {
-                    default:
-                    case 0: s = (node.Position.X > avg.X); break;
-                    case 1: s = (node.Position.Y > avg.Y); break;
-                    case 2: s = (node.Position.Z > avg.Z); break;
-                }
+                    0 => (node.Position.X > avg.X),
+                    1 => (node.Position.Y > avg.Y),
+                    2 => (node.Position.Z > avg.Z),
+                    _ => false
+                };
                 if (s) l1.Add(node);
                 else l2.Add(node);
             }
 
             var cdepth = Depth + 1;
 
-            Node1 = new PathBVHNode();
-            Node1.Depth = cdepth;
-            Node1.MaxDepth = MaxDepth;
-            Node1.Threshold = Threshold;
-            Node1.Nodes = new List<BasePathNode>(l1);
+            Node1 = new PathBVHNode
+            {
+                Depth = cdepth,
+                MaxDepth = MaxDepth,
+                Threshold = Threshold,
+                Nodes = [.. l1]
+            };
             Node1.CalcBounds();
             Node1.Build();
 
-            Node2 = new PathBVHNode();
-            Node2.Depth = cdepth;
-            Node2.MaxDepth = MaxDepth;
-            Node2.Threshold = Threshold;
-            Node2.Nodes = new List<BasePathNode>(l2);
+            Node2 = new PathBVHNode
+            {
+                Depth = cdepth,
+                MaxDepth = MaxDepth,
+                Threshold = Threshold,
+                Nodes = [.. l2]
+            };
             Node2.CalcBounds();
             Node2.Build();
         }
@@ -1787,24 +1806,25 @@ namespace CodeWalker.GameFiles
 
         public void UpdateForNode(BasePathNode node)
         {
-            if (!Nodes.Contains(node)) return;
+            if (Nodes is null || !Nodes.Contains(node))
+                return;
             Box.Minimum = Vector3.Min(Box.Minimum, node.Position);
             Box.Maximum = Vector3.Max(Box.Maximum, node.Position);
 
-            if (Node1 != null) Node1.UpdateForNode(node);
-            if (Node2 != null) Node2.UpdateForNode(node);
+            if (Node1 is not null) Node1.UpdateForNode(node);
+            if (Node2 is not null) Node2.UpdateForNode(node);
         }
 
     }
 
-    public class PathBVH : PathBVHNode
+    public sealed class PathBVH : PathBVHNode
     {
 
-        public PathBVH(IEnumerable<BasePathNode> nodes, int threshold, int maxdepth)
+        public PathBVH(IEnumerable<BasePathNode>? nodes, int threshold, int maxdepth)
         {
             Threshold = threshold;
             MaxDepth = maxdepth;
-            Nodes = (nodes != null) ? new List<BasePathNode>(nodes) : new List<BasePathNode>();
+            Nodes = (nodes is not null) ? [.. nodes] : [];
             CalcBounds();
             Build();
         }
@@ -1837,10 +1857,10 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class YndXml : MetaXmlBase
+    public sealed class YndXml : MetaXmlBase
     {
 
-        public static string GetXml(YndFile ynd)
+        public static string GetXml(YndFile? ynd)
         {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine(XmlHeader);
@@ -1862,7 +1882,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class XmlYnd
+    public sealed class XmlYnd
     {
 
         public static YndFile GetYnd(string xml)
@@ -1894,7 +1914,7 @@ namespace CodeWalker.GameFiles
             }
             if (str.StartsWith("hash_"))
             {
-                return Convert.ToUInt32(str.Substring(5), 16);
+                return Convert.ToUInt32(str[5..], 16);
             }
             else
             {

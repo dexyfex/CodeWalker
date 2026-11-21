@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,7 +9,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    public class MetaXml : MetaXmlBase
+    public sealed class MetaXml : MetaXmlBase
     {
 
         public static string GetXml(RpfFileEntry e, byte[] data, out string filename, string outputfolder = "")
@@ -406,6 +406,7 @@ namespace CodeWalker.GameFiles
 
             var cind = indent + 1;
             MetaStructureEntryInfo_s arrEntry = new MetaStructureEntryInfo_s();
+            Span<char> buffer = stackalloc char[114];
             for (int i = 0; i < structInfo.Entries.Length; i++)
             {
                 var entry = structInfo.Entries[i];
@@ -471,11 +472,11 @@ namespace CodeWalker.GameFiles
                         break;
                     case MetaStructureEntryDataType.Float_XYZ:
                         var v3 = MetaTypes.ConvertData<Vector3>(data, eoffset);
-                        SelfClosingTag(sb, cind, ename + " x=\"" + FloatUtil.ToString(v3.X) + "\" y=\"" + FloatUtil.ToString(v3.Y) + "\" z=\"" + FloatUtil.ToString(v3.Z) + "\"");
+                        SelfClosingTag(sb, cind, $"{ename} x=\"{FloatUtil.ToStringSpan(v3.X, buffer)}\" y=\"{FloatUtil.ToStringSpan(v3.Y, buffer)}\" z=\"{FloatUtil.ToStringSpan(v3.Z, buffer)}\"");
                         break;
                     case MetaStructureEntryDataType.Float_XYZW:
                         var v4 = MetaTypes.ConvertData<Vector4>(data, eoffset);
-                        SelfClosingTag(sb, cind, ename + " x=\"" + FloatUtil.ToString(v4.X) + "\" y=\"" + FloatUtil.ToString(v4.Y) + "\" z=\"" + FloatUtil.ToString(v4.Z) + "\" w=\"" + FloatUtil.ToString(v4.W) + "\"");
+                        SelfClosingTag(sb, cind, $"{ename} x=\"{FloatUtil.ToStringSpan(v4.X, buffer)}\" y=\"{FloatUtil.ToStringSpan(v4.Y, buffer)}\" z=\"{FloatUtil.ToStringSpan(v4.Z, buffer)}\" w=\"{FloatUtil.ToStringSpan(v4.W, buffer)}\"");
                         break;
                     case MetaStructureEntryDataType.Hash:
                         var hashVal = MetaTypes.ConvertData<MetaHash>(data, eoffset);
@@ -792,7 +793,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        private class MetaCont
+        private sealed class MetaCont
         {
             public Meta Meta { get; set; }
 
@@ -836,7 +837,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class PsoXml : MetaXmlBase
+    public sealed class PsoXml : MetaXmlBase
     {
 
         public static string GetXml(PsoFile pso)
@@ -1659,7 +1660,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public class PsoCont
+        public sealed class PsoCont
         {
             public PsoFile Pso { get; set; }
 
@@ -1733,7 +1734,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class RbfXml : MetaXmlBase
+    public sealed class RbfXml : MetaXmlBase
     {
 
         public static string GetXml(RbfFile rbf)
@@ -1883,73 +1884,48 @@ namespace CodeWalker.GameFiles
 
         public static void Indent(StringBuilder sb, int indent)
         {
-            for (int i = 0; i < indent; i++)
-            {
-                sb.Append(" ");
-            }
+            sb.Append(' ', indent);
         }
         public static void ErrorXml(StringBuilder sb, int indent, string msg)
         {
             Indent(sb, indent);
-            sb.Append("<error>");
-            sb.Append(msg);
-            sb.Append("</error>");
-            sb.AppendLine();
+            sb.AppendLine($"<error>{msg}</error>");
         }
         public static void OpenTag(StringBuilder sb, int indent, string name, bool appendLine = true, string metaName = "")
         {
             Indent(sb, indent);
-            sb.Append("<");
+            sb.Append('<');
             sb.Append(name);
             if (string.IsNullOrWhiteSpace(metaName))
             {
-                sb.Append(">");
+                sb.Append('>');
             }
             else
             {
-                sb.Append(" name=\"" + metaName + "\">");
+                sb.Append($" name=\"{metaName}\">");
             }
             if (appendLine) sb.AppendLine();
         }
         public static void CloseTag(StringBuilder sb, int indent, string name, bool appendLine = true)
         {
             Indent(sb, indent);
-            sb.Append("</");
-            sb.Append(name);
-            sb.Append(">");
+            sb.Append($"</{name}>");
             if (appendLine) sb.AppendLine();
         }
         public static void ValueTag(StringBuilder sb, int indent, string name, string val, string attr = "value")
         {
             Indent(sb, indent);
-            sb.Append("<");
-            sb.Append(name);
-            sb.Append(" ");
-            sb.Append(attr);
-            sb.Append("=\"");
-            sb.Append(val);
-            sb.Append("\" />");
-            sb.AppendLine();
+            sb.AppendLine($"<{name} {attr}=\"{val}\" />");
         }
         public static void OneLineTag(StringBuilder sb, int indent, string name, string text)
         {
             Indent(sb, indent);
-            sb.Append("<");
-            sb.Append(name);
-            sb.Append(">");
-            sb.Append(text);
-            sb.Append("</");
-            sb.Append(name);
-            sb.Append(">");
-            sb.AppendLine();
+            sb.AppendLine($"<{name}>{text}</{name}>");
         }
         public static void SelfClosingTag(StringBuilder sb, int indent, string val)
         {
             Indent(sb, indent);
-            sb.Append("<");
-            sb.Append(val);
-            sb.Append(" />");
-            sb.AppendLine();
+            sb.AppendLine($"<{val} />");
         }
         public static void StringTag(StringBuilder sb, int indent, string name, string text)
         {
@@ -1957,14 +1933,14 @@ namespace CodeWalker.GameFiles
             else SelfClosingTag(sb, indent, name);
         }
 
-        public static void WriteRawArrayContent<T>(StringBuilder sb, T[] arr, int ind, Func<T, string> formatter = null, int arrRowSize = 10) where T : struct
+        public static void WriteRawArrayContent<T>(StringBuilder sb, T[] arr, int ind, Func<T, string>? formatter = null, int arrRowSize = 10) where T : struct
         {
-            var aCount = arr?.Length ?? 0;
+            var aCount = arr.Length;
             for (int n = 0; n < aCount; n++)
             {
                 var col = n % arrRowSize;
                 if (col == 0) Indent(sb, ind);
-                if (col > 0) sb.Append(" ");
+                if (col > 0) sb.Append(' ');
                 string str = (formatter != null) ? formatter(arr[n]) : arr[n].ToString();
                 sb.Append(str);
                 bool lastcol = (col == (arrRowSize - 1));
@@ -1972,9 +1948,20 @@ namespace CodeWalker.GameFiles
                 if (lastcol || lastn) sb.AppendLine();
             }
         }
-        public static void WriteRawArray<T>(StringBuilder sb, T[] arr, int ind, string name, string typeName, Func<T, string> formatter = null, int arrRowSize = 10) where T : struct
+
+        public static void WriteRawArray<T>(StringBuilder sb, T[] arr, int ind, string name, string typeName, Func<T, string>? formatter = null, int arrRowSize = 10) where T : struct
         {
-            var aCount = arr?.Length ?? 0;
+            WriteRawArray<T>(sb, arr.AsSpan(), ind, name, typeName, formatter, arrRowSize);
+        }
+
+        public static void WriteRawArray<T>(StringBuilder sb, Span<T> arr, int ind, string name, string typeName, Func<T, string>? formatter = null, int arrRowSize = 10) where T : struct
+        {
+            WriteRawArray<T>(sb, (ReadOnlySpan<T>)arr, ind, name, typeName, formatter, arrRowSize);
+        }
+
+        public static void WriteRawArray<T>(StringBuilder sb, ReadOnlySpan<T> arr, int ind, string name, string typeName, Func<T, string>? formatter = null, int arrRowSize = 10) where T : struct
+        {
+            var aCount = arr.Length;
             //var arrRowSize = 10;
             var aind = ind + 1;
             var arrTag = name;// + " itemType=\"" + typeName + "\"";
@@ -1985,8 +1972,8 @@ namespace CodeWalker.GameFiles
                     OpenTag(sb, ind, arrTag, false);
                     for (int n = 0; n < aCount; n++)
                     {
-                        if (n > 0) sb.Append(" ");
-                        string str = (formatter != null) ? formatter(arr[n]) : arr[n].ToString();
+                        if (n > 0) sb.Append(' ');
+                        var str = (formatter != null) ? formatter(arr[n]).AsSpan() : arr[n].ToString().AsSpan();
                         sb.Append(str);
                     }
                     CloseTag(sb, 0, name);
@@ -1998,8 +1985,8 @@ namespace CodeWalker.GameFiles
                     {
                         var col = n % arrRowSize;
                         if (col == 0) Indent(sb, aind);
-                        if (col > 0) sb.Append(" ");
-                        string str = (formatter != null) ? formatter(arr[n]) : arr[n].ToString();
+                        if (col > 0) sb.Append(' ');
+                        var str = (formatter != null) ? formatter(arr[n]).AsSpan() : arr[n].ToString().AsSpan();
                         sb.Append(str);
                         bool lastcol = (col == (arrRowSize - 1));
                         bool lastn = (n == (aCount - 1));
@@ -2013,6 +2000,51 @@ namespace CodeWalker.GameFiles
                 SelfClosingTag(sb, ind, arrTag);
             }
         }
+
+
+        public static void WriteRawArray<T>(StringBuilder sb, ReadOnlySpan<T> arr, int ind, string name, string typeName, Func<T, ReadOnlySpan<char>, ReadOnlySpan<char>> formatter = null, int arrRowSize = 10) where T : struct
+        {
+            var aCount = arr.Length;
+            //var arrRowSize = 10;
+            var aind = ind + 1;
+            var arrTag = name;// + " itemType=\"" + typeName + "\"";
+            Span<char> buffer = stackalloc char[124];
+            if (aCount > 0)
+            {
+                if (aCount <= arrRowSize)
+                {
+                    OpenTag(sb, ind, arrTag, false);
+                    for (int n = 0; n < aCount; n++)
+                    {
+                        if (n > 0) sb.Append(' ');
+                        var str = (formatter != null) ? formatter(arr[n], buffer) : arr[n].ToString().AsSpan();
+                        sb.Append(str);
+                    }
+                    CloseTag(sb, 0, name);
+                }
+                else
+                {
+                    OpenTag(sb, ind, arrTag);
+                    for (int n = 0; n < aCount; n++)
+                    {
+                        var col = n % arrRowSize;
+                        if (col == 0) Indent(sb, aind);
+                        if (col > 0) sb.Append(' ');
+                        var str = (formatter != null) ? formatter(arr[n], buffer) : arr[n].ToString().AsSpan();
+                        sb.Append(str);
+                        bool lastcol = (col == (arrRowSize - 1));
+                        bool lastn = (n == (aCount - 1));
+                        if (lastcol || lastn) sb.AppendLine();
+                    }
+                    CloseTag(sb, ind, name);
+                }
+            }
+            else
+            {
+                SelfClosingTag(sb, ind, arrTag);
+            }
+        }
+
         public static void WriteItemArray<T>(StringBuilder sb, T[] arr, int ind, string name, string typeName, Func<T, string> formatter) where T : struct
         {
             var aCount = arr?.Length ?? 0;
@@ -2045,7 +2077,7 @@ namespace CodeWalker.GameFiles
                 var cind2 = ind + 2;
                 for (int i = 0; i < itemCount; i++)
                 {
-                    if (arr[i] != null)
+                    if (arr[i] is not null)
                     {
                         OpenTag(sb, cind, "Item");
                         arr[i].WriteXml(sb, cind2);
@@ -2072,7 +2104,7 @@ namespace CodeWalker.GameFiles
                 var cind = ind + 1;
                 for (int i = 0; i < itemCount; i++)
                 {
-                    if (arr[i] != null)
+                    if (arr[i] is not null)
                     {
                         arr[i].WriteXml(sb, cind);
                     }
@@ -2178,7 +2210,8 @@ namespace CodeWalker.GameFiles
         public static string HashString(MetaName h)
         {
             uint uh = (uint)h;
-            if (uh == 0) return "";
+            if (uh == 0)
+                return "";
 
             string str;
             if (MetaNames.TryGetString(uh, out str)) return str;
@@ -2189,18 +2222,20 @@ namespace CodeWalker.GameFiles
             //TODO: do extra hash lookup here
             //if(Lookup.TryGetValue(uh, out str)) ...
 
-            return "hash_" + uh.ToString("X").PadLeft(8, '0');
+            return $"hash_{uh.ToString("X").PadLeft(8, '0')}";
 
         }
         public static string HashString(MetaHash h)
         {
-            if (h == 0) return "";
+            if (h == 0)
+                return "";
 
             var str = JenkIndex.TryGetString(h);
 
             if (string.IsNullOrEmpty(str))
             {
-                if (MetaNames.TryGetString(h, out str)) return str;
+                if (MetaNames.TryGetString(h, out str))
+                    return str;
             }
 
             //todo: make sure JenkIndex is built!
@@ -2208,20 +2243,22 @@ namespace CodeWalker.GameFiles
 
 
             if (!string.IsNullOrEmpty(str)) return str;
-            return "hash_" + h.Hex;
+            return $"hash_{h.Hex}";
         }
         public static string HashString(TextHash h)
         {
-            uint uh = h.Hash;
-            if (uh == 0) return "";
+            var uh = h.Hash;
+            if (uh == 0)
+                return "";
 
             var str = GlobalText.TryGetString(uh);
-            if (!string.IsNullOrEmpty(str)) return str;
+            if (!string.IsNullOrEmpty(str))
+                return str;
 
             //TODO: do extra hash lookup here
             //if(Lookup.TryGetValue(uh, out str)) ...
 
-            return "hash_" + uh.ToString("X").PadLeft(8, '0');
+            return $"hash_{uh.ToString("X").PadLeft(8, '0')}";
         }
 
 
@@ -2238,7 +2275,7 @@ namespace CodeWalker.GameFiles
 
 
             //if (h == 0) return "";
-            return "0x" + h.ToString("X");
+            return $"0x{h:X}";
 
         }
 

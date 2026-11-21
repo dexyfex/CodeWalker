@@ -128,6 +128,7 @@ namespace ST.Library.UI.NodeEditor
         /// Gets or sets the curvature of the connection between Option
         /// </summary>
         [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public float Curvature {
             get { return _Curvature; }
             set {
@@ -315,6 +316,7 @@ namespace ST.Library.UI.NodeEditor
         /// Gets or sets the background color used by the canvas to draw the Node tag details
         /// </summary>
         [Description("Get or set the background color used for drawing Node tag details on canvas")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Color MarkBackColor {
             get { return _MarkBackColor; }
             set {
@@ -371,6 +373,7 @@ namespace ST.Library.UI.NodeEditor
         /// Get or set the background color of the edge position hint area in the canvas
         /// </summary>
         [Description("Get or set the background color of the edge position hint area in the canvas")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Color LocationBackColor {
             get { return _LocationBackColor; }
             set {

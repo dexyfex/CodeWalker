@@ -1,12 +1,18 @@
-﻿using CodeWalker.Properties;
+﻿#define TRACE
+
+using CodeWalker.Properties;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Windows.Shell;
+
+[module: SkipLocalsInit]
 
 namespace CodeWalker
 {
@@ -18,7 +24,6 @@ namespace CodeWalker
         [STAThread]
         static void Main(string[] args)
         {
-
             bool menumode = false;
             bool explorermode = false;
             bool projectmode = false;
@@ -106,12 +111,13 @@ namespace CodeWalker
 
         static void EnsureJumpList()
         {
-            if (Settings.Default.JumpListInitialised) return;
+            if (Settings.Default.JumpListInitialised)
+                return;
 
             try
             {
-                var cwpath = Assembly.GetEntryAssembly().Location;
-                var cwdir = Path.GetDirectoryName(cwpath);
+                var cwdir = AppContext.BaseDirectory;
+                var cwpath = Path.Combine(cwdir, "CodeWalker.exe");
 
                 var jtWorld = new JumpTask();
                 jtWorld.ApplicationPath = cwpath;
@@ -157,12 +163,15 @@ namespace CodeWalker
                 jumpList.JumpItems.Add(jtPeds);
 
                 jumpList.Apply();
-
-                Settings.Default.JumpListInitialised = true;
-                Settings.Default.Save();
             }
-            catch
-            { }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
+
+            Settings.Default.Upgrade();
+            Settings.Default.JumpListInitialised = true;
+            Settings.Default.Save();
         }
     }
 }

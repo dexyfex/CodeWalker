@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -11,7 +11,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    public class CacheDatFile : PackedFile
+    public sealed class CacheDatFile : PackedFile
     {
         public RpfFileEntry FileEntry { get; set; }
 
@@ -378,7 +378,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class CacheFileDate : IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class CacheFileDate : IMetaXmlItem
     {
         public MetaHash FileName { get; set; } //"resource_surrogate:/%s.rpf"
         public long TimeStamp { get; set; }
@@ -421,7 +421,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class BoundsStoreItem : IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class BoundsStoreItem : IMetaXmlItem
     {
         public MetaHash Name { get; set; }
         public Vector3 Min { get; set; }
@@ -477,7 +477,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class CInteriorProxy : IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class CInteriorProxy : IMetaXmlItem
     {
         public uint Unk01 { get; set; }
         public uint Unk02 { get; set; }
@@ -783,7 +783,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class MapDataStoreNode : IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class MapDataStoreNode : IMetaXmlItem
     {
         public MetaHash Name { get; set; }
         public MetaHash ParentName { get; set; }
@@ -947,7 +947,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class MapDataStoreNodeExtra
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class MapDataStoreNodeExtra
     {
         public uint Unk01; //0
         public byte[] Unk02; //1 - 16  (60 bytes)
@@ -1025,7 +1025,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class CacheDatXml : MetaXmlBase
+    public sealed class CacheDatXml : MetaXmlBase
     {
 
         public static string GetXml(CacheDatFile cdf)
@@ -1051,7 +1051,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class XmlCacheDat
+    public sealed class XmlCacheDat
     {
 
         public static CacheDatFile GetCacheDat(string xml)

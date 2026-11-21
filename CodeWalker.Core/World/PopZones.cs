@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.World
 {
-    public class PopZones : BasePathData
+    public sealed class PopZones : BasePathData
     {
         public volatile bool Inited = false;
         public GameFileCache GameFileCache;
@@ -157,7 +157,7 @@ namespace CodeWalker.World
 
 
 
-    public class PopZone
+    public sealed class PopZone
     {
         public string NameLabel { get; set; }
         public string Name { get; set; } //lookup from gxt2 with label..?
@@ -170,7 +170,7 @@ namespace CodeWalker.World
     }
 
 
-    public class PopZoneBox
+    public sealed class PopZoneBox
     {
         public string ID { get; set; }
         public BoundingBox Box { get; set; }

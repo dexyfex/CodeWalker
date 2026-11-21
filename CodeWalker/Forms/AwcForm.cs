@@ -8,14 +8,17 @@ using System.Windows.Forms;
 using System.Drawing;
 using System.Linq;
 using Range = FastColoredTextBoxNS.Range;
+using System.ComponentModel;
 
 namespace CodeWalker.Forms
 {
     public partial class AwcForm : Form
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public AwcFile Awc { get; set; }
 
         private string fileName;
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FileName
         {
             get { return fileName; }
@@ -25,6 +28,7 @@ namespace CodeWalker.Forms
                 UpdateFormTitle();
             }
         }
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FilePath { get; set; }
 
         private bool LoadingXml = false;

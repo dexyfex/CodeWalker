@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -8,7 +8,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    public class YvrFile : GameFile, PackedFile
+    public sealed class YvrFile : GameFile, PackedFile
     {
         public VehicleRecordList Records { get; set; }
 
@@ -62,7 +62,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    public class YvrXml : MetaXmlBase
+    public sealed class YvrXml : MetaXmlBase
     {
 
         public static string GetXml(YvrFile yvr)
@@ -80,7 +80,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlYvr
+    public sealed class XmlYvr
     {
 
         public static YvrFile GetYvr(string xml, string inputFolder = "")

@@ -64,7 +64,7 @@ namespace CodeWalker.Tools
 
             try
             {
-                GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, Settings.Default.Key);
+                GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
                 KeysLoaded = true;
                 UpdateStatus("Ready to scan...");
             }
@@ -146,8 +146,6 @@ namespace CodeWalker.Tools
                     totfolders += rf.GrandTotalFolderCount;
                     totresfiles += rf.GrandTotalResourceCount;
                     totbinfiles += rf.GrandTotalBinaryFileCount;
-
-                    AddScannedFile(rf, null, true);
 
                     RootFiles.Add(rf);
                 }

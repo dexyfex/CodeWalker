@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.World
 {
-    public class Camera
+    public sealed class Camera
     {
         public Vector3 TargetRotation = Vector3.Zero;
         public Vector3 CurrentRotation = Vector3.Zero;
@@ -136,7 +136,7 @@ namespace CodeWalker.World
                 }
                 LocalLookAt = Vector3.Zero;
                 Position = cpos;
-                //Position.Z = 1000.0f;
+                Position.Z = 1000.0f;
                 ViewDirection = -Vector3.UnitZ;
                 UpDirection = Vector3.UnitY;
             }
@@ -289,7 +289,7 @@ namespace CodeWalker.World
 
     }
 
-    public class Frustum
+    public sealed class Frustum
     {
         public Plane[] Planes = new Plane[6];
         public Vector3 Position;

@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +9,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
 
-    public class VehicleRecordList : ResourceFileBase
+    public sealed class VehicleRecordList : ResourceFileBase
     {
         public override long BlockLength => 0x20;
 
@@ -20,13 +20,13 @@ namespace CodeWalker.GameFiles
             this.Entries = new ResourceSimpleList64<VehicleRecordEntry>();
         }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
             this.Entries = reader.ReadBlock<ResourceSimpleList64<VehicleRecordEntry>>();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -89,16 +89,16 @@ namespace CodeWalker.GameFiles
 
 
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, Entries)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, Entries)
             };
         }
     }
 
 
-    public class VehicleRecordEntry : ResourceSystemBlock
+    public sealed class VehicleRecordEntry : ResourceSystemBlock
     {
         // this looks exactly like an rrr entry:
         // -> http://www.gtamodding.com/wiki/Carrec
@@ -206,7 +206,7 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Time = reader.ReadUInt32();
@@ -225,7 +225,7 @@ namespace CodeWalker.GameFiles
             this.HandbrakeUsed = reader.ReadByte();
             this.Position = reader.ReadVector3();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(this.Time);

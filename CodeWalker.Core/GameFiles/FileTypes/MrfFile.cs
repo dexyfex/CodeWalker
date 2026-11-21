@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using TC = System.ComponentModel.TypeConverterAttribute;
@@ -9,7 +9,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    [TC(typeof(EXP))] public class MrfFile : GameFile, PackedFile
+    [TC(typeof(EXP))] public sealed class MrfFile : GameFile, PackedFile
     {
         public byte[] RawFileData { get; set; }
         public uint Magic { get; set; } = 0x45566F4D; // 'MoVE'
@@ -224,6 +224,8 @@ namespace CodeWalker.GameFiles
         private MrfNode ReadNode(DataReader r)
         {
             var startPos = r.Position;
+            if (r.Length - startPos < 2) return null; //EOF, no room for another node type (the Position check after the loop catches leftovers)
+
             var nodeType = (MrfNodeType)r.ReadUInt16();
             r.Position = startPos;
 
@@ -786,7 +788,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writer used to calculate where the nodes will be placed, so the relative offsets can be calculated before using the real writer.
         /// </summary>
-        private class NoOpDataWriter : DataWriter
+        private sealed class NoOpDataWriter : DataWriter
         {
             private long length;
             private long position;
@@ -2103,7 +2105,7 @@ namespace CodeWalker.GameFiles
 
 #region mrf node structs
 
-    [TC(typeof(EXP))] public class MrfHeaderUnk1 : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class MrfHeaderUnk1 : IMetaXmlItem
     {
         public uint Size { get; set; }
         public byte[] Bytes { get; set; }
@@ -2200,7 +2202,7 @@ namespace CodeWalker.GameFiles
         None = 3,
     }
 
-    [TC(typeof(EXP))] public class MrfStateTransition : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class MrfStateTransition : IMetaXmlItem
     {
         // rage::mvTransitionDef
 
@@ -2781,7 +2783,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfConditionParameterInsideRange : MrfConditionWithParameterAndRangeBase
+    [TC(typeof(EXP))] public sealed class MrfConditionParameterInsideRange : MrfConditionWithParameterAndRangeBase
     {
         public MrfConditionParameterInsideRange() : base(MrfConditionType.ParameterInsideRange) { }
         public MrfConditionParameterInsideRange(DataReader r) : base(r) { }
@@ -2791,7 +2793,7 @@ namespace CodeWalker.GameFiles
             return $"{FloatUtil.ToString(MinValue)} < '{ParameterName}' < {FloatUtil.ToString(MaxValue)}";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionParameterOutsideRange : MrfConditionWithParameterAndRangeBase
+    [TC(typeof(EXP))] public sealed class MrfConditionParameterOutsideRange : MrfConditionWithParameterAndRangeBase
     {
         public MrfConditionParameterOutsideRange() : base(MrfConditionType.ParameterOutsideRange) { }
         public MrfConditionParameterOutsideRange(DataReader r) : base(r) { }
@@ -2801,7 +2803,7 @@ namespace CodeWalker.GameFiles
             return $"'{ParameterName}' < {FloatUtil.ToString(MinValue)} < {FloatUtil.ToString(MaxValue)} < '{ParameterName}'";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionMoveNetworkTrigger : MrfConditionBitTestBase
+    [TC(typeof(EXP))] public sealed class MrfConditionMoveNetworkTrigger : MrfConditionBitTestBase
     {
         public MrfConditionMoveNetworkTrigger() : base(MrfConditionType.MoveNetworkTrigger) { }
         public MrfConditionMoveNetworkTrigger(DataReader r) : base(r) { }
@@ -2811,7 +2813,7 @@ namespace CodeWalker.GameFiles
             return (Invert ? "!" : "") + $"trigger({FindBitName(mrf)})";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionMoveNetworkFlag : MrfConditionBitTestBase
+    [TC(typeof(EXP))] public sealed class MrfConditionMoveNetworkFlag : MrfConditionBitTestBase
     {
         public MrfConditionMoveNetworkFlag() : base(MrfConditionType.MoveNetworkFlag) { }
         public MrfConditionMoveNetworkFlag(DataReader r) : base(r) { }
@@ -2821,7 +2823,7 @@ namespace CodeWalker.GameFiles
             return (Invert ? "!" : "") + $"flag({FindBitName(mrf)})";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionParameterGreaterThan : MrfConditionWithParameterAndValueBase
+    [TC(typeof(EXP))] public sealed class MrfConditionParameterGreaterThan : MrfConditionWithParameterAndValueBase
     {
         public MrfConditionParameterGreaterThan() : base(MrfConditionType.ParameterGreaterThan) { }
         public MrfConditionParameterGreaterThan(DataReader r) : base(r) { }
@@ -2831,7 +2833,7 @@ namespace CodeWalker.GameFiles
             return $"'{ParameterName}' > {FloatUtil.ToString(Value)}";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionParameterGreaterOrEqual : MrfConditionWithParameterAndValueBase
+    [TC(typeof(EXP))] public sealed class MrfConditionParameterGreaterOrEqual : MrfConditionWithParameterAndValueBase
     {
         public MrfConditionParameterGreaterOrEqual() : base(MrfConditionType.ParameterGreaterOrEqual) { }
         public MrfConditionParameterGreaterOrEqual(DataReader r) : base(r) { }
@@ -2841,7 +2843,7 @@ namespace CodeWalker.GameFiles
             return $"'{ParameterName}' >= {FloatUtil.ToString(Value)}";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionParameterLessThan : MrfConditionWithParameterAndValueBase
+    [TC(typeof(EXP))] public sealed class MrfConditionParameterLessThan : MrfConditionWithParameterAndValueBase
     {
         public MrfConditionParameterLessThan() : base(MrfConditionType.ParameterLessThan) { }
         public MrfConditionParameterLessThan(DataReader r) : base(r) { }
@@ -2851,7 +2853,7 @@ namespace CodeWalker.GameFiles
             return $"'{ParameterName}' < {FloatUtil.ToString(Value)}";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionParameterLessOrEqual : MrfConditionWithParameterAndValueBase
+    [TC(typeof(EXP))] public sealed class MrfConditionParameterLessOrEqual : MrfConditionWithParameterAndValueBase
     {
         public MrfConditionParameterLessOrEqual() : base(MrfConditionType.ParameterLessOrEqual) { }
         public MrfConditionParameterLessOrEqual(DataReader r) : base(r) { }
@@ -2861,7 +2863,7 @@ namespace CodeWalker.GameFiles
             return $"'{ParameterName}' <= {FloatUtil.ToString(Value)}";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionTimeGreaterThan : MrfConditionWithValueBase
+    [TC(typeof(EXP))] public sealed class MrfConditionTimeGreaterThan : MrfConditionWithValueBase
     {
         public MrfConditionTimeGreaterThan() : base(MrfConditionType.TimeGreaterThan) { }
         public MrfConditionTimeGreaterThan(DataReader r) : base(r) { }
@@ -2871,7 +2873,7 @@ namespace CodeWalker.GameFiles
             return $"Time > {FloatUtil.ToString(Value)}";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionTimeLessThan : MrfConditionWithValueBase
+    [TC(typeof(EXP))] public sealed class MrfConditionTimeLessThan : MrfConditionWithValueBase
     {
         public MrfConditionTimeLessThan() : base(MrfConditionType.TimeLessThan) { }
         public MrfConditionTimeLessThan(DataReader r) : base(r) { }
@@ -2881,7 +2883,7 @@ namespace CodeWalker.GameFiles
             return $"Time < {FloatUtil.ToString(Value)}";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionEventOccurred : MrfConditionWithParameterAndBoolValueBase
+    [TC(typeof(EXP))] public sealed class MrfConditionEventOccurred : MrfConditionWithParameterAndBoolValueBase
     {
         public bool Invert { get => Value; set => Value = value; }
 
@@ -2893,7 +2895,7 @@ namespace CodeWalker.GameFiles
             return (Invert ? "!" : "") + $"event('{ParameterName}')";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionBoolParameterExists : MrfConditionWithParameterAndBoolValueBase
+    [TC(typeof(EXP))] public sealed class MrfConditionBoolParameterExists : MrfConditionWithParameterAndBoolValueBase
     {
         public bool Invert { get => Value; set => Value = value; }
 
@@ -2905,7 +2907,7 @@ namespace CodeWalker.GameFiles
             return (Invert ? "!" : "") + $"exists('{ParameterName}')";
         }
     }
-    [TC(typeof(EXP))] public class MrfConditionBoolParameterEquals : MrfConditionWithParameterAndBoolValueBase
+    [TC(typeof(EXP))] public sealed class MrfConditionBoolParameterEquals : MrfConditionWithParameterAndBoolValueBase
     {
         public MrfConditionBoolParameterEquals() : base(MrfConditionType.BoolParameterEquals) { }
         public MrfConditionBoolParameterEquals(DataReader r) : base(r) { }
@@ -2919,7 +2921,7 @@ namespace CodeWalker.GameFiles
     /// <summary>
     /// Before the target node updates, sets the target node parameter to the source network parameter value.
     /// </summary>
-    [TC(typeof(EXP))] public class MrfStateInputParameter : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class MrfStateInputParameter : IMetaXmlItem
     {
         // rage::mvNodeStateDef::InputParameter
 
@@ -2970,7 +2972,7 @@ namespace CodeWalker.GameFiles
     /// <summary>
     /// Sets a network bool parameter named <see cref="ParameterName"/> to true when the event occurs on the specified node.
     /// </summary>
-    [TC(typeof(EXP))] public class MrfStateEvent : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class MrfStateEvent : IMetaXmlItem
     {
         // rage::mvNodeStateDef::Event
 
@@ -3016,7 +3018,7 @@ namespace CodeWalker.GameFiles
     /// <summary>
     /// After the source node updates, sets the target network parameter to the source node parameter value.
     /// </summary>
-    [TC(typeof(EXP))] public class MrfStateOutputParameter : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class MrfStateOutputParameter : IMetaXmlItem
     {
         // rage::mvNodeStateDef::OutputParameter
 
@@ -3064,7 +3066,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfStateRef
+    [TC(typeof(EXP))] public sealed class MrfStateRef
     {
         public MetaHash StateName { get; set; }
         public int StateOffset { get; set; } // offset from the start of this field
@@ -3148,7 +3150,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfStateOperatorFinish : MrfStateOperator
+    [TC(typeof(EXP))] public sealed class MrfStateOperatorFinish : MrfStateOperator
     {
         public uint Unk1_Unused { get; set; }
 
@@ -3165,7 +3167,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfStateOperatorPushLiteral : MrfStateOperator
+    [TC(typeof(EXP))] public sealed class MrfStateOperatorPushLiteral : MrfStateOperator
     {
         public float Value { get; set; }
 
@@ -3196,7 +3198,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfStateOperatorPushParameter : MrfStateOperator
+    [TC(typeof(EXP))] public sealed class MrfStateOperatorPushParameter : MrfStateOperator
     {
         public MetaHash ParameterName { get; set; }
 
@@ -3228,7 +3230,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfStateOperatorAdd : MrfStateOperator
+    [TC(typeof(EXP))] public sealed class MrfStateOperatorAdd : MrfStateOperator
     {
         public uint Unk1_Unused { get; set; }
 
@@ -3245,7 +3247,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfStateOperatorMultiply : MrfStateOperator
+    [TC(typeof(EXP))] public sealed class MrfStateOperatorMultiply : MrfStateOperator
     {
         public uint Unk1_Unused { get; set; }
 
@@ -3262,7 +3264,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfStateOperatorRemap : MrfStateOperator
+    [TC(typeof(EXP))] public sealed class MrfStateOperatorRemap : MrfStateOperator
     {
         public int DataOffset { get; set; } = 4; // offset from the start of this field to Min field (always 4)
         public float Min { get; set; }     // minimum of input range
@@ -3324,7 +3326,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfStateOperatorRemapRange : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class MrfStateOperatorRemapRange : IMetaXmlItem
     {
         public uint Unk1_Unused { get; set; } // always 0, seems unused
         public float Percent { get; set; } // if less than or equal to ((origValue - origMin) / (origMax - origMin)), this range is selected for the remap operation
@@ -3371,7 +3373,7 @@ namespace CodeWalker.GameFiles
     /// <summary>
     /// Before the node updates, calculates the specified operations and stores the value in a node parameter.
     /// </summary>
-    [TC(typeof(EXP))] public class MrfStateOperation : IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class MrfStateOperation : IMetaXmlItem
     {
         // rage::mvNodeStateDef::Operation
 
@@ -3482,7 +3484,7 @@ namespace CodeWalker.GameFiles
 
 #region mrf node classes
     
-    [TC(typeof(EXP))] public class MrfNodeStateMachine : MrfNodeStateBase
+    [TC(typeof(EXP))] public sealed class MrfNodeStateMachine : MrfNodeStateBase
     {
         // rage__mvNodeStateMachineClass (1)
 
@@ -3598,14 +3600,14 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeTail : MrfNode
+    [TC(typeof(EXP))] public sealed class MrfNodeTail : MrfNode
     {
         // rage__mvNodeTail (2)
 
         public MrfNodeTail() : base(MrfNodeType.Tail) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeInlinedStateMachine : MrfNodeStateBase
+    [TC(typeof(EXP))] public sealed class MrfNodeInlinedStateMachine : MrfNodeStateBase
     {
         // rage__mvNodeInlinedStateMachine (3)
 
@@ -3727,7 +3729,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeAnimation : MrfNodeWithFlagsBase
+    [TC(typeof(EXP))] public sealed class MrfNodeAnimation : MrfNodeWithFlagsBase
     {
         // rage__mvNode* (4) not used in final game
         // Probably not worth researching further. Seems like the introduction of NodeClip (and rage::crClip), made this node obsolete.
@@ -3829,35 +3831,35 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeBlend : MrfNodePairWeightedBase
+    [TC(typeof(EXP))] public sealed class MrfNodeBlend : MrfNodePairWeightedBase
     {
         // rage__mvNodeBlend (5)
 
         public MrfNodeBlend() : base(MrfNodeType.Blend) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeAddSubtract : MrfNodePairWeightedBase
+    [TC(typeof(EXP))] public sealed class MrfNodeAddSubtract : MrfNodePairWeightedBase
     {
         // rage__mvNodeAddSubtract (6)
 
         public MrfNodeAddSubtract() : base(MrfNodeType.AddSubtract) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeFilter : MrfNodeWithChildAndFilterBase
+    [TC(typeof(EXP))] public sealed class MrfNodeFilter : MrfNodeWithChildAndFilterBase
     {
         // rage__mvNodeFilter (7)
 
         public MrfNodeFilter() : base(MrfNodeType.Filter) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeMirror : MrfNodeWithChildAndFilterBase
+    [TC(typeof(EXP))] public sealed class MrfNodeMirror : MrfNodeWithChildAndFilterBase
     {
         // rage__mvNodeMirror (8)
 
         public MrfNodeMirror() : base(MrfNodeType.Mirror) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeFrame : MrfNodeWithFlagsBase
+    [TC(typeof(EXP))] public sealed class MrfNodeFrame : MrfNodeWithFlagsBase
     {
         // rage__mvNodeFrame (9)
 
@@ -3918,14 +3920,14 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeIk : MrfNode
+    [TC(typeof(EXP))] public sealed class MrfNodeIk : MrfNode
     {
         // rage__mvNodeIk (10)
 
         public MrfNodeIk() : base(MrfNodeType.Ik) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeBlendN : MrfNodeNBase
+    [TC(typeof(EXP))] public sealed class MrfNodeBlendN : MrfNodeNBase
     {
         // rage__mvNodeBlendN (13)
 
@@ -3940,7 +3942,7 @@ namespace CodeWalker.GameFiles
         Unk3 = 3,            // unknown, only ClipContainerName is set when used (only used in minigame_drilling_bag.mrf)
     }
 
-    [TC(typeof(EXP))] public class MrfNodeClip : MrfNodeWithFlagsBase
+    [TC(typeof(EXP))] public sealed class MrfNodeClip : MrfNodeWithFlagsBase
     {
         // rage__mvNodeClip (15)
 
@@ -4139,7 +4141,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodePm : MrfNodeWithFlagsBase
+    [TC(typeof(EXP))] public sealed class MrfNodePm : MrfNodeWithFlagsBase
     {
         // rage__mvNode* (17) not used in final game
         // The backing node is rage::crmtNodePm
@@ -4254,7 +4256,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeExtrapolate : MrfNodeWithChildBase
+    [TC(typeof(EXP))] public sealed class MrfNodeExtrapolate : MrfNodeWithChildBase
     {
         // rage__mvNodeExtrapolate (18)
 
@@ -4315,7 +4317,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeExpression : MrfNodeWithChildBase
+    [TC(typeof(EXP))] public sealed class MrfNodeExpression : MrfNodeWithChildBase
     {
         // rage__mvNodeExpression (19)
 
@@ -4540,7 +4542,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeCapture : MrfNodeWithChildBase
+    [TC(typeof(EXP))] public sealed class MrfNodeCapture : MrfNodeWithChildBase
     {
         // rage::mvNodeCaptureDef (20)
 
@@ -4601,7 +4603,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeProxy : MrfNode
+    [TC(typeof(EXP))] public sealed class MrfNodeProxy : MrfNode
     {
         // rage__mvNodeProxy (21)
 
@@ -4641,21 +4643,21 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeAddN : MrfNodeNBase
+    [TC(typeof(EXP))] public sealed class MrfNodeAddN : MrfNodeNBase
     {
         // rage__mvNodeAddN (22)
 
         public MrfNodeAddN() : base(MrfNodeType.AddN) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeIdentity : MrfNode
+    [TC(typeof(EXP))] public sealed class MrfNodeIdentity : MrfNode
     {
         // rage__mvNodeIdentity (23)
 
         public MrfNodeIdentity() : base(MrfNodeType.Identity) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeMerge : MrfNodePairBase
+    [TC(typeof(EXP))] public sealed class MrfNodeMerge : MrfNodePairBase
     {
         // rage::mvNodeMergeDef (24)
 
@@ -4776,7 +4778,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodePose : MrfNodeWithFlagsBase
+    [TC(typeof(EXP))] public sealed class MrfNodePose : MrfNodeWithFlagsBase
     {
         // rage__mvNodePose (25)
 
@@ -4815,14 +4817,14 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeMergeN : MrfNodeNBase
+    [TC(typeof(EXP))] public sealed class MrfNodeMergeN : MrfNodeNBase
     {
         // rage__mvNodeMergeN (26)
 
         public MrfNodeMergeN() : base(MrfNodeType.MergeN) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeState : MrfNodeStateBase
+    [TC(typeof(EXP))] public sealed class MrfNodeState : MrfNodeStateBase
     {
         // rage__mvNodeState (27)
 
@@ -5056,21 +5058,21 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeInvalid : MrfNode
+    [TC(typeof(EXP))] public sealed class MrfNodeInvalid : MrfNode
     {
         // rage__mvNodeInvalid (28)
 
         public MrfNodeInvalid() : base(MrfNodeType.Invalid) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeJointLimit : MrfNodeWithChildAndFilterBase
+    [TC(typeof(EXP))] public sealed class MrfNodeJointLimit : MrfNodeWithChildAndFilterBase
     {
         // rage__mvNodeJointLimit (29)
 
         public MrfNodeJointLimit() : base(MrfNodeType.JointLimit) { }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeSubNetwork : MrfNode
+    [TC(typeof(EXP))] public sealed class MrfNodeSubNetwork : MrfNode
     {
         // rage__mvNodeSubNetworkClass (30)
 
@@ -5103,7 +5105,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class MrfNodeReference : MrfNode
+    [TC(typeof(EXP))] public sealed class MrfNodeReference : MrfNode
     {
         // rage__mvNodeReference (31)
 
@@ -5349,7 +5351,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class MrfXml : MetaXmlBase
+    public sealed class MrfXml : MetaXmlBase
     {
         public static string GetXml(MrfFile mrf)
         {
@@ -5452,7 +5454,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    public class XmlMrf
+    public sealed class XmlMrf
     {
         public static MrfFile GetMrf(string xml)
         {

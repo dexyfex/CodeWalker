@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -28,6 +28,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
@@ -37,7 +38,8 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class string_r : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))]
+    public sealed class string_r : ResourceSystemBlock
     {
         // Represents a string that can be referenced in a resource structure.
 
@@ -54,12 +56,12 @@ namespace CodeWalker.GameFiles
         /// </summary>
         public string Value { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             Value = reader.ReadString();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             writer.Write(Value);
         }
@@ -71,9 +73,10 @@ namespace CodeWalker.GameFiles
 
         public static explicit operator string_r(string value)
         {
-            var x = new string_r();
-            x.Value = value;
-            return x;
+            return new string_r
+            {
+                Value = value
+            };
         }
         public override string ToString()
         {
@@ -203,7 +206,7 @@ namespace CodeWalker.GameFiles
 
         public float[] ToArray()
         {
-            return new[] { Column1.X, Column1.Y, Column1.Z, Column2.X, Column2.Y, Column2.Z, Column3.X, Column3.Y, Column3.Z, Column4.X, Column4.Y, Column4.Z };
+            return [Column1.X, Column1.Y, Column1.Z, Column2.X, Column2.Y, Column2.Z, Column3.X, Column3.Y, Column3.Z, Column4.X, Column4.Y, Column4.Z];
         }
 
         public Matrix ToMatrix()
@@ -235,21 +238,9 @@ namespace CodeWalker.GameFiles
     {
         public byte Value { get; set; }
 
-        public string Hex
-        {
-            get
-            {
-                return Convert.ToString(Value, 16).ToUpper().PadLeft(2, '0');
-            }
-        }
+        public readonly string Hex => Convert.ToString(Value, 16).ToUpper().PadLeft(2, '0');
 
-        public string Bin
-        {
-            get
-            {
-                return Convert.ToString(Value, 2).PadLeft(8, '0');
-            }
-        }
+        public readonly string Bin => Convert.ToString(Value, 2).PadLeft(8, '0');
 
 
         public FlagsByte(byte v)
@@ -257,18 +248,9 @@ namespace CodeWalker.GameFiles
             Value = v;
         }
 
-        public override string ToString()
-        {
-            return Bin + " | 0x" + Hex + " | " + Value.ToString();
-        }
-        public string ToShortString()
-        {
-            return Bin + " | 0x" + Hex;
-        }
-        public string ToHexString()
-        {
-            return "0x" + Hex;
-        }
+        public readonly override string ToString() => $"{Bin} | 0x{Hex} | {Value}";
+        public readonly string ToShortString() => $"{Bin} | 0x{Hex}";
+        public readonly string ToHexString() => $"0x{Hex}";
 
         public static implicit operator FlagsByte(byte v)
         {
@@ -284,35 +266,17 @@ namespace CodeWalker.GameFiles
     {
         public ushort Value { get; set; }
 
-        public string Hex
-        {
-            get
-            {
-                return Convert.ToString(Value, 16).ToUpper().PadLeft(4, '0');
-            }
-        }
+        public readonly string Hex => Convert.ToString(Value, 16).ToUpper().PadLeft(4, '0');
 
-        public string Bin
-        {
-            get
-            {
-                return Convert.ToString(Value, 2).PadLeft(16, '0');
-            }
-        }
+        public readonly string Bin => Convert.ToString(Value, 2).PadLeft(16, '0');
 
         public FlagsUshort(ushort v)
         {
             Value = v;
         }
 
-        public override string ToString()
-        {
-            return Bin + " | 0x" + Hex + " | " + Value.ToString();
-        }
-        public string ToShortString()
-        {
-            return Bin + " | 0x" + Hex;
-        }
+        public readonly override string ToString() => $"{Bin} | 0x{Hex} | {Value}";
+        public readonly string ToShortString() => $"{Bin} | 0x{Hex}";
 
         public static implicit operator FlagsUshort(ushort v)
         {
@@ -329,35 +293,17 @@ namespace CodeWalker.GameFiles
     {
         public uint Value { get; set; }
 
-        public string Hex
-        {
-            get
-            {
-                return Convert.ToString(Value, 16).ToUpper().PadLeft(8, '0');
-            }
-        }
+        public readonly string Hex => Convert.ToString(Value, 16).ToUpper().PadLeft(8, '0');
 
-        public string Bin
-        {
-            get
-            {
-                return Convert.ToString(Value, 2).PadLeft(32, '0');
-            }
-        }
+        public readonly string Bin => Convert.ToString(Value, 2).PadLeft(32, '0');
 
         public FlagsUint(uint v)
         {
             Value = v;
         }
 
-        public override string ToString()
-        {
-            return Bin + " | 0x" + Hex + " | " + Value.ToString();
-        }
-        public string ToShortString()
-        {
-            return Bin + " | 0x" + Hex;
-        }
+        public readonly override string ToString() => $"{Bin} | 0x{Hex} | {Value}";
+        public readonly string ToShortString() => $"{Bin} | 0x{Hex}";
 
         public static implicit operator FlagsUint(uint v)
         {
@@ -373,7 +319,8 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public abstract class ListBase<T> : ResourceSystemBlock, ICustomTypeDescriptor, IList<T> where T : IResourceSystemBlock, new()
+    [TypeConverter(typeof(ExpandableObjectConverter))]
+    public abstract class ListBase<T> : ResourceSystemBlock, ICustomTypeDescriptor, IList<T> where T : IResourceSystemBlock, new()
     {
 
         // this is the data...
@@ -385,14 +332,8 @@ namespace CodeWalker.GameFiles
 
         public T this[int index]
         {
-            get
-            {
-                return Data[index];
-            }
-            set
-            {
-                Data[index] = value;
-            }
+            get => Data[index];
+            set => Data[index] = value;
         }
 
         public int Count
@@ -550,7 +491,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public class ListBasePropertyDescriptor : PropertyDescriptor
+        public sealed class ListBasePropertyDescriptor : PropertyDescriptor
         {
             private ListBase<T> collection = null;
             private int index = -1;
@@ -582,21 +523,9 @@ namespace CodeWalker.GameFiles
                 }
             }
 
-            public override string DisplayName
-            {
-                get
-                {
-                    return "[" + index.ToString() + "]";
-                }
-            }
+            public override string DisplayName => $"[{index}]";
 
-            public override string Description
-            {
-                get
-                {
-                    return collection[index].ToString();
-                }
-            }
+            public override string Description => collection[index].ToString();
 
             public override object GetValue(object component)
             {
@@ -636,7 +565,8 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock where T : IResourceSystemBlock, new()
+    [TypeConverter(typeof(ExpandableObjectConverter))]
+    public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock where T : IResourceSystemBlock, new()
     {
         /// <summary>
         /// Gets the length of the data block.
@@ -650,6 +580,19 @@ namespace CodeWalker.GameFiles
                 {
                     foreach (var x in Data)
                         length += x.BlockLength;
+                }
+                return length;
+            }
+        }
+        public override long BlockLength_Gen9
+        {
+            get
+            {
+                long length = 0;
+                if (Data != null)
+                {
+                    foreach (var x in Data)
+                        length += x.BlockLength_Gen9;
                 }
                 return length;
             }
@@ -670,7 +613,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data block.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             int numElements = Convert.ToInt32(parameters[0]);
 
@@ -685,7 +628,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data block.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             foreach (var f in Data)
                 f.Write(writer);
@@ -694,18 +637,19 @@ namespace CodeWalker.GameFiles
 
 
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            var list = new List<Tuple<long, IResourceBlock>>();
+            var list = new List<ValueTuple<long, IResourceBlock>>();
 
+            var gen9 = RpfManager.IsGen9;//TODO: this is BAD to have here, but what other option is there?
             long length = 0;
 
             if (Data != null)
             {
                 foreach (var x in Data)
                 {
-                    list.Add(new Tuple<long, IResourceBlock>(length, x));
-                    length += x.BlockLength;
+                    list.Add(new ValueTuple<long, IResourceBlock>(length, x));
+                    length += gen9 ? x.BlockLength_Gen9 : x.BlockLength;
                 }
             }
             
@@ -713,16 +657,10 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-
-
-
-        public override string ToString()
-        {
-            return "(Count: " + Count.ToString() + ")";
-        }
+        public override string ToString() => $"(Count: {Count})";
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceSimpleList64<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : IResourceSystemBlock, new()
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : IResourceSystemBlock, new()
     {
         public override long BlockLength
         {
@@ -744,7 +682,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.EntriesPointer = reader.ReadUInt64();
@@ -773,7 +711,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data //TODO: fix
             this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -809,12 +747,9 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override string ToString()
-        {
-            return "(Count: " + EntriesCount.ToString() + ")";
-        }
+        public override string ToString() => $"(Count: {EntriesCount})";
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceSimpleList64_s<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : struct
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64_s<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : unmanaged
     {
         public override long BlockLength
         {
@@ -835,7 +770,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.EntriesPointer = reader.ReadUInt64();
@@ -855,7 +790,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data //TODO: fix
             this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -890,12 +825,9 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override string ToString()
-        {
-            return "(Count: " + EntriesCount.ToString() + ")";
-        }
+        public override string ToString() => $"(Count: {EntriesCount})";
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceSimpleList64b_s<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : struct
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64b_s<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : unmanaged
     {
         //this version uses uints for the count/cap!
 
@@ -918,7 +850,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.EntriesPointer = reader.ReadUInt64();
@@ -935,7 +867,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data //TODO: fix
             this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -970,12 +902,9 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override string ToString()
-        {
-            return "(Count: " + EntriesCount.ToString() + ")";
-        }
+        public override string ToString() => $"(Count: {EntriesCount})";
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceSimpleList64_byte : ResourceSystemBlock, IResourceNoCacheBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64_byte : ResourceSystemBlock, IResourceNoCacheBlock
     {
         public override long BlockLength
         {
@@ -996,7 +925,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.EntriesPointer = reader.ReadUInt64();
@@ -1013,7 +942,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data //TODO: fix
             this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1053,7 +982,7 @@ namespace CodeWalker.GameFiles
             return "(Count: " + EntriesCount.ToString() + ")";
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceSimpleList64_ushort : ResourceSystemBlock, IResourceNoCacheBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64_ushort : ResourceSystemBlock, IResourceNoCacheBlock
     {
         public override long BlockLength
         {
@@ -1074,7 +1003,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.EntriesPointer = reader.ReadUInt64();
@@ -1091,7 +1020,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data //TODO: fix
             this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1131,7 +1060,7 @@ namespace CodeWalker.GameFiles
             return "(Count: " + EntriesCount.ToString() + ")";
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceSimpleList64_uint : ResourceSystemBlock, IResourceNoCacheBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64_uint : ResourceSystemBlock, IResourceNoCacheBlock
     {
         public override long BlockLength
         {
@@ -1152,7 +1081,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.EntriesPointer = reader.ReadUInt64();
@@ -1169,7 +1098,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data //TODO: fix
             this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1209,7 +1138,7 @@ namespace CodeWalker.GameFiles
             return "(Count: " + EntriesCount.ToString() + ")";
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceSimpleList64_ulong : ResourceSystemBlock, IResourceNoCacheBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64_ulong : ResourceSystemBlock, IResourceNoCacheBlock
     {
         public override long BlockLength
         {
@@ -1230,7 +1159,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.EntriesPointer = reader.ReadUInt64();
@@ -1247,7 +1176,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data //TODO: fix
             this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1287,7 +1216,7 @@ namespace CodeWalker.GameFiles
             return "(Count: " + EntriesCount.ToString() + ")";
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceSimpleList64_float : ResourceSystemBlock, IResourceNoCacheBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64_float : ResourceSystemBlock, IResourceNoCacheBlock
     {
         public override long BlockLength
         {
@@ -1308,7 +1237,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads the data-block from a stream.
         /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.EntriesPointer = reader.ReadUInt64();
@@ -1325,7 +1254,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Writes the data-block to a stream.
         /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data //TODO: fix
             this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1367,7 +1296,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourcePointerArray64<T> : ResourceSystemBlock, IList<T> where T : IResourceSystemBlock, new()
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourcePointerArray64<T> : ResourceSystemBlock, IList<T> where T : IResourceSystemBlock, new()
     {
 
         public int GetNonEmptyNumber()
@@ -1398,7 +1327,7 @@ namespace CodeWalker.GameFiles
         {
         }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             int numElements = Convert.ToInt32(parameters[0]);
 
@@ -1415,7 +1344,7 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update...
             var list = new List<ulong>();
@@ -1507,16 +1436,9 @@ namespace CodeWalker.GameFiles
             throw new NotImplementedException();
         }
 
-        public int Count
-        {
-            //get { return data_items.Count; }
-            get { return (data_items != null) ? data_items.Length : 0; }
-        }
+        public int Count => data_items?.Length ?? 0;
 
-        public bool IsReadOnly
-        {
-            get { return false; }
-        }
+        public bool IsReadOnly => false;
 
         public bool Remove(T item)
         {
@@ -1535,22 +1457,16 @@ namespace CodeWalker.GameFiles
             throw new NotImplementedException();
         }
 
-
-
-
         public override string ToString()
         {
-            return "(Count: " + ((data_items != null) ? data_items.Length : 0).ToString() + ")";
+            return $"(Count: {Count})";
         }
 
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourcePointerList64<T> : ResourceSystemBlock, IList<T> where T : IResourceSystemBlock, new()
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourcePointerList64<T> : ResourceSystemBlock, IList<T> where T : IResourceSystemBlock, new()
     {
-        public override long BlockLength
-        {
-            get { return 16; }
-        }
+        public override long BlockLength => 16;
 
         // structure data
         public ulong EntriesPointer { get; private set; }
@@ -1569,7 +1485,7 @@ namespace CodeWalker.GameFiles
         private ResourcePointerArray64<T> data_block;//used for saving.
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             this.EntriesPointer = reader.ReadUInt64();
             this.EntriesCount = reader.ReadUInt16();
@@ -1581,17 +1497,19 @@ namespace CodeWalker.GameFiles
             //    this.EntriesCount
             //);
 
-            data_pointers = reader.ReadUlongsAt(EntriesPointer, EntriesCapacity);
-            data_items = new T[EntriesCount];
+            var data_pointers = reader.ReadUlongsAt(EntriesPointer, EntriesCapacity);
+            var data_items = new T[EntriesCount];
             for (int i = 0; i < EntriesCount; i++)
             {
                 data_items[i] = reader.ReadBlockAt<T>(data_pointers[i]);
             }
+            this.data_pointers = data_pointers;
+            this.data_items = data_items;
 
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update...
             this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1611,21 +1529,17 @@ namespace CodeWalker.GameFiles
 
         public override IResourceBlock[] GetReferences()
         {
-            var list = new List<IResourceBlock>();
-
             if (data_items?.Length > 0)
             {
                 data_block = new ResourcePointerArray64<T>();
                 data_block.data_items = data_items;
                 data_block.ManualReferenceOverride = ManualReferenceOverride;
-                list.Add(data_block);
-            }
-            else
-            {
-                data_block = null;
+
+                return [data_block];
             }
 
-            return list.ToArray();
+            data_block = null;
+            return [];
         }
 
 
@@ -1678,15 +1592,9 @@ namespace CodeWalker.GameFiles
             throw new NotImplementedException();
         }
 
-        public int Count
-        {
-            get { return EntriesCount; }
-        }
+        public int Count => EntriesCount;
 
-        public bool IsReadOnly
-        {
-            get { return false; }
-        }
+        public bool IsReadOnly => false;
 
         public bool Remove(T item)
         {
@@ -1704,16 +1612,13 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public IResourceBlock CheckForCast(ResourceDataReader reader, params object[] parameters)
+        public IResourceBlock CheckForCast(ResourceDataReader reader, params Span<object> parameters)
         {
             throw new NotImplementedException();
         }
 
 
-        public override string ToString()
-        {
-            return "(Count: " + EntriesCount.ToString() + ")";
-        }
+        public override string ToString() => $"(Count: {EntriesCount})";
     }
 
 
@@ -1734,71 +1639,65 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class ResourceSystemDataBlock : ResourceSystemBlock //used for writing resources.
+    public sealed class ResourceSystemDataBlock : ResourceSystemBlock //used for writing resources.
     {
-        public byte[] Data { get; set; }
+        public byte[]? Data { get; set; }
         public int DataLength { get; set; }
 
         public override long BlockLength
         {
             get
             {
-                return (Data != null) ? Data.Length : DataLength;
+                return Data?.Length ?? DataLength;
             }
         }
 
 
-        public ResourceSystemDataBlock(byte[] data)
+        public ResourceSystemDataBlock(byte[]? data)
         {
             Data = data;
-            DataLength = (Data != null) ? Data.Length : 0;
+            DataLength = Data?.Length ?? 0;
         }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             Data = reader.ReadBytes(DataLength);
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             writer.Write(Data);
         }
     }
 
-    public class ResourceSystemStructBlock<T> : ResourceSystemBlock where T : struct //used for writing resources.
+    public sealed class ResourceSystemStructBlock<T> : ResourceSystemBlock where T : unmanaged //used for writing resources.
     {
-        public T[] Items { get; set; }
+        public T[]? Items { get; set; }
         public int ItemCount { get; set; }
         public int StructureSize { get; set; }
 
-        public override long BlockLength
-        {
-            get
-            {
-                return ((Items != null) ? Items.Length : ItemCount) * StructureSize;
-            }
-        }
+        public override long BlockLength => (Items?.Length ?? ItemCount) * StructureSize;
 
-        public ResourceSystemStructBlock(T[] items)
+        public ResourceSystemStructBlock(T[]? items)
         {
             Items = items;
-            ItemCount = (Items != null) ? Items.Length : 0;
-            StructureSize = Marshal.SizeOf(typeof(T));
+            ItemCount = Items?.Length ?? 0;
+            StructureSize = Marshal.SizeOf<T>();
         }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
-            int datalength = ItemCount * StructureSize;
-            byte[] data = reader.ReadBytes(datalength);
-            Items = MetaTypes.ConvertDataArray<T>(data, 0, ItemCount);
+            int dataLength = ItemCount * StructureSize;
+            byte[] data = reader.ReadBytes(dataLength);
+            Items = [.. MetaTypes.ConvertDataArray<T>(data, 0, ItemCount)];
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
 
             byte[] data = MetaTypes.ConvertArrayToBytes(Items);
-            if (data != null)
+            if (data is not null)
             {
                 writer.Write(data);
             }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -10,7 +10,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class YcdFile : GameFile, PackedFile
+    public sealed class YcdFile : GameFile, PackedFile
     {
         public ClipDictionary ClipDictionary { get; set; }
 
@@ -306,7 +306,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class YcdXml : MetaXmlBase
+    public sealed class YcdXml : MetaXmlBase
     {
 
         public static string GetXml(YcdFile ycd)
@@ -330,7 +330,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlYcd
+    public sealed class XmlYcd
     {
 
         public static YcdFile GetYcd(string xml)

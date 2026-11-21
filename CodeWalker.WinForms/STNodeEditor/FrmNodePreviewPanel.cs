@@ -12,7 +12,9 @@ namespace ST.Library.UI.NodeEditor
 {
     internal class FrmNodePreviewPanel : Form
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Color BorderColor { get; set; }
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool AutoBorderColor { get; set; }
 
         private bool m_bRight;

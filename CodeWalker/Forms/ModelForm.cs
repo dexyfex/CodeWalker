@@ -24,7 +24,9 @@ namespace CodeWalker.Forms
     {
         public Form Form { get { return this; } } //for DXForm/DXManager use
 
-        private Renderer Renderer = null;
+        private readonly Renderer renderer;
+
+        public Renderer Renderer => renderer;
 
 
         volatile bool formopen = false;
@@ -59,6 +61,8 @@ namespace CodeWalker.Forms
 
 
         private string fileName;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FileName
         {
             get { return fileName; }
@@ -68,6 +72,8 @@ namespace CodeWalker.Forms
                 UpdateFormTitle();
             }
         }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FilePath { get; set; }
 
         YdrFile Ydr = null;
@@ -97,7 +103,7 @@ namespace CodeWalker.Forms
         object gridSyncRoot = new object();
 
         GameFileCache gameFileCache = null;
-        Archetype currentArchetype = null;
+        BaseArchetype currentArchetype = null;
         bool updateArchetypeStatus = true;
 
 
@@ -121,7 +127,7 @@ namespace CodeWalker.Forms
         ClipMapEntry AnimClip = null;
 
         MetaHash ModelHash;
-        Archetype ModelArchetype = null;
+        BaseArchetype ModelArchetype = null;
         bool EnableRootMotion = false;
 
 
@@ -134,21 +140,21 @@ namespace CodeWalker.Forms
 
             gameFileCache = ExpForm?.GetFileCache();
 
-            Renderer = new Renderer(this, gameFileCache);
-            camera = Renderer.camera;
-            timecycle = Renderer.timecycle;
-            weather = Renderer.weather;
-            clouds = Renderer.clouds;
+            renderer = new Renderer(this, gameFileCache);
+            camera = renderer.camera;
+            timecycle = renderer.timecycle;
+            weather = renderer.weather;
+            clouds = renderer.clouds;
 
-            initedOk = Renderer.Init();
+            initedOk = renderer.Init();
 
-            Renderer.controllightdir = !Settings.Default.Skydome;
-            Renderer.rendercollisionmeshes = false;
-            Renderer.renderclouds = false;
-            Renderer.rendermoon = false;
-            Renderer.renderskeletons = false;
-            Renderer.renderfragwindows = false;
-            Renderer.SelectionFlagsTestAll = true;
+            renderer.controllightdir = !Settings.Default.Skydome;
+            renderer.rendercollisionmeshes = false;
+            renderer.renderclouds = false;
+            renderer.rendermoon = false;
+            renderer.renderskeletons = false;
+            renderer.renderfragwindows = false;
+            renderer.SelectionFlagsTestAll = true;
 
             //var timeofday = 13.6f;
             //Renderer.SetTimeOfDay(timeofday);
@@ -201,7 +207,7 @@ namespace CodeWalker.Forms
             Input.Init();
 
 
-            Renderer.Start();
+            renderer.Start();
         }
 
 
@@ -212,7 +218,7 @@ namespace CodeWalker.Forms
 
             try
             {
-                Renderer.DeviceCreated(device, width, height);
+                renderer.DeviceCreated(device, width, height);
             }
             catch (Exception ex)
             {
@@ -233,7 +239,7 @@ namespace CodeWalker.Forms
             camera.TargetRotation.X = 0.5f * (float)Math.PI;
             camera.CurrentRotation.X = 0.5f * (float)Math.PI;
 
-            Renderer.shaders.deferred = false; //no point using this here yet
+            renderer.shaders.deferred = false; //no point using this here yet
 
 
             LoadSettings();
@@ -248,7 +254,7 @@ namespace CodeWalker.Forms
         {
             formopen = false;
 
-            Renderer.DeviceDestroyed();
+            renderer.DeviceDestroyed();
 
             //int count = 0;
             //while (running && (count < 5000)) //wait for the content thread to exit gracefully
@@ -259,7 +265,7 @@ namespace CodeWalker.Forms
         }
         public void BuffersResized(int w, int h)
         {
-            Renderer.BuffersResized(w, h);
+            renderer.BuffersResized(w, h);
         }
         public void RenderScene(DeviceContext context)
         {
@@ -268,20 +274,20 @@ namespace CodeWalker.Forms
 
             if (pauserendering) return;
 
-            if (!Monitor.TryEnter(Renderer.RenderSyncRoot, 50))
+            if (!Monitor.TryEnter(renderer.RenderSyncRoot, 50))
             { return; } //couldn't get a lock, try again next time
 
             UpdateControlInputs(elapsed);
 
 
 
-            Renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
+            renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
 
             UpdateWidgets();
 
-            Renderer.BeginRender(context);
+            renderer.BeginRender(context);
 
-            Renderer.RenderSkyAndClouds();
+            renderer.RenderSkyAndClouds();
 
 
             RenderSingleItem();
@@ -291,17 +297,17 @@ namespace CodeWalker.Forms
 
             RenderLightSelection();
 
-            Renderer.RenderQueued();
+            renderer.RenderQueued();
 
-            Renderer.RenderSelectionGeometry(MapSelectionMode.Entity);
+            renderer.RenderSelectionGeometry(MapSelectionMode.Entity);
 
-            Renderer.RenderFinalPass();
+            renderer.RenderFinalPass();
 
             RenderWidgets();
 
-            Renderer.EndRender();
+            renderer.EndRender();
 
-            Monitor.Exit(Renderer.RenderSyncRoot);
+            Monitor.Exit(renderer.RenderSyncRoot);
         }
         public bool ConfirmQuit()
         {
@@ -309,7 +315,7 @@ namespace CodeWalker.Forms
         }
 
 
-        private void ContentThread()
+        private async void ContentThread()
         {
             //main content loading thread.
             //running = true;
@@ -350,7 +356,7 @@ namespace CodeWalker.Forms
                     {
                         //UpdateStatus("Loading timecycles...");
                         timecycle.Init(gameFileCache, UpdateStatus);
-                        timecycle.SetTime(Renderer.timeofday);
+                        timecycle.SetTime(renderer.timeofday);
                         //UpdateStatus("Timecycles loaded.");
                     }
                     if (!animsInited)
@@ -358,13 +364,29 @@ namespace CodeWalker.Forms
                         InitAnimation();
                         animsInited = true;
                     }
-                    if (Renderer.renderskydome)
+                    if (renderer.renderskydome)
                     {
                         if (!weather.Inited)
                         {
-                            //UpdateStatus("Loading weather...");
-                            weather.Init(gameFileCache, UpdateStatus, timecycle);
-                            //UpdateStatus("Weather loaded.");
+                            try
+                            {
+                                UpdateStatus("Loading weather...");
+                                weather.Init(gameFileCache, UpdateStatus, timecycle);
+                                UpdateStatus("Weather loaded.");
+
+                                if (currentArchetype != null)
+                                {
+                                    UpdateStatus("Archetype: " + currentArchetype.Name.ToString());
+                                }
+                                else
+                                {
+                                    UpdateStatus("Ready");
+                                }
+                            }
+                            catch (Exception)
+                            {
+
+                            }
                         }
                         //if (!clouds.Inited)
                         //{
@@ -382,11 +404,11 @@ namespace CodeWalker.Forms
                 //    gameFileCache.ContentThreadProc();
                 //}
 
-                bool rcItemsPending = Renderer.ContentThreadProc();
+                bool rcItemsPending = renderer.ContentThreadProc();
 
                 if (!(rcItemsPending)) //gameFileCache.ItemsStillPending || 
                 {
-                    Thread.Sleep(1); //sleep if there's nothing to do
+                    await Task.Delay(1); //sleep if there's nothing to do
                 }
             }
 
@@ -465,7 +487,7 @@ namespace CodeWalker.Forms
 
 
 
-        private Archetype TryGetArchetype(uint hash)
+        private BaseArchetype TryGetArchetype(uint hash)
         {
             if ((gameFileCache == null) || (!gameFileCache.IsInited)) return null;
 
@@ -536,14 +558,14 @@ namespace CodeWalker.Forms
             {
                 if (gridVerts.Count > 0)
                 {
-                    Renderer.RenderLines(gridVerts);
+                    renderer.RenderLines(gridVerts);
                 }
             }
         }
 
         public void SetCameraPosition(Vector3 p, float distance = 2.0f)
         {
-            Renderer.camera.FollowEntity.Position = p;
+            renderer.camera.FollowEntity.Position = p;
             camera.TargetDistance = distance;
         }
 
@@ -557,7 +579,7 @@ namespace CodeWalker.Forms
                     {
                         Bone bone = null;
                         Skeleton?.BonesMap?.TryGetValue(selectedLight.BoneId, out bone);
-                        Renderer.RenderSelectionDrawableLight(selectedLight, bone);
+                        renderer.RenderSelectionDrawableLight(selectedLight, bone);
                     }
                 }
             }
@@ -567,7 +589,7 @@ namespace CodeWalker.Forms
         {
             if (Widget.Visible)
             {
-                Renderer.RenderTransformWidget(Widget);
+                renderer.RenderTransformWidget(Widget);
             }
         }
         private void UpdateWidgets()
@@ -582,7 +604,7 @@ namespace CodeWalker.Forms
         }
         public void SetWidgetMode(WidgetMode mode)
         {
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 Widget.Mode = mode;
             }
@@ -666,7 +688,7 @@ namespace CodeWalker.Forms
                 {
                     if (ModelArchetype == null) ModelArchetype = TryGetArchetype(ModelHash);
 
-                    Renderer.RenderDrawable(Ydr.Drawable, ModelArchetype, null, ModelHash, null, null, AnimClip);
+                    renderer.RenderDrawable(Ydr.Drawable, ModelArchetype, null, ModelHash, null, null, AnimClip);
                 }
             }
             else if (Ydd != null)
@@ -680,7 +702,7 @@ namespace CodeWalker.Forms
                         {
                             var arch = TryGetArchetype(kvp.Key);
 
-                            Renderer.RenderDrawable(kvp.Value, arch, null, Ydd.RpfFileEntry.ShortNameHash, null, null, AnimClip);
+                            renderer.RenderDrawable(kvp.Value, arch, null, Ydd.RpfFileEntry.ShortNameHash, null, null, AnimClip);
                         }
                     }
                 }
@@ -695,7 +717,7 @@ namespace CodeWalker.Forms
                         {
                             if (ModelArchetype == null) ModelArchetype = TryGetArchetype(kvp.Key);
 
-                            Renderer.RenderDrawable(kvp.Value, ModelArchetype, null, kvp.Key, null, null, AnimClip);
+                            renderer.RenderDrawable(kvp.Value, ModelArchetype, null, kvp.Key, null, null, AnimClip);
                         }
                     }
                 }
@@ -710,7 +732,7 @@ namespace CodeWalker.Forms
 
                         if (ModelArchetype == null) ModelArchetype = TryGetArchetype(ModelHash);
 
-                        Renderer.RenderFragment(ModelArchetype, null, f, ModelHash, AnimClip);
+                        renderer.RenderFragment(ModelArchetype, null, f, ModelHash, AnimClip);
                     }
                 }
             }
@@ -718,14 +740,14 @@ namespace CodeWalker.Forms
             {
                 if (Ybn.Loaded)
                 {
-                    Renderer.RenderCollisionMesh(Ybn.Bounds, null);
+                    renderer.RenderCollisionMesh(Ybn.Bounds, null);
                 }
             }
             else if (Ynv != null)
             {
                 if (Ynv.Loaded)
                 {
-                    Renderer.RenderNavMesh(Ynv);
+                    renderer.RenderNavMesh(Ynv);
                 }
             }
 
@@ -925,6 +947,7 @@ namespace CodeWalker.Forms
         private void UpdateFormTitle()
         {
             Text = fileName + (modelModified ? "*" : "") + " - CodeWalker by dexyfex";
+            GTAFolder.UpdateEnhancedFormTitle(this);
         }
 
 
@@ -1129,8 +1152,8 @@ namespace CodeWalker.Forms
             DetailsPropertyGrid.SelectedObject = detailsObject ?? drawable;
 
             DrawableDrawFlags.Clear();
-            Renderer.SelectionModelDrawFlags.Clear();
-            Renderer.SelectionGeometryDrawFlags.Clear();
+            renderer.SelectionModelDrawFlags.Clear();
+            renderer.SelectionGeometryDrawFlags.Clear();
             ModelsTreeView.Nodes.Clear();
             ModelsTreeView.ShowRootLines = false;
             TexturesTreeView.Nodes.Clear();
@@ -1191,8 +1214,8 @@ namespace CodeWalker.Forms
             //DetailsPropertyGrid.SelectedObject = dict; //this won't look good...
 
             DrawableDrawFlags.Clear();
-            Renderer.SelectionModelDrawFlags.Clear();
-            Renderer.SelectionGeometryDrawFlags.Clear();
+            renderer.SelectionModelDrawFlags.Clear();
+            renderer.SelectionGeometryDrawFlags.Clear();
             ModelsTreeView.Nodes.Clear();
             ModelsTreeView.ShowRootLines = true;
             TexturesTreeView.Nodes.Clear();
@@ -1220,8 +1243,8 @@ namespace CodeWalker.Forms
             //DetailsPropertyGrid.SelectedObject = dict; //this won't look good...
 
             DrawableDrawFlags.Clear();
-            Renderer.SelectionModelDrawFlags.Clear();
-            Renderer.SelectionGeometryDrawFlags.Clear();
+            renderer.SelectionModelDrawFlags.Clear();
+            renderer.SelectionGeometryDrawFlags.Clear();
             ModelsTreeView.Nodes.Clear();
             ModelsTreeView.ShowRootLines = true;
             TexturesTreeView.Nodes.Clear();
@@ -1288,7 +1311,7 @@ namespace CodeWalker.Forms
 
                 if (!check)
                 {
-                    Renderer.SelectionModelDrawFlags[model] = false;
+                    renderer.SelectionModelDrawFlags[model] = false;
                 }
 
                 if (model.Geometries == null) continue;
@@ -1341,7 +1364,7 @@ namespace CodeWalker.Forms
             var model = node.Tag as DrawableModel;
             var geom = node.Tag as DrawableGeometry;
             bool rem = node.Checked;
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 if (drwbl != null)
                 {
@@ -1361,28 +1384,28 @@ namespace CodeWalker.Forms
                 {
                     if (rem)
                     {
-                        if (Renderer.SelectionModelDrawFlags.ContainsKey(model))
+                        if (renderer.SelectionModelDrawFlags.ContainsKey(model))
                         {
-                            Renderer.SelectionModelDrawFlags.Remove(model);
+                            renderer.SelectionModelDrawFlags.Remove(model);
                         }
                     }
                     else
                     {
-                        Renderer.SelectionModelDrawFlags[model] = false;
+                        renderer.SelectionModelDrawFlags[model] = false;
                     }
                 }
                 if (geom != null)
                 {
                     if (rem)
                     {
-                        if (Renderer.SelectionGeometryDrawFlags.ContainsKey(geom))
+                        if (renderer.SelectionGeometryDrawFlags.ContainsKey(geom))
                         {
-                            Renderer.SelectionGeometryDrawFlags.Remove(geom);
+                            renderer.SelectionGeometryDrawFlags.Remove(geom);
                         }
                     }
                     else
                     {
-                        Renderer.SelectionGeometryDrawFlags[geom] = false;
+                        renderer.SelectionGeometryDrawFlags[geom] = false;
                     }
                 }
                 updateArchetypeStatus = true;
@@ -2137,19 +2160,19 @@ namespace CodeWalker.Forms
             }
             if (MouseRButtonDown)
             {
-                if (Renderer.controllightdir)
+                if (renderer.controllightdir)
                 {
-                    Renderer.lightdirx += (dx * camera.Sensitivity);
-                    Renderer.lightdiry += (dy * camera.Sensitivity);
+                    renderer.lightdirx += (dx * camera.Sensitivity);
+                    renderer.lightdiry += (dy * camera.Sensitivity);
                 }
-                else if (Renderer.controltimeofday)
+                else if (renderer.controltimeofday)
                 {
-                    float tod = Renderer.timeofday;
+                    float tod = renderer.timeofday;
                     tod += (dx - dy) / 30.0f;
                     while (tod >= 24.0f) tod -= 24.0f;
                     while (tod < 0.0f) tod += 24.0f;
                     timecycle.SetTime(tod);
-                    Renderer.timeofday = tod;
+                    renderer.timeofday = tod;
 
                     float fv = tod * 60.0f;
                     TimeOfDayTrackBar.Value = (int)fv;
@@ -2331,11 +2354,11 @@ namespace CodeWalker.Forms
 
         private void StatsUpdateTimer_Tick(object sender, EventArgs e)
         {
-            StatsLabel.Text = Renderer.GetStatusText();
+            StatsLabel.Text = renderer.GetStatusText();
 
-            if (Renderer.timerunning)
+            if (renderer.timerunning)
             {
-                float fv = Renderer.timeofday * 60.0f;
+                float fv = renderer.timeofday * 60.0f;
                 //TimeOfDayTrackBar.Value = (int)fv;
                 UpdateTimeOfDayLabel();
             }
@@ -2403,29 +2426,29 @@ namespace CodeWalker.Forms
 
         private void HDRRenderingCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.shaders.hdr = HDRRenderingCheckBox.Checked;
+                renderer.shaders.hdr = HDRRenderingCheckBox.Checked;
             }
         }
 
         private void ShadowsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.shaders.shadows = ShadowsCheckBox.Checked;
+                renderer.shaders.shadows = ShadowsCheckBox.Checked;
             }
         }
 
         private void SkydomeCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderskydome = SkydomeCheckBox.Checked;
+            renderer.renderskydome = SkydomeCheckBox.Checked;
             //Renderer.controllightdir = !Renderer.renderskydome;
         }
 
         private void ControlLightDirCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.controllightdir = ControlLightDirCheckBox.Checked;
+            renderer.controllightdir = ControlLightDirCheckBox.Checked;
         }
 
         private void TimeOfDayTrackBar_Scroll(object sender, EventArgs e)
@@ -2433,32 +2456,32 @@ namespace CodeWalker.Forms
             int v = TimeOfDayTrackBar.Value;
             float fh = v / 60.0f;
             UpdateTimeOfDayLabel();
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.timeofday = fh;
-                timecycle.SetTime(Renderer.timeofday);
+                renderer.timeofday = fh;
+                timecycle.SetTime(renderer.timeofday);
             }
         }
 
         private void ShowCollisionMeshesCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.rendercollisionmeshes = ShowCollisionMeshesCheckBox.Checked;
-            Renderer.rendercollisionmeshlayerdrawable = ShowCollisionMeshesCheckBox.Checked;
+            renderer.rendercollisionmeshes = ShowCollisionMeshesCheckBox.Checked;
+            renderer.rendercollisionmeshlayerdrawable = ShowCollisionMeshesCheckBox.Checked;
         }
 
         private void WireframeCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.shaders.wireframe = WireframeCheckBox.Checked;
+            renderer.shaders.wireframe = WireframeCheckBox.Checked;
         }
 
         private void AnisotropicFilteringCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.shaders.AnisotropicFiltering = AnisotropicFilteringCheckBox.Checked;
+            renderer.shaders.AnisotropicFiltering = AnisotropicFilteringCheckBox.Checked;
         }
 
         private void HDTexturesCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderhdtextures = HDTexturesCheckBox.Checked;
+            renderer.renderhdtextures = HDTexturesCheckBox.Checked;
         }
 
         private void RenderModeComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -2469,42 +2492,42 @@ namespace CodeWalker.Forms
             {
                 default:
                 case "Default":
-                    Renderer.shaders.RenderMode = WorldRenderMode.Default;
+                    renderer.shaders.RenderMode = WorldRenderMode.Default;
                     break;
                 case "Single texture":
-                    Renderer.shaders.RenderMode = WorldRenderMode.SingleTexture;
+                    renderer.shaders.RenderMode = WorldRenderMode.SingleTexture;
                     TextureSamplerComboBox.Enabled = true;
                     TextureCoordsComboBox.Enabled = true;
                     break;
                 case "Vertex normals":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexNormals;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexNormals;
                     break;
                 case "Vertex tangents":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexTangents;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexTangents;
                     break;
                 case "Vertex colour 1":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
-                    Renderer.shaders.RenderVertexColourIndex = 1;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
+                    renderer.shaders.RenderVertexColourIndex = 1;
                     break;
                 case "Vertex colour 2":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
-                    Renderer.shaders.RenderVertexColourIndex = 2;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
+                    renderer.shaders.RenderVertexColourIndex = 2;
                     break;
                 case "Vertex colour 3":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
-                    Renderer.shaders.RenderVertexColourIndex = 3;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
+                    renderer.shaders.RenderVertexColourIndex = 3;
                     break;
                 case "Texture coord 1":
-                    Renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
-                    Renderer.shaders.RenderTextureCoordIndex = 1;
+                    renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
+                    renderer.shaders.RenderTextureCoordIndex = 1;
                     break;
                 case "Texture coord 2":
-                    Renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
-                    Renderer.shaders.RenderTextureCoordIndex = 2;
+                    renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
+                    renderer.shaders.RenderTextureCoordIndex = 2;
                     break;
                 case "Texture coord 3":
-                    Renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
-                    Renderer.shaders.RenderTextureCoordIndex = 3;
+                    renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
+                    renderer.shaders.RenderTextureCoordIndex = 3;
                     break;
             }
         }
@@ -2513,7 +2536,7 @@ namespace CodeWalker.Forms
         {
             if (TextureSamplerComboBox.SelectedItem is ShaderParamNames)
             {
-                Renderer.shaders.RenderTextureSampler = (ShaderParamNames)TextureSamplerComboBox.SelectedItem;
+                renderer.shaders.RenderTextureSampler = (ShaderParamNames)TextureSamplerComboBox.SelectedItem;
             }
         }
 
@@ -2523,13 +2546,13 @@ namespace CodeWalker.Forms
             {
                 default:
                 case "Texture coord 1":
-                    Renderer.shaders.RenderTextureSamplerCoord = 1;
+                    renderer.shaders.RenderTextureSamplerCoord = 1;
                     break;
                 case "Texture coord 2":
-                    Renderer.shaders.RenderTextureSamplerCoord = 2;
+                    renderer.shaders.RenderTextureSamplerCoord = 2;
                     break;
                 case "Texture coord 3":
-                    Renderer.shaders.RenderTextureSamplerCoord = 3;
+                    renderer.shaders.RenderTextureSamplerCoord = 3;
                     break;
             }
         }
@@ -2563,12 +2586,12 @@ namespace CodeWalker.Forms
 
         private void SkeletonsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderskeletons = SkeletonsCheckBox.Checked;
+            renderer.renderskeletons = SkeletonsCheckBox.Checked;
         }
 
         private void FragGlassCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderfragwindows = FragGlassCheckBox.Checked;
+            renderer.renderfragwindows = FragGlassCheckBox.Checked;
         }
 
         private void ErrorConsoleCheckBox_CheckedChanged(object sender, EventArgs e)
@@ -2633,12 +2656,12 @@ namespace CodeWalker.Forms
 
         private void DeferredShadingCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.shaders.deferred = DeferredShadingCheckBox.Checked;
+            renderer.shaders.deferred = DeferredShadingCheckBox.Checked;
         }
 
         private void HDLightsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderlights = HDLightsCheckBox.Checked;
+            renderer.renderlights = HDLightsCheckBox.Checked;
         }
 
         private void ToolbarMaterialEditorButton_Click(object sender, EventArgs e)

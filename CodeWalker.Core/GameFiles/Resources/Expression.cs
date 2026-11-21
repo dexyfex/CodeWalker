@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -36,7 +36,7 @@ using System.Xml;
 namespace CodeWalker.GameFiles
 {
 
-    [TC(typeof(EXP))] public class ExpressionDictionary : ResourceFileBase
+    [TC(typeof(EXP))] public sealed class ExpressionDictionary : ResourceFileBase
     {
         // pgDictionary<crExpressions> : pgDictionaryBase
         public override long BlockLength => 0x40;
@@ -50,7 +50,7 @@ namespace CodeWalker.GameFiles
         public Dictionary<MetaHash, Expression> ExprMap { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
             Unknown_10h = reader.ReadUInt32();
@@ -61,7 +61,7 @@ namespace CodeWalker.GameFiles
             Expressions = reader.ReadBlock<ResourcePointerList64<Expression>>();
             BuildMap();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
             writer.Write(Unknown_10h);
@@ -138,15 +138,14 @@ namespace CodeWalker.GameFiles
 
         public override IResourceBlock[] GetReferences()
         {
-            var list = new List<IResourceBlock>(base.GetReferences());
-            return list.ToArray();
+            return base.GetReferences();
         }
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x20, ExpressionNameHashes),
-                new Tuple<long, IResourceBlock>(0x30, Expressions)
-            };
+            return [
+                new ValueTuple<long, IResourceBlock>(0x20, ExpressionNameHashes),
+                new ValueTuple<long, IResourceBlock>(0x30, Expressions)
+            ];
         }
 
 
@@ -174,7 +173,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TC(typeof(EXP))] public class Expression : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class Expression : ResourceSystemBlock
     {
         // crExpressions : pgBase
         public override long BlockLength => 0x90;
@@ -209,7 +208,7 @@ namespace CodeWalker.GameFiles
         public Dictionary<ExpressionTrack, ExpressionTrack> BoneTracksDict { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             VFT = reader.ReadUInt32();
             Unknown_4h = reader.ReadUInt32();
@@ -254,7 +253,7 @@ namespace CodeWalker.GameFiles
 
             #endregion
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
 
@@ -325,18 +324,19 @@ namespace CodeWalker.GameFiles
 
         public override IResourceBlock[] GetReferences()
         {
-            var list = new List<IResourceBlock>();
-            if (Name != null) list.Add(Name);
-            return list.ToArray();
+            if (Name is null)
+                return [];
+
+            return [Name];
         }
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x20, Streams),
-                new Tuple<long, IResourceBlock>(0x30, Tracks),
-                new Tuple<long, IResourceBlock>(0x40, Springs),
-                new Tuple<long, IResourceBlock>(0x50, Variables)
-            };
+            return [
+                new ValueTuple<long, IResourceBlock>(0x20, Streams),
+                new ValueTuple<long, IResourceBlock>(0x30, Tracks),
+                new ValueTuple<long, IResourceBlock>(0x40, Springs),
+                new ValueTuple<long, IResourceBlock>(0x50, Variables)
+            ];
         }
 
 
@@ -472,7 +472,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TC(typeof(EXP))] public class ExpressionStream : ResourceSystemBlock, IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class ExpressionStream : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength => 16 + Data1.Length + Data2.Length + Data3.Length;
         public MetaHash NameHash { get; set; }
@@ -489,7 +489,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             NameHash = reader.ReadUInt32();
             Data1Length = reader.ReadUInt32();
@@ -501,7 +501,7 @@ namespace CodeWalker.GameFiles
             Data3 = reader.ReadBytes((int)Data3Length);
             ReadInstructions();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             //WriteInstructions();//should already be done by Expression.UpdateStreamBuffers
             writer.Write(NameHash);
@@ -709,10 +709,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public override string ToString()
-        {
-            return NameHash + " (" + (Instructions?.Length??0) + " instructions)";
-        }
+        public override string ToString() => $"{NameHash} ({(Instructions?.Length ?? 0)} instructions)";
 
     }
 
@@ -802,9 +799,9 @@ namespace CodeWalker.GameFiles
             return Type.ToString();
         }
     }
-    [TC(typeof(EXP))] public class ExpressionInstrEmpty : ExpressionInstrBase
+    [TC(typeof(EXP))] public sealed class ExpressionInstrEmpty : ExpressionInstrBase
     { }
-    [TC(typeof(EXP))] public class ExpressionInstrBlend : ExpressionInstrBase
+    [TC(typeof(EXP))] public sealed class ExpressionInstrBlend : ExpressionInstrBase
     {
         public struct SourceInfo
         {
@@ -815,7 +812,7 @@ namespace CodeWalker.GameFiles
                 return $"{TrackIndex} : {ComponentOffset}";
             }
         }
-        [TC(typeof(EXP))] public class SourceComponent : IMetaXmlItem
+        [TC(typeof(EXP))] public sealed class SourceComponent : IMetaXmlItem
         {
             public float[] Weights { get; set; }
             public float[] Offsets { get; set; }
@@ -843,7 +840,7 @@ namespace CodeWalker.GameFiles
                 Thresholds = Xml.GetChildRawFloatArray(node, "Thresholds");
             }
         }
-        [TC(typeof(EXP))] public class Source : IMetaXmlItem
+        [TC(typeof(EXP))] public sealed class Source : IMetaXmlItem
         {
             public SourceInfo Info { get; set; }
             public SourceComponent X { get; set; }
@@ -1045,7 +1042,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + "  -  " + SourceCount + ", " + NumSourceWeights;
         }
     }
-    [TC(typeof(EXP))] public class ExpressionInstrBone : ExpressionInstrBase
+    [TC(typeof(EXP))] public sealed class ExpressionInstrBone : ExpressionInstrBase
     {
         public ushort TrackIndex { get; set; } //index of the BoneTag in the Expression.BoneTracks array
         public ushort BoneId { get; set; }
@@ -1096,7 +1093,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + "  -  TrackIndex:" + TrackIndex + ", BoneId:" + BoneId + ", Track: " + Track + ", Format: " + Format + ", ComponentIndex: " + ComponentIndex + ", UseDefaults: " + UseDefaults;
         }
     }
-    [TC(typeof(EXP))] public class ExpressionInstrVariable : ExpressionInstrBase
+    [TC(typeof(EXP))] public sealed class ExpressionInstrVariable : ExpressionInstrBase
     {
         public MetaHash Variable { get; set; }
         public uint VariableIndex { get; set; } //index of the hash in the Expression.Variables array (autoupdated - don't need in XML)
@@ -1125,7 +1122,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + "  -  Variable:" + Variable + "  [" + VariableIndex + "]";
         }
     }
-    [TC(typeof(EXP))] public class ExpressionInstrJump : ExpressionInstrBase
+    [TC(typeof(EXP))] public sealed class ExpressionInstrJump : ExpressionInstrBase
     {
         public uint Data1Offset { get; set; } // note: unsigned so can only jump forwards
         public uint Data2Offset { get; set; }
@@ -1157,7 +1154,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + "  -  " + Data1Offset + ", " + Data2Offset + ", " + Data3Offset;
         }
     }
-    [TC(typeof(EXP))] public class ExpressionInstrFloat : ExpressionInstrBase
+    [TC(typeof(EXP))] public sealed class ExpressionInstrFloat : ExpressionInstrBase
     {
         public float Value { get; set; }
 
@@ -1183,7 +1180,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + "  -  " + Value.ToString();
         }
     }
-    [TC(typeof(EXP))] public class ExpressionInstrVector : ExpressionInstrBase
+    [TC(typeof(EXP))] public sealed class ExpressionInstrVector : ExpressionInstrBase
     {
         public Vector4 Value { get; set; }
 
@@ -1209,7 +1206,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + "  -  " + Value;
         }
     }
-    [TC(typeof(EXP))] public class ExpressionInstrSpring : ExpressionInstrBase
+    [TC(typeof(EXP))] public sealed class ExpressionInstrSpring : ExpressionInstrBase
     {
         public ExpressionSpringDescription SpringDescription { get; set; }
         public uint BoneTrackRot { get; set; }
@@ -1255,7 +1252,7 @@ namespace CodeWalker.GameFiles
             return base.ToString() + "   -   " + BoneTrackRot.ToString() + ", " + BoneTrackPos.ToString();
         }
     }
-    [TC(typeof(EXP))] public class ExpressionInstrLookAt : ExpressionInstrBase
+    [TC(typeof(EXP))] public sealed class ExpressionInstrLookAt : ExpressionInstrBase
     {
         public enum Axis : uint
         {
@@ -1346,18 +1343,18 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TC(typeof(EXP))] public class ExpressionSpringDescriptionBlock : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ExpressionSpringDescriptionBlock : ResourceSystemBlock
     {
         public override long BlockLength => 0xA0;
 
         public ExpressionSpringDescription Spring { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             Spring = new ExpressionSpringDescription();
             Spring.Read(reader);
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             if (Spring == null) Spring = new ExpressionSpringDescription();
             Spring.Write(writer);
@@ -1371,7 +1368,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TC(typeof(EXP))] public class ExpressionSpringDescription
+    [TC(typeof(EXP))] public sealed class ExpressionSpringDescription
     {
         public Vector3 Vector01 { get; set; }
         public ushort Ushort01a { get; set; }
@@ -1621,7 +1618,7 @@ namespace CodeWalker.GameFiles
         public byte Track { get; set; }
         public byte Flags { get; set; }
 
-        public byte Format => (byte)(Flags & 0x7F); // VECTOR3 = 0, QUATERNION = 1, FLOAT = 2
+        public readonly byte Format => (byte)(Flags & 0x7F); // VECTOR3 = 0, QUATERNION = 1, FLOAT = 2
         public bool UnkFlag => (Flags & 0x80) != 0;
 
         public void WriteXml(StringBuilder sb, int indent)

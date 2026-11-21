@@ -1,4 +1,4 @@
-﻿using CodeWalker.World;
+using CodeWalker.World;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.GameFiles
 {
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YmtFile : GameFile, PackedFile
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YmtFile : GameFile, PackedFile
     {
 
         public Meta Meta { get; set; }
@@ -300,7 +300,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YmtScenarioPointManifest
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YmtScenarioPointManifest
     {
         public CScenarioPointManifest _Data;
         public CScenarioPointManifest Data { get { return _Data; } set { _Data = value; } }

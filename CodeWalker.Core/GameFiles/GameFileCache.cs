@@ -1,31 +1,40 @@
-﻿using SharpDX;
+using CodeWalker.Core.GameFiles.Utils;
+using CommunityToolkit.HighPerformance;
+using SharpDX;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 
+
+[module: SkipLocalsInit]
 namespace CodeWalker.GameFiles
 {
-    public class GameFileCache
+    public sealed class GameFileCache
     {
         public RpfManager RpfMan;
         private Action<string> UpdateStatus;
         private Action<string> ErrorLog;
-        public int MaxItemsPerLoop = 1; //to keep things flowing...
+        public int MaxItemsPerLoop = 10; //to keep things flowing...
 
         private ConcurrentQueue<GameFile> requestQueue = new ConcurrentQueue<GameFile>();
+
+        public static GameFileCache Instance { get; set; }
 
         ////dynamic cache
         private Cache<GameFileCacheKey, GameFile> mainCache;
         public volatile bool IsInited = false;
 
         private volatile bool archetypesLoaded = false;
-        private Dictionary<uint, Archetype> archetypeDict = new Dictionary<uint, Archetype>();
+        private Dictionary<uint, BaseArchetype> archetypeDict = new Dictionary<uint, BaseArchetype>();
         private Dictionary<uint, RpfFileEntry> textureLookup = new Dictionary<uint, RpfFileEntry>();
         private Dictionary<MetaHash, MetaHash> textureParents;
         private Dictionary<MetaHash, MetaHash> hdtexturelookup;
@@ -36,7 +45,7 @@ namespace CodeWalker.GameFiles
 
 
         private Dictionary<GameFileCacheKey, GameFile> projectFiles = new Dictionary<GameFileCacheKey, GameFile>(); //for cache files loaded in project window: ydr,ydd,ytd,yft
-        private Dictionary<uint, Archetype> projectArchetypes = new Dictionary<uint, Archetype>(); //used to override archetypes in world view with project ones
+        private Dictionary<uint, BaseArchetype> projectArchetypes = new Dictionary<uint, BaseArchetype>(); //used to override archetypes in world view with project ones
 
 
 
@@ -114,41 +123,26 @@ namespace CodeWalker.GameFiles
         public bool LoadAudio = true;
         private bool PreloadedMode = false;
 
+        private bool GTAGen9;
         private string GTAFolder;
         private string ExcludeFolders;
 
 
 
-        public int QueueLength
-        {
-            get
-            {
-                return requestQueue.Count;
-            }
-        }
-        public int ItemCount
-        {
-            get
-            {
-                return mainCache.Count;
-            }
-        }
-        public long MemoryUsage
-        {
-            get
-            {
-                return mainCache.CurrentMemoryUsage;
-            }
-        }
+        public int QueueLength => requestQueue.Count;
+        public int ItemCount => mainCache.Count;
+        public long MemoryUsage => mainCache.CurrentMemoryUsage;
 
 
 
-        public GameFileCache(long size, double cacheTime, string folder, string dlc, bool mods, string excludeFolders)
+        public GameFileCache(long size, double cacheTime, string folder, bool gen9, string dlc, bool mods, string excludeFolders)
         {
+            Instance = this;
             mainCache = new Cache<GameFileCacheKey, GameFile>(size, cacheTime);//2GB is good as default
             SelectedDlc = dlc;
             EnableDlc = !string.IsNullOrEmpty(SelectedDlc);
             EnableMods = mods;
+            GTAGen9 = gen9;
             GTAFolder = folder;
             ExcludeFolders = excludeFolders;
         }
@@ -164,7 +158,9 @@ namespace CodeWalker.GameFiles
 
             GameFile queueclear;
             while (requestQueue.TryDequeue(out queueclear))
-            { } //empty the old queue out...
+            {
+                queueclear.LoadQueued = false;
+            } //empty the old queue out...
         }
 
         public void Init(Action<string> updateStatus, Action<string> errorLog)
@@ -185,7 +181,7 @@ namespace CodeWalker.GameFiles
                 RpfMan.ExcludePaths = GetExcludePaths();
                 RpfMan.EnableMods = EnableMods;
                 RpfMan.BuildExtendedJenkIndex = BuildExtendedJenkIndex;
-                RpfMan.Init(GTAFolder, UpdateStatus, ErrorLog);//, true);
+                RpfMan.Init(GTAFolder, GTAGen9, UpdateStatus, ErrorLog);//, true);
 
 
                 InitGlobal();
@@ -225,6 +221,8 @@ namespace CodeWalker.GameFiles
                 //TestHeightmaps();
                 //TestWatermaps();
                 //GetShadersXml();
+                //GetShadersLegacyConversionXml();
+                //GetShadersGen9ConversionXml();
                 //GetArchetypeTimesList();
                 //string typestr = PsoTypes.GetTypesString();
             }
@@ -249,14 +247,22 @@ namespace CodeWalker.GameFiles
             EnableDlc = true;//just so everything (mainly archetypes) will load..
             EnableMods = false;
             RpfMan = new RpfManager(); //try not to use this in this mode...
-            RpfMan.Init(allRpfs);
+            RpfMan.Init(allRpfs, GTAGen9);
 
             AllRpfs = allRpfs;
             BaseRpfs = allRpfs;
             DlcRpfs = new List<RpfFile>();
 
             UpdateStatus("Building global dictionaries...");
-            InitGlobalDicts();
+            try
+            {
+                InitGlobalDicts();
+            }
+            catch(Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
+            
 
             UpdateStatus("Loading manifests...");
             InitManifestDicts();
@@ -273,6 +279,8 @@ namespace CodeWalker.GameFiles
             UpdateStatus("Loading audio...");
             InitAudio();
 
+            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Forced, true, true);
             IsInited = true;
         }
 
@@ -346,6 +354,7 @@ namespace CodeWalker.GameFiles
                 {
                     foreach (XmlNode itemnode in pathsnode.ChildNodes)
                     {
+                        if (itemnode.NodeType != XmlNodeType.Element) continue;
                         DlcPaths.Add(itemnode.InnerText.ToLowerInvariant().Replace('\\', '/').Replace("platform:", "x64"));
                     }
                 }
@@ -972,27 +981,27 @@ namespace CodeWalker.GameFiles
                     if (entry is RpfFileEntry)
                     {
                         RpfFileEntry fentry = entry as RpfFileEntry;
-                        if (entry.NameLower.EndsWith(".ydr"))
+                        if (entry.NameEndsWith(".ydr"))
                         {
                             YdrDict[entry.ShortNameHash] = fentry;
                         }
-                        else if (entry.NameLower.EndsWith(".ydd"))
+                        else if (entry.NameEndsWith(".ydd"))
                         {
                             YddDict[entry.ShortNameHash] = fentry;
                         }
-                        else if (entry.NameLower.EndsWith(".ytd"))
+                        else if (entry.NameEndsWith(".ytd"))
                         {
                             YtdDict[entry.ShortNameHash] = fentry;
                         }
-                        else if (entry.NameLower.EndsWith(".yft"))
+                        else if (entry.NameEndsWith(".yft"))
                         {
                             YftDict[entry.ShortNameHash] = fentry;
                         }
-                        else if (entry.NameLower.EndsWith(".ycd"))
+                        else if (entry.NameEndsWith(".ycd"))
                         {
                             YcdDict[entry.ShortNameHash] = fentry;
                         }
-                        else if (entry.NameLower.EndsWith(".yed"))
+                        else if (entry.NameEndsWith(".yed"))
                         {
                             YedDict[entry.ShortNameHash] = fentry;
                         }
@@ -1042,7 +1051,7 @@ namespace CodeWalker.GameFiles
                     if (entry is RpfFileEntry)
                     {
                         RpfFileEntry fentry = entry as RpfFileEntry;
-                        if (entry.NameLower.EndsWith(".ymap"))
+                        if (entry.Name.EndsWith(".ymap", StringComparison.InvariantCultureIgnoreCase))
                         {
                             AllYmapsDict[entry.ShortNameHash] = fentry;
                         }
@@ -1072,7 +1081,7 @@ namespace CodeWalker.GameFiles
                     {
                         try
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YmfFile ymffile = RpfMan.GetFile<YmfFile>(entry);
                             if (ymffile != null)
                             {
@@ -1292,7 +1301,7 @@ namespace CodeWalker.GameFiles
                 {
                     try
                     {
-                        if (entry.NameLower.EndsWith(".ytyp"))
+                        if (entry.Name.EndsWith(".ytyp", StringComparison.OrdinalIgnoreCase))
                         {
                             AddYtypToDictionary(entry);
                         }
@@ -1310,7 +1319,7 @@ namespace CodeWalker.GameFiles
 
         private void AddYtypToDictionary(RpfEntry entry)
         {
-            UpdateStatus(string.Format(entry.Path));
+            UpdateStatus(entry.Path);
             YtypFile ytypfile = RpfMan.GetFile<YtypFile>(entry);
             if (ytypfile == null)
             {
@@ -1318,20 +1327,16 @@ namespace CodeWalker.GameFiles
             }
             if (ytypfile.Meta == null)
             {
-                throw new Exception("ytyp file was not in meta format.");
+                Trace.TraceError("File was not in meta format");
+                return;
             }
-            if (YtypDict.ContainsKey(ytypfile.NameHash))
-            {
-                //throw new Exception("ytyp " + JenkIndex.GetString(ytypfile.NameHash) + " already loaded.");
-                //errorAction(entry.Path + ": ytyp " + JenkIndex.GetString(ytypfile.NameHash) + " already loaded.");
-                YtypDict[ytypfile.NameHash] = ytypfile; //override ytyp and continue anyway, could be unique archetypes in here still...
-            }
-            else
-            {
-                YtypDict.Add(ytypfile.NameHash, ytypfile);
-            }
-
-
+            YtypDict[ytypfile.NameHash] = ytypfile;
+            //if (!YtypDict.TryAdd(ytypfile.NameHash, ytypfile))
+            //{
+            //    //throw new Exception("ytyp " + JenkIndex.GetString(ytypfile.NameHash) + " already loaded.");
+            //    //errorAction(entry.Path + ": ytyp " + JenkIndex.GetString(ytypfile.NameHash) + " already loaded.");
+            //    YtypDict[ytypfile.NameHash] = ytypfile; //override ytyp and continue anyway, could be unique archetypes in here still...
+            //}
 
             if ((ytypfile.AllArchetypes == null) || (ytypfile.AllArchetypes.Length == 0))
             {
@@ -1343,10 +1348,10 @@ namespace CodeWalker.GameFiles
                 {
                     uint hash = arch.Hash;
                     if (hash == 0) continue;
-                    if (archetypeDict.ContainsKey(hash))
-                    {
-                        var oldval = archetypeDict[hash]; //replace old archetype?
-                    }
+                    //if (archetypeDict.TryGetValue(hash, out BaseArchetype value))
+                    //{
+                    //    var oldval = value; //replace old archetype?
+                    //}
                     archetypeDict[hash] = arch;
                 }
             }
@@ -1392,7 +1397,7 @@ namespace CodeWalker.GameFiles
                     if (entry is RpfFileEntry fentry)
                     {
                         var p = entry.Path;
-                        if (entry.NameLower.EndsWith(".gxt2") && (p.Contains(langstr) || p.Contains(langstr2) || p.Contains(langstr3)))
+                        if (entry.NameLower.EndsWith(".gxt2", StringComparison.InvariantCultureIgnoreCase) && (p.Contains(langstr) || p.Contains(langstr2) || p.Contains(langstr3)))
                         {
                             Gxt2Dict[entry.ShortNameHash] = fentry;
 
@@ -1401,9 +1406,10 @@ namespace CodeWalker.GameFiles
                                 var gxt2 = RpfMan.GetFile<Gxt2File>(entry);
                                 if (gxt2 != null)
                                 {
-                                    for (int i = 0; i < gxt2.TextEntries.Length; i++)
+                                    var textEntries = gxt2.TextEntries;
+                                    for (int i = 0; i < textEntries.Length; i++)
                                     {
-                                        var e = gxt2.TextEntries[i];
+                                        var e = textEntries[i];
                                         GlobalText.Ensure(e.Text, e.Hash);
                                     }
                                     gxt2files.Add(gxt2);
@@ -1416,13 +1422,14 @@ namespace CodeWalker.GameFiles
 
             if (!DoFullStringIndex)
             {
-                string globalgxt2path = "x64b.rpf\\data\\lang\\" + langstr + ".rpf\\global.gxt2";
+                string globalgxt2path = $"x64b.rpf\\data\\lang\\{langstr}.rpf\\global.gxt2";
                 var globalgxt2 = RpfMan.GetFile<Gxt2File>(globalgxt2path);
                 if (globalgxt2 != null)
                 {
-                    for (int i = 0; i < globalgxt2.TextEntries.Length; i++)
+                    var textEntries = globalgxt2.TextEntries;
+                    for (int i = 0; i < textEntries.Length; i++)
                     {
-                        var e = globalgxt2.TextEntries[i];
+                        var e = textEntries[i];
                         GlobalText.Ensure(e.Text, e.Hash);
                     }
                 }
@@ -1515,7 +1522,7 @@ namespace CodeWalker.GameFiles
                         try
 #endif
                         {
-                            if (entry.NameLower == "vehicles.meta")
+                            if (entry.Name.Equals("vehicles.meta", StringComparison.InvariantCultureIgnoreCase))
                             {
                                 VehiclesFile vf = RpfMan.GetFile<VehiclesFile>(entry);
                                 if (vf.InitDatas != null)
@@ -1530,21 +1537,21 @@ namespace CodeWalker.GameFiles
                                     }
                                 }
                             }
-                            if ((entry.NameLower == "carcols.ymt") || (entry.NameLower == "carcols.meta"))
+                            if (entry.Name.Equals("carcols.ymt", StringComparison.InvariantCultureIgnoreCase) || entry.Name.Equals("carcols.meta", StringComparison.InvariantCultureIgnoreCase))
                             {
                                 var cf = RpfMan.GetFile<CarColsFile>(entry);
                                 if (cf.VehicleModelInfo != null)
                                 { }
                                 allCarCols.Add(cf);
                             }
-                            if (entry.NameLower == "carmodcols.ymt")
+                            if (entry.Name.Equals("carmodcols.ymt", StringComparison.InvariantCultureIgnoreCase))
                             {
                                 var cf = RpfMan.GetFile<CarModColsFile>(entry);
                                 if (cf.VehicleModColours != null)
                                 { }
                                 allCarModCols.Add(cf);
                             }
-                            if ((entry.NameLower == "carvariations.ymt") || (entry.NameLower == "carvariations.meta"))
+                            if (entry.Name.Equals("carvariations.ymt", StringComparison.InvariantCultureIgnoreCase) || entry.Name.Equals("carvariations.meta", StringComparison.InvariantCultureIgnoreCase))
                             {
                                 var cf = RpfMan.GetFile<CarVariationsFile>(entry);
                                 if (cf.VehicleModelInfo?.variationData != null)
@@ -1558,7 +1565,7 @@ namespace CodeWalker.GameFiles
                                 }
                                 allCarVariations.Add(cf);
                             }
-                            if (entry.NameLower.StartsWith("vehiclelayouts") && entry.NameLower.EndsWith(".meta"))
+                            if (entry.Name.StartsWith("vehiclelayouts", StringComparison.InvariantCultureIgnoreCase) && entry.Name.EndsWith(".meta", StringComparison.InvariantCultureIgnoreCase))
                             {
                                 var lf = RpfMan.GetFile<VehicleLayoutsFile>(entry);
                                 if (lf.Xml != null)
@@ -1861,8 +1868,8 @@ namespace CodeWalker.GameFiles
                 var t = relfile.RelType;
                 switch (t)
                 {
-                    case RelDatFileType.Dat4: 
-                        d = relfile.IsAudioConfig ? audioConfigDict : audioSpeechDict; 
+                    case RelDatFileType.Dat4:
+                        d = relfile.IsAudioConfig ? audioConfigDict : audioSpeechDict;
                         break;
                     case RelDatFileType.Dat10ModularSynth:
                         d = audioSynthsDict;
@@ -1984,11 +1991,10 @@ namespace CodeWalker.GameFiles
 
         public void AddProjectFile(GameFile f)
         {
-            if (f == null) return;
-            if (f.RpfFileEntry == null) return;
+            if (f?.RpfFileEntry == null) return;
             if (f.RpfFileEntry.ShortNameHash == 0)
             {
-                f.RpfFileEntry.ShortNameHash = JenkHash.GenHash(f.RpfFileEntry.GetShortNameLower());
+                f.RpfFileEntry.ShortNameHash = JenkHash.GenHashLower(f.RpfFileEntry.GetShortNameSpan());
             }
             var key = new GameFileCacheKey(f.RpfFileEntry.ShortNameHash, f.Type);
             lock (requestSyncRoot)
@@ -1998,8 +2004,7 @@ namespace CodeWalker.GameFiles
         }
         public void RemoveProjectFile(GameFile f)
         {
-            if (f == null) return;
-            if (f.RpfFileEntry == null) return;
+            if (f?.RpfFileEntry == null) return;
             if (f.RpfFileEntry.ShortNameHash == 0) return;
             var key = new GameFileCacheKey(f.RpfFileEntry.ShortNameHash, f.Type);
             lock (requestSyncRoot)
@@ -2015,7 +2020,7 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public void AddProjectArchetype(Archetype a)
+        public void AddProjectArchetype(BaseArchetype a)
         {
             if ((a?.Hash ?? 0) == 0) return;
             lock (requestSyncRoot)
@@ -2023,10 +2028,10 @@ namespace CodeWalker.GameFiles
                 projectArchetypes[a.Hash] = a;
             }
         }
-        public void RemoveProjectArchetype(Archetype a)
+        public void RemoveProjectArchetype(BaseArchetype a)
         {
             if ((a?.Hash ?? 0) == 0) return;
-            Archetype tarch = null;
+            BaseArchetype tarch = null;
             lock (requestSyncRoot)
             {
                 projectArchetypes.TryGetValue(a.Hash, out tarch);
@@ -2044,21 +2049,23 @@ namespace CodeWalker.GameFiles
             }
         }
 
+        public EventWaitHandle waitHandle = new EventWaitHandle(false, EventResetMode.AutoReset);
+
         public void TryLoadEnqueue(GameFile gf)
         {
-            if (((!gf.Loaded)) && (requestQueue.Count < 10))// && (!gf.LoadQueued)
+            if (((!gf.Loaded)) && (requestQueue.Count < 20))// && (!gf.LoadQueued)
             {
                 requestQueue.Enqueue(gf);
                 gf.LoadQueued = true;
+                waitHandle.Set();
             }
         }
 
 
-        public Archetype GetArchetype(uint hash)
+        public BaseArchetype GetArchetype(uint hash)
         {
             if (!archetypesLoaded) return null;
-            Archetype arch = null;
-            projectArchetypes.TryGetValue(hash, out arch);
+            projectArchetypes.TryGetValue(hash, out var arch);
             if (arch != null) return arch;
             archetypeDict.TryGetValue(hash, out arch);
             return arch;
@@ -2066,8 +2073,7 @@ namespace CodeWalker.GameFiles
         public MapDataStoreNode GetMapNode(uint hash)
         {
             if (!IsInited) return null;
-            MapDataStoreNode node = null;
-            YmapHierarchyDict.TryGetValue(hash, out node);
+            YmapHierarchyDict.TryGetValue(hash, out var node);
             return node;
         }
 
@@ -2523,57 +2529,61 @@ namespace CodeWalker.GameFiles
                 {
 #endif
 
-                    switch (req.Type)
-                    {
-                        case GameFileType.Ydr:
-                            req.Loaded = LoadFile(req as YdrFile);
-                            break;
-                        case GameFileType.Ydd:
-                            req.Loaded = LoadFile(req as YddFile);
-                            break;
-                        case GameFileType.Ytd:
-                            req.Loaded = LoadFile(req as YtdFile);
-                            //if (req.Loaded) AddTextureLookups(req as YtdFile);
-                            break;
-                        case GameFileType.Ymap:
-                            YmapFile y = req as YmapFile;
-                            req.Loaded = LoadFile(y);
-                            if (req.Loaded) y.InitYmapEntityArchetypes(this);
-                            break;
-                        case GameFileType.Yft:
-                            req.Loaded = LoadFile(req as YftFile);
-                            break;
-                        case GameFileType.Ybn:
-                            req.Loaded = LoadFile(req as YbnFile);
-                            break;
-                        case GameFileType.Ycd:
-                            req.Loaded = LoadFile(req as YcdFile);
-                            break;
-                        case GameFileType.Yed:
-                            req.Loaded = LoadFile(req as YedFile);
-                            break;
-                        case GameFileType.Ynv:
-                            req.Loaded = LoadFile(req as YnvFile);
-                            break;
-                        case GameFileType.Yld:
-                            req.Loaded = LoadFile(req as YldFile);
-                            break;
-                        default:
-                            break;
-                    }
+                switch (req.Type)
+                {
+                    case GameFileType.Ydr:
+                        req.Loaded = LoadFile(req as YdrFile);
+                        break;
+                    case GameFileType.Ydd:
+                        req.Loaded = LoadFile(req as YddFile);
+                        break;
+                    case GameFileType.Ytd:
+                        req.Loaded = LoadFile(req as YtdFile);
+                        //if (req.Loaded) AddTextureLookups(req as YtdFile);
+                        break;
+                    case GameFileType.Ymap:
+                        YmapFile y = req as YmapFile;
+                        req.Loaded = LoadFile(y);
+                        if (req.Loaded) y.InitYmapEntityArchetypes(this);
+                        break;
+                    case GameFileType.Yft:
+                        req.Loaded = LoadFile(req as YftFile);
+                        break;
+                    case GameFileType.Ybn:
+                        req.Loaded = LoadFile(req as YbnFile);
+                        break;
+                    case GameFileType.Ycd:
+                        req.Loaded = LoadFile(req as YcdFile);
+                        break;
+                    case GameFileType.Yed:
+                        req.Loaded = LoadFile(req as YedFile);
+                        break;
+                    case GameFileType.Ynv:
+                        req.Loaded = LoadFile(req as YnvFile);
+                        break;
+                    case GameFileType.Yld:
+                        req.Loaded = LoadFile(req as YldFile);
+                        break;
+                    default:
+                        break;
+                }
 
-                    UpdateStatus((req.Loaded ? "Loaded " : "Error loading ") + req.ToString());
+                UpdateStatus((req.Loaded ? "Loaded " : "Error loading ") + req.ToString());
 
-                    if (!req.Loaded)
-                    {
-                        ErrorLog("Error loading " + req.ToString());
-                    }
+                if (!req.Loaded)
+                {
+                    ErrorLog("Error loading " + req.ToString());
+                }
 #if !DEBUG
                 }
                 catch (Exception ex)
                 {
                     ErrorLog($"Failed to load file {req.Name}: {ex.Message}");
                     //TODO: try to stop subsequent attempts to load this!
+                }
+                finally
+                {
+                    req.LoadQueued = false;
                 }
 #endif
 
@@ -2673,7 +2683,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        public DrawableBase TryGetDrawable(Archetype arche)
+        public DrawableBase TryGetDrawable(BaseArchetype arche)
         {
             if (arche == null) return null;
             uint drawhash = arche.Hash;
@@ -2734,82 +2744,71 @@ namespace CodeWalker.GameFiles
             return drawable;
         }
 
-        public DrawableBase TryGetDrawable(Archetype arche, out bool waitingForLoad)
+        public async Task<(DrawableBase drawable, bool waitingForLoad)> TryGetDrawableAsync(BaseArchetype arche)
         {
-            waitingForLoad = false;
-            if (arche == null) return null;
+            bool waitingForLoad = false;
+            if (arche == null) return (null, false);
+
             uint drawhash = arche.Hash;
             DrawableBase drawable = null;
-            if ((arche.DrawableDict != 0))// && (arche.DrawableDict != arche.Hash))
+
+            // Run Ydd, Ydr, and Yft parts in parallel
+            var yddTask = Task.Run(() => TryGetDrawableFromYdd(arche, drawhash, ref drawable));
+            var ydrTask = Task.Run(() => TryGetDrawableFromYdr(drawhash, ref drawable));
+            var yftTask = Task.Run(() => TryGetDrawableFromYft(drawhash, ref drawable));
+
+            // Wait for any of them to complete
+            await Task.WhenAny(yddTask, ydrTask, yftTask);
+
+            // After any task completes, check if drawable is loaded or if we are still waiting
+            if (drawable != null) return (drawable, waitingForLoad);
+
+            // If all tasks are still running, check their load status
+            if (yddTask.Status != TaskStatus.RanToCompletion || ydrTask.Status != TaskStatus.RanToCompletion || yftTask.Status != TaskStatus.RanToCompletion)
             {
-                //try get drawable from ydd...
-                YddFile ydd = GetYdd(arche.DrawableDict);
-                if (ydd != null)
-                {
-                    if (ydd.Loaded)
-                    {
-                        if (ydd.Dict != null)
-                        {
-                            Drawable d;
-                            ydd.Dict.TryGetValue(drawhash, out d); //can't out to base class?
-                            drawable = d;
-                            if (drawable == null)
-                            {
-                                return null; //drawable wasn't in dict!!
-                            }
-                        }
-                        else
-                        {
-                            return null; //ydd has no dict
-                        }
-                    }
-                    else
-                    {
-                        waitingForLoad = true;
-                        return null; //ydd not loaded yet
-                    }
-                }
-                else
-                {
-                    //return null; //couldn't find drawable dict... quit now?
-                }
-            }
-            if (drawable == null)
-            {
-                //try get drawable from ydr.
-                YdrFile ydr = GetYdr(drawhash);
-                if (ydr != null)
-                {
-                    if (ydr.Loaded)
-                    {
-                        drawable = ydr.Drawable;
-                    }
-                    else
-                    {
-                        waitingForLoad = true;
-                    }
-                }
-                else
-                {
-                    YftFile yft = GetYft(drawhash);
-                    if (yft != null)
-                    {
-                        if (yft.Loaded)
-                        {
-                            if (yft.Fragment != null)
-                            {
-                                drawable = yft.Fragment.Drawable;
-                            }
-                        }
-                        else
-                        {
-                            waitingForLoad = true;
-                        }
-                    }
-                }
+                waitingForLoad = true;
+                return (null, true); // Not ready yet, return early
             }
 
-            return drawable;
+            return (drawable, waitingForLoad);
+        }
+
+        // Helper functions for Ydd, Ydr, and Yft
+
+        private void TryGetDrawableFromYdd(BaseArchetype arche, uint drawhash, ref DrawableBase drawable)
+        {
+            if (arche.DrawableDict != 0)
+            {
+                YddFile ydd = GetYdd(arche.DrawableDict);
+                if (ydd != null && ydd.Loaded && ydd.Dict != null && ydd.Dict.TryGetValue(drawhash, out Drawable d))
+                {
+                    drawable = d;
+                }
+            }
+        }
+
+        private void TryGetDrawableFromYdr(uint drawhash, ref DrawableBase drawable)
+        {
+            if (drawable == null)
+            {
+                YdrFile ydr = GetYdr(drawhash);
+                if (ydr != null && ydr.Loaded)
+                {
+                    drawable = ydr.Drawable;
+                }
+            }
+        }
+
+        private void TryGetDrawableFromYft(uint drawhash, ref DrawableBase drawable)
+        {
+            if (drawable == null)
+            {
+                YftFile yft = GetYft(drawhash);
+                if (yft != null && yft.Loaded)
+                {
+                    drawable = yft.Fragment?.Drawable;
+                }
+            }
         }
 
 
@@ -2863,7 +2862,7 @@ namespace CodeWalker.GameFiles
 
                     if (rfe.NameLower.EndsWith(".rel"))
                     {
-                        UpdateStatus(string.Format(entry.Path));
+                        UpdateStatus(entry.Path);
 
                         RelFile rel = new RelFile(rfe);
                         RpfMan.LoadFile(rel, rfe);
@@ -2878,6 +2877,7 @@ namespace CodeWalker.GameFiles
                             data = rel.Save();
                             if (data != null)
                             {
+#if DEBUG
                                 if (data.Length != rbfe.FileUncompressedSize)
                                 { }
                                 else if (data.Length != rel.RawFileData.Length)
@@ -2888,6 +2888,7 @@ namespace CodeWalker.GameFiles
                                         if (data[i] != rel.RawFileData[i])
                                         { break; }
                                 }
+#endif
 
 
                                 RelFile rel2 = new RelFile();
@@ -2913,13 +2914,14 @@ namespace CodeWalker.GameFiles
                                 if (rel3.RelDatasSorted?.Length != rel.RelDatasSorted?.Length)
                                 { } //check nothing went missing...
 
-                                
+
                                 data = rel3.Save(); //full roundtrip!
                                 if (data != null)
                                 {
                                     var rel4 = new RelFile();
                                     rel4.Load(data, rfe); //insanity check
 
+#if DEBUG
                                     if (data.Length != rbfe.FileUncompressedSize)
                                     { }
                                     else if (data.Length != rel.RawFileData.Length)
@@ -2930,6 +2932,7 @@ namespace CodeWalker.GameFiles
                                             if (data[i] != rel.RawFileData[i])
                                             { break; }
                                     }
+#endif
 
                                     var relxml2 = RelXml.GetXml(rel4); //full insanity
                                     if (relxml2.Length != relxml.Length)
@@ -3030,19 +3033,19 @@ namespace CodeWalker.GameFiles
                         var n = entry.NameLower;
                         if (n.EndsWith(".ymt"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             //YmtFile ymtfile = RpfMan.GetFile<YmtFile>(entry);
                             //if ((ymtfile != null))
                             //{
                             //}
 
-                            var sn = entry.GetShortName();
+                            var sn = entry.GetShortNameSpan();
                             uint un;
                             if (uint.TryParse(sn, out un))
                             {
-                                if (allids.ContainsKey(un))
+                                if (allids.TryGetValue(un, out int value))
                                 {
-                                    allids[un] = allids[un] + 1;
+                                    allids[un] = value + 1;
                                 }
                                 else
                                 {
@@ -3053,7 +3056,7 @@ namespace CodeWalker.GameFiles
                                     uint s2 = (un / 80000);
                                     float f1 = s1 / 5000.0f;
                                     float f2 = s2 / 5000.0f;
-                                    sb.AppendFormat("{0}, {1}, 0, {2}\r\n", f1, f2, sn);
+                                    sb.AppendFormat("{0}, {1}, 0, {2}\r\n", f1, f2, sn.ToString());
                                 }
                             }
 
@@ -3098,14 +3101,14 @@ namespace CodeWalker.GameFiles
                 {
                     //try
                     //{
-                        var n = entry.NameLower;
-                        if (n.EndsWith(".awc"))
-                        {
-                            UpdateStatus(string.Format(entry.Path));
-                            var awcfile = RpfMan.GetFile<AwcFile>(entry);
-                            if (awcfile != null)
-                            { }
-                        }
+                    var n = entry.NameLower;
+                    if (n.EndsWith(".awc"))
+                    {
+                        UpdateStatus(entry.Path);
+                        var awcfile = RpfMan.GetFile<AwcFile>(entry);
+                        if (awcfile != null)
+                        { }
+                    }
                     //}
                     //catch (Exception ex)
                     //{
@@ -3128,7 +3131,7 @@ namespace CodeWalker.GameFiles
                         var n = entry.NameLower;
                         //if (n.EndsWith(".ymap"))
                         //{
-                        //    UpdateStatus(string.Format(entry.Path));
+                        //    UpdateStatus(entry.Path);
                         //    YmapFile ymapfile = RpfMan.GetFile<YmapFile>(entry);
                         //    if ((ymapfile != null) && (ymapfile.Meta != null))
                         //    {
@@ -3137,7 +3140,7 @@ namespace CodeWalker.GameFiles
                         //}
                         //else if (n.EndsWith(".ytyp"))
                         //{
-                        //    UpdateStatus(string.Format(entry.Path));
+                        //    UpdateStatus(entry.Path);
                         //    YtypFile ytypfile = RpfMan.GetFile<YtypFile>(entry);
                         //    if ((ytypfile != null) && (ytypfile.Meta != null))
                         //    {
@@ -3146,7 +3149,7 @@ namespace CodeWalker.GameFiles
                         //}
                         //else if (n.EndsWith(".ymt"))
                         //{
-                        //    UpdateStatus(string.Format(entry.Path));
+                        //    UpdateStatus(entry.Path);
                         //    YmtFile ymtfile = RpfMan.GetFile<YmtFile>(entry);
                         //    if ((ymtfile != null) && (ymtfile.Meta != null))
                         //    {
@@ -3160,13 +3163,13 @@ namespace CodeWalker.GameFiles
                             var rfe = entry as RpfResourceFileEntry;
                             if (rfe == null) continue;
 
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
 
                             var data = rfe.File.ExtractFile(rfe);
                             ResourceDataReader rd = new ResourceDataReader(rfe, data);
                             var meta = rd.ReadBlock<Meta>();
                             var xml = MetaXml.GetXml(meta);
-                            var xdoc = new XmlDocument();
+                            var xdoc = new XmlDocument(XmlUtils.NameTable);
                             xdoc.LoadXml(xml);
                             var meta2 = XmlMeta.GetMeta(xdoc);
                             var xml2 = MetaXml.GetXml(meta2);
@@ -3222,7 +3225,7 @@ namespace CodeWalker.GameFiles
                             {
                                 if (PsoFile.IsPSO(ms))
                                 {
-                                    UpdateStatus(string.Format(entry.Path));
+                                    UpdateStatus(entry.Path);
 
                                     var pso = new PsoFile();
                                     pso.Load(ms);
@@ -3235,7 +3238,7 @@ namespace CodeWalker.GameFiles
                                     if (!string.IsNullOrEmpty(xml))
                                     { }
 
-                                    var xdoc = new XmlDocument();
+                                    var xdoc = new XmlDocument(XmlUtils.NameTable);
                                     xdoc.LoadXml(xml);
                                     var pso2 = XmlPso.GetPso(xdoc);
                                     var pso2b = pso2.Save();
@@ -3313,7 +3316,7 @@ namespace CodeWalker.GameFiles
                         {
                             if (RbfFile.IsRBF(ms))
                             {
-                                UpdateStatus(string.Format(entry.Path));
+                                UpdateStatus(entry.Path);
 
                                 var rbf = new RbfFile();
                                 rbf.Load(ms);
@@ -3324,7 +3327,7 @@ namespace CodeWalker.GameFiles
                                 if (!string.IsNullOrEmpty(xml))
                                 { }
 
-                                var xdoc = new XmlDocument();
+                                var xdoc = new XmlDocument(XmlUtils.NameTable);
                                 xdoc.LoadXml(xml);
                                 var rbf2 = XmlRbf.GetRbf(xdoc);
                                 var rbf2b = rbf2.Save();
@@ -3384,7 +3387,7 @@ namespace CodeWalker.GameFiles
 
                         if (rfe.NameLower.EndsWith(".cut"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
 
                             CutFile cut = new CutFile(rfe);
                             RpfMan.LoadFile(cut, rfe);
@@ -3399,7 +3402,7 @@ namespace CodeWalker.GameFiles
                     //}
                 }
             }
-            
+
             string str = PsoTypes.GetTypesInitString();
             if (!string.IsNullOrEmpty(str))
             {
@@ -3421,7 +3424,7 @@ namespace CodeWalker.GameFiles
 
                         if (rfe.NameLower.EndsWith(".yld"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
 
                             YldFile yld = new YldFile(rfe);
                             RpfMan.LoadFile(yld, rfe);
@@ -3455,7 +3458,7 @@ namespace CodeWalker.GameFiles
 
                         if (rfe.NameLower.EndsWith(".yed"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
 
                             YedFile yed = new YedFile(rfe);
                             RpfMan.LoadFile(yed, rfe);
@@ -3494,11 +3497,11 @@ namespace CodeWalker.GameFiles
             {
                 foreach (RpfEntry entry in file.AllEntries)
                 {
-                //try
-                //{
+                    //try
+                    //{
                     if (entry.NameLower.EndsWith(".ycd"))
                     {
-                        UpdateStatus(string.Format(entry.Path));
+                        UpdateStatus(entry.Path);
                         YcdFile ycd1 = RpfMan.GetFile<YcdFile>(entry);
                         if (ycd1 == null)
                         {
@@ -3737,16 +3740,16 @@ namespace CodeWalker.GameFiles
                     }
                     //if (entry.NameLower.EndsWith(".awc")) //awcs can also contain clip dicts..
                     //{
-                    //    UpdateStatus(string.Format(entry.Path));
+                    //    UpdateStatus(entry.Path);
                     //    AwcFile awcfile = RpfMan.GetFile<AwcFile>(entry);
                     //    if ((awcfile != null))
                     //    { }
                     //}
                     //}
-                //catch (Exception ex)
-                //{
-                //    UpdateStatus("Error! " + ex.ToString());
-                //}
+                    //catch (Exception ex)
+                    //{
+                    //    UpdateStatus("Error! " + ex.ToString());
+                    //}
                 }
             }
 
@@ -3767,13 +3770,13 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".ytd"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YtdFile ytdfile = null;
                             try
                             {
                                 ytdfile = RpfMan.GetFile<YtdFile>(entry);
                             }
-                            catch(Exception ex)
+                            catch (Exception ex)
                             {
                                 UpdateStatus("Error! " + ex.ToString());
                                 errorfiles.Add(entry);
@@ -3862,7 +3865,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".ybn"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YbnFile ybn = null;
                             try
                             {
@@ -4021,8 +4024,8 @@ namespace CodeWalker.GameFiles
         }
         public void TestYdrs()
         {
-            bool savetest = false;
-            bool boundsonly = true;
+            bool savetest = true;
+            bool boundsonly = false;
             var errorfiles = new List<RpfEntry>();
             foreach (RpfFile file in AllRpfs)
             {
@@ -4032,7 +4035,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".ydr"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YdrFile ydr = null;
                             try
                             {
@@ -4058,7 +4061,7 @@ namespace CodeWalker.GameFiles
                                 string bytelen = TextUtil.GetBytesReadable(bytes.Length);
 
                                 var ydr2 = new YdrFile();
-                                RpfFile.LoadResourceFile(ydr2, bytes, 165);
+                                RpfFile.LoadResourceFile(ydr2, bytes, (uint)ydr.GetVersion(RpfManager.IsGen9));
 
                                 if (ydr2.Drawable == null)
                                 { continue; }
@@ -4089,7 +4092,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".ydd"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YddFile ydd = null;
                             try
                             {
@@ -4126,7 +4129,7 @@ namespace CodeWalker.GameFiles
                                 uint h = 0;
                                 foreach (uint th in ydd.DrawableDict.Hashes)
                                 {
-                                    if (th <= h) 
+                                    if (th <= h)
                                     { } //should never happen
                                     h = th;
                                 }
@@ -4144,7 +4147,7 @@ namespace CodeWalker.GameFiles
         }
         public void TestYfts()
         {
-            bool xmltest = true;
+            bool xmltest = false;
             bool savetest = false;
             bool glasstest = false;
             var errorfiles = new List<RpfEntry>();
@@ -4158,7 +4161,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".yft"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YftFile yft = null;
                             try
                             {
@@ -4241,7 +4244,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".ypt"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YptFile ypt = null;
                             try
                             {
@@ -4297,7 +4300,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".ynv"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YnvFile ynv = null;
                             try
                             {
@@ -4376,7 +4379,7 @@ namespace CodeWalker.GameFiles
                         {
                             if (rfe.NameLower == "agencyprep001.yvr") continue; //this file seems corrupted
 
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
 
                             YvrFile yvr = new YvrFile(rfe);
                             RpfMan.LoadFile(yvr, rfe);
@@ -4419,7 +4422,7 @@ namespace CodeWalker.GameFiles
 
                         if (rfe.NameLower.EndsWith(".ywr"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
 
                             YwrFile ywr = new YwrFile(rfe);
                             RpfMan.LoadFile(ywr, rfe);
@@ -4456,7 +4459,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".ymap"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YmapFile ymapfile = RpfMan.GetFile<YmapFile>(entry);
                             if ((ymapfile != null))// && (ymapfile.Meta != null))
                             { }
@@ -4482,7 +4485,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (rfe.NameLower.EndsWith(".ypdb"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YpdbFile ypdb = RpfMan.GetFile<YpdbFile>(entry);
                             if (ypdb != null)
                             {
@@ -4529,7 +4532,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (rfe.NameLower.EndsWith(".yfd"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             YfdFile yfd = RpfMan.GetFile<YfdFile>(entry);
                             if (yfd != null)
                             {
@@ -4574,10 +4577,10 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".mrf"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             MrfFile mrffile = RpfMan.GetFile<MrfFile>(entry);
                             if (mrffile != null)
-                            { 
+                            {
                                 var odata = entry.File.ExtractFile(entry as RpfFileEntry);
                                 var ndata = mrffile.Save();
                                 if (ndata.Length == odata.Length)
@@ -4742,7 +4745,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith(".fxc"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             var fxcfile = RpfMan.GetFile<FxcFile>(entry);
                             if (fxcfile != null)
                             {
@@ -4814,7 +4817,7 @@ namespace CodeWalker.GameFiles
             //        {
             //            if (entry.NameLower.EndsWith(".ymap"))
             //            {
-            //                UpdateStatus(string.Format(entry.Path));
+            //                UpdateStatus(entry.Path);
             //                YmapFile ymapfile = RpfMan.GetFile<YmapFile>(entry);
             //                if ((ymapfile != null))// && (ymapfile.Meta != null))
             //                {
@@ -4937,8 +4940,8 @@ namespace CodeWalker.GameFiles
 
             DateTime starttime = DateTime.Now;
 
-            bool doydr = false;
-            bool doydd = false;
+            bool doydr = true;
+            bool doydd = true;
             bool doyft = true;
 
             List<string> errs = new List<string>();
@@ -5155,7 +5158,7 @@ namespace CodeWalker.GameFiles
                     {
                         if (entry.NameLower.EndsWith("cache_y.dat"))// || entry.NameLower.EndsWith("cache_y_bank.dat"))
                         {
-                            UpdateStatus(string.Format(entry.Path));
+                            UpdateStatus(entry.Path);
                             var cdfile = RpfMan.GetFile<CacheDatFile>(entry);
                             if (cdfile != null)
                             {
@@ -5197,7 +5200,7 @@ namespace CodeWalker.GameFiles
                 {
                     if (entry.NameLower.EndsWith(".dat") && entry.NameLower.StartsWith("heightmap"))
                     {
-                        UpdateStatus(string.Format(entry.Path));
+                        UpdateStatus(entry.Path);
                         HeightmapFile hmf = null;
                         hmf = RpfMan.GetFile<HeightmapFile>(entry);
                         var d1 = hmf.RawFileData;
@@ -5232,7 +5235,7 @@ namespace CodeWalker.GameFiles
                 {
                     if (entry.NameLower.EndsWith(".dat") && entry.NameLower.StartsWith("waterheight"))
                     {
-                        UpdateStatus(string.Format(entry.Path));
+                        UpdateStatus(entry.Path);
                         WatermapFile wmf = null;
                         wmf = RpfMan.GetFile<WatermapFile>(entry);
                         //var d1 = wmf.RawFileData;
@@ -5425,6 +5428,311 @@ namespace CodeWalker.GameFiles
 
 
         }
+        public void GetShadersLegacyConversionXml()
+        {
+            //on legacy game files, iterate fxc files and generate mapping of old>new param names
+            //for use by legacy/gen9 conversions
+            //gen9 param names seem to use the other name as speficied in the fxc files...
+
+
+            var dict = new Dictionary<string, Dictionary<string, string>>();//shadername:(legacyparam:gen9param)
+
+            foreach (RpfFile file in AllRpfs)
+            {
+                foreach (RpfEntry entry in file.AllEntries)
+                {
+                    if (entry.NameLower.EndsWith(".fxc"))
+                    {
+                        UpdateStatus(entry.Path);
+                        var fxcfile = RpfMan.GetFile<FxcFile>(entry);
+                        if (fxcfile != null)
+                        {
+                            var sname = entry.GetShortNameLower();
+                            dict.TryGetValue(sname, out var pdict);
+                            if (pdict == null)
+                            {
+                                pdict = new Dictionary<string, string>();
+                                dict[sname] = pdict;
+                            }
+
+                            var paras = fxcfile.Variables2;
+                            if (paras != null)
+                            {
+                                foreach (var para in paras)
+                                {
+                                    if (para == null) continue;
+                                    pdict[para.Name1] = para.Name2;
+                                }
+                            }
+
+                        }
+                    }
+                }
+            }
+
+            var shadernames = dict.Keys.ToList();
+            shadernames.Sort();
+
+            var sb = new StringBuilder();
+            sb.AppendLine(MetaXml.XmlHeader);
+            MetaXml.OpenTag(sb, 0, "ShadersLegacyConversion");
+            foreach (var shadername in shadernames)
+            {
+                MetaXml.OpenTag(sb, 1, "Item");
+                MetaXml.StringTag(sb, 2, "Name", shadername);
+                MetaXml.StringTag(sb, 2, "FileName", shadername.ToLowerInvariant() + ".sps");
+                MetaXml.OpenTag(sb, 2, "Parameters");
+                dict.TryGetValue(shadername, out var pdict);
+                if (pdict != null)
+                {
+                    var otstr = "Item name=\"{0}\" gen9=\"{1}\"";
+                    foreach (var kvp in pdict)
+                    {
+                        MetaXml.SelfClosingTag(sb, 3, string.Format(otstr, kvp.Key, kvp.Value));
+                    }
+                }
+                MetaXml.CloseTag(sb, 2, "Parameters");
+                MetaXml.CloseTag(sb, 1, "Item");
+            }
+            MetaXml.CloseTag(sb, 0, "ShadersLegacyConversion");
+
+            var xml = sb.ToString();
+
+            File.WriteAllText("C:\\ShadersLegacyConversion.xml", xml);
+
+
+        }
+        public void GetShadersGen9ConversionXml()
+        {
+            //on gen9 game files, iterate drawables and find param offsets and types
+            //use the ShadersLegacyConversion.xml to generate ShadersGen9Conversion.xml,
+            //filtering to required shaders only and including the offsets and types.
+            //this should allow for rebuilding the gen9 params buffers from legacy ones.
+
+
+            bool doydr = true;
+            bool doydd = true;
+            bool doyft = true;
+            bool doypt = true;
+
+            var data = new Dictionary<MetaHash, ShaderGen9XmlDataCollection>();
+
+            void updateDC(ShaderGen9XmlDataCollection dc, ShaderParamInfoG9[] infos, ShaderFX s)
+            {
+                var pi = s.G9_ParamInfos;
+                var pb = s.ParametersList;
+                var bc = pi.NumBuffers;
+                var bsizs = pb.G9_BufferSizes;
+
+                var blens = new int[bc];
+                for (int i = 0; i < bc; i++)
+                {
+                    blens[i] = (int)bsizs[i];
+                }
+                dc.BufferSizes = blens;
+                dc.ParamInfos = infos;
+                dc.SamplerValues = pb.G9_Samplers;
+
+            }
+            void collectDrawable(DrawableBase d)
+            {
+                if (d?.AllModels == null) return;
+                foreach (var model in d.AllModels)
+                {
+                    if (model?.Geometries == null) continue;
+                    foreach (var geom in model.Geometries)
+                    {
+                        var s = geom?.Shader;
+                        if (s == null) continue;
+                        data.TryGetValue(s.Name, out var dc);
+                        if (dc == null)
+                        {
+                            dc = new ShaderGen9XmlDataCollection();
+                            dc.Name = s.Name;
+                            updateDC(dc, s.G9_ParamInfos.Params, s);
+                            data[s.Name] = dc;
+                        }
+                        else
+                        {
+                            var pi = s.G9_ParamInfos;
+                            var pb = s.ParametersList;
+                            var bc = pi.NumBuffers;
+                            var bsizs = pb.G9_BufferSizes;
+                            var changed = false;//sometimes params don't all match... ugh
+                            if (dc.BufferSizes.Length != bc)
+                            { changed = true; }
+                            for (int i = 0; i < bc; i++)
+                            {
+                                if (dc.BufferSizes[i] != bsizs[i])
+                                { /*changed = true;*/ break; }
+                            }
+                            if (dc.ParamInfos.Length < pi.Params.Length)
+                            { changed = true; }//just take whichever has the most params.. maybe not 100% correct since really we want the latest ones
+                            if (changed)
+                            {
+                                updateDC(dc, pi.Params, s);
+                            }
+                        }
+
+                    }
+                }
+            }
+
+            foreach (RpfFile file in AllRpfs)
+            {
+                foreach (RpfEntry entry in file.AllEntries)
+                {
+                    try
+                    {
+                        if (doydr && entry.NameLower.EndsWith(".ydr"))
+                        {
+                            if (entry is RpfResourceFileEntry re)
+                            {
+                                if (re.Version != 159) continue;
+                            }
+
+                            UpdateStatus(entry.Path);
+                            YdrFile ydr = RpfMan.GetFile<YdrFile>(entry);
+
+                            if (ydr == null) { continue; }
+                            if (ydr.Drawable == null) { continue; }
+                            collectDrawable(ydr.Drawable);
+                        }
+                        else if (doydd & entry.NameLower.EndsWith(".ydd"))
+                        {
+                            UpdateStatus(entry.Path);
+                            YddFile ydd = RpfMan.GetFile<YddFile>(entry);
+
+                            if (ydd == null) { continue; }
+                            if (ydd.Dict == null) { continue; }
+                            foreach (var drawable in ydd.Dict.Values)
+                            {
+                                collectDrawable(drawable);
+                            }
+                        }
+                        else if (doyft && entry.NameLower.EndsWith(".yft"))
+                        {
+                            UpdateStatus(entry.Path);
+                            YftFile yft = RpfMan.GetFile<YftFile>(entry);
+
+                            if (yft == null) { continue; }
+                            if (yft.Fragment == null) { continue; }
+                            if (yft.Fragment.Drawable != null)
+                            {
+                                collectDrawable(yft.Fragment.Drawable);
+                            }
+                            if ((yft.Fragment.Cloths != null) && (yft.Fragment.Cloths.data_items != null))
+                            {
+                                foreach (var cloth in yft.Fragment.Cloths.data_items)
+                                {
+                                    collectDrawable(cloth.Drawable);
+                                }
+                            }
+                            if ((yft.Fragment.DrawableArray != null) && (yft.Fragment.DrawableArray.data_items != null))
+                            {
+                                foreach (var drawable in yft.Fragment.DrawableArray.data_items)
+                                {
+                                    collectDrawable(drawable);
+                                }
+                            }
+                        }
+                        else if (doypt && entry.NameLower.EndsWith(".ypt"))
+                        {
+                            UpdateStatus(entry.Path);
+                            YptFile ypt = RpfMan.GetFile<YptFile>(entry);
+
+                            if (ypt == null) { continue; }
+                            if (ypt.DrawableDict == null) { continue; }
+                            foreach (var drawable in ypt.DrawableDict.Values)
+                            {
+                                collectDrawable(drawable);
+                            }
+                        }
+                    }
+                    catch //(Exception ex)
+                    { }
+                }
+            }
+
+
+
+
+
+            var legxml = File.ReadAllText("C:\\ShadersLegacyConversion.xml");
+            var xdoc = new XmlDocument();
+            xdoc.LoadXml(legxml);
+            var shaders = xdoc.SelectNodes("ShadersLegacyConversion/Item");
+            var shadernodes = new Dictionary<MetaHash, XmlNode>();
+            var shadernames = new List<string>();
+            foreach (XmlNode shader in shaders)
+            {
+                var name = Xml.GetChildInnerText(shader, "Name")?.ToLowerInvariant();
+                var hash = new MetaHash(JenkHash.GenHash(name));
+                if (data.ContainsKey(hash) == false) continue;
+                shadernodes[hash] = shader;
+                shadernames.Add(name);
+            }
+            shadernames.Sort();
+
+            if (shadernames.Count != data.Count)
+            { }//this shouldn't happen - something was missing?
+
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine(MetaXml.XmlHeader);
+            MetaXml.OpenTag(sb, 0, "ShadersGen9Conversion");
+            foreach (var name in shadernames)
+            {
+                var hash = new MetaHash(JenkHash.GenHash(name));
+                data.TryGetValue(hash, out var cd);
+                shadernodes.TryGetValue(hash, out var sn);
+                if (cd == null) continue;//shouldn't happen
+                if (sn == null) continue;//shouldn't happen
+
+                var pdict = new Dictionary<MetaHash, (string, string)>();//gen9hash:(gen9str:legacystr)
+                var pnodes = sn.SelectNodes("Parameters/Item");
+                foreach (XmlNode p in pnodes)
+                {
+                    var old = Xml.GetStringAttribute(p, "name");
+                    var gen9 = Xml.GetStringAttribute(p, "gen9");
+                    var phash = new MetaHash(JenkHash.GenHash(gen9?.ToLowerInvariant()));
+                    pdict[phash] = (gen9, old);
+                }
+
+                MetaXml.OpenTag(sb, 1, "Item");
+                MetaXml.StringTag(sb, 2, "Name", name);
+                MetaXml.StringTag(sb, 2, "FileName", Xml.GetChildInnerText(sn, "FileName"));
+                MetaXml.StringTag(sb, 2, "BufferSizes", string.Join(" ", cd.BufferSizes));
+                MetaXml.OpenTag(sb, 2, "Parameters");
+                foreach (var p in cd.ParamInfos)
+                {
+                    var istr = $"Item type=\"{p.Type}\"";
+                    if (pdict.TryGetValue(p.Name, out var pdv))
+                    {
+                        istr += $" name=\"{pdv.Item1}\" old=\"{pdv.Item2}\"";
+                    }
+                    else
+                    {
+                        istr += $" name=\"{MetaXml.HashString(p.Name)}\"";
+                    }
+                    switch (p.Type)
+                    {
+                        case ShaderParamTypeG9.Texture: istr += $" index=\"{p.TextureIndex}\""; break;
+                        case ShaderParamTypeG9.Unknown: istr += $" index=\"{p.SamplerIndex}\""; break;
+                        case ShaderParamTypeG9.Sampler: istr += $" index=\"{p.SamplerIndex}\" sampler=\"{cd.SamplerValues[p.SamplerIndex]}\""; break;
+                        case ShaderParamTypeG9.CBuffer: istr += $" buffer=\"{p.CBufferIndex}\" length=\"{p.ParamLength}\" offset=\"{p.ParamOffset}\""; break;
+                    }
+                    MetaXml.SelfClosingTag(sb, 3, istr);
+                }
+                MetaXml.CloseTag(sb, 2, "Parameters");
+                MetaXml.CloseTag(sb, 1, "Item");
+            }
+            MetaXml.CloseTag(sb, 0, "ShadersGen9Conversion");
+            var xml = sb.ToString();
+
+            File.WriteAllText("C:\\ShadersGen9Conversion.xml", xml);
+
+        }
         public void GetArchetypeTimesList()
         {
 
@@ -5460,7 +5768,110 @@ namespace CodeWalker.GameFiles
         }
 
 
-        private class ShaderXmlDataCollection
+
+        public static Dictionary<MetaHash, ShaderGen9XmlDataCollection> ShadersGen9ConversionData;
+        public static void EnsureShadersGen9ConversionData()
+        {
+            if (ShadersGen9ConversionData != null) return;
+
+            var path = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            var dir = Path.GetDirectoryName(path);
+            var fpath = Path.Combine(dir, "ShadersGen9Conversion.xml");
+            if (File.Exists(fpath) == false) throw new Exception("Unable to load ShadersGen9Conversion.xml");//where's the XML file huh?
+            var gen9xml = File.ReadAllText(fpath);
+            var xdoc = new XmlDocument();
+            xdoc.LoadXml(gen9xml);
+            var shaders = xdoc.SelectNodes("ShadersGen9Conversion/Item");
+            var dict = new Dictionary<MetaHash, ShaderGen9XmlDataCollection>();
+            var infos = new List<ShaderParamInfoG9>();
+            var svdict = new Dictionary<byte, byte>();
+            foreach (XmlNode shader in shaders)
+            {
+                infos.Clear();
+                svdict.Clear();
+
+                var name = Xml.GetChildInnerText(shader, "Name")?.ToLowerInvariant();
+                var hash = new MetaHash(JenkHash.GenHash(name));
+                var dc = new ShaderGen9XmlDataCollection();
+                dc.Name = hash;
+                dc.BufferSizes = Xml.GetChildRawIntArray(shader, "BufferSizes");
+                dc.ParamsMapLegacyToGen9 = new Dictionary<MetaHash, MetaHash>();
+                dc.ParamsMapGen9ToLegacy = new Dictionary<MetaHash, MetaHash>();
+
+                var pnodes = shader.SelectNodes("Parameters/Item");
+                foreach (XmlNode p in pnodes)
+                {
+                    var ptype = Xml.GetStringAttribute(p, "type");
+                    var pname = Xml.GetStringAttribute(p, "name")?.ToLowerInvariant();
+                    var pnameold = Xml.GetStringAttribute(p, "old")?.ToLowerInvariant();
+                    var phash = JenkHash.GenHash(pname);
+                    var phashold = JenkHash.GenHash(pnameold);
+                    if (phash != 0)
+                    {
+                        if (pname.StartsWith("hash_"))
+                        {
+                            phash = (MetaHash)Convert.ToUInt32(pname.Substring(5), 16);
+                        }
+                        else
+                        {
+                            JenkIndex.Ensure(pname);
+                        }
+                    }
+                    Enum.TryParse<ShaderParamTypeG9>(ptype, out var pt);
+                    var ps = new ShaderParamInfoG9();
+                    ps.Name = phash;
+                    ps.Type = pt;
+                    switch (pt)
+                    {
+                        case ShaderParamTypeG9.Texture: 
+                            ps.TextureIndex = (byte)Xml.GetIntAttribute(p, "index"); 
+                            break;
+                        case ShaderParamTypeG9.Unknown: 
+                            ps.SamplerIndex = (byte)Xml.GetIntAttribute(p, "index"); 
+                            break;
+                        case ShaderParamTypeG9.Sampler: 
+                            ps.SamplerIndex = (byte)Xml.GetIntAttribute(p, "index"); 
+                            svdict[ps.SamplerIndex] = (byte)Xml.GetIntAttribute(p, "sampler"); 
+                            break;
+                        case ShaderParamTypeG9.CBuffer: 
+                            ps.CBufferIndex = (byte)Xml.GetIntAttribute(p, "buffer"); 
+                            ps.ParamLength = (ushort)Xml.GetUIntAttribute(p, "length"); 
+                            ps.ParamOffset = (ushort)Xml.GetUIntAttribute(p, "offset");
+                            break;
+                    }
+                    infos.Add(ps);
+
+                    if ((phash != 0) && (phashold != 0))
+                    {
+                        dc.ParamsMapLegacyToGen9[phashold] = phash;
+                        dc.ParamsMapGen9ToLegacy[phash] = phashold;
+                    }
+
+                }
+                dc.ParamInfos = infos.ToArray();
+
+                var scnt = 0;
+                foreach (var kvp in svdict) if (kvp.Key >= scnt) scnt = kvp.Key + 1;
+                var svals = new byte[scnt];
+                foreach (var kvp in svdict) svals[kvp.Key] = kvp.Value;
+                dc.SamplerValues = svals;
+
+                dict[hash] = dc;
+            }
+
+            ShadersGen9ConversionData = dict;
+
+        }
+        public class ShaderGen9XmlDataCollection
+        {
+            public MetaHash Name;
+            public int[] BufferSizes;
+            public byte[] SamplerValues;
+            public ShaderParamInfoG9[] ParamInfos;
+            public Dictionary<MetaHash, MetaHash> ParamsMapGen9ToLegacy;
+            public Dictionary<MetaHash, MetaHash> ParamsMapLegacyToGen9;
+        }
+        private sealed class ShaderXmlDataCollection
         {
             public MetaHash Name { get; set; }
             public Dictionary<MetaHash, int> FileNames { get; set; } = new Dictionary<MetaHash, int>();

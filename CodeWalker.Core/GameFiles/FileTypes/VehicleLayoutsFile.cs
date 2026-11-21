@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace CodeWalker.GameFiles
 {
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class VehicleLayoutsFile : GameFile, PackedFile
+    public sealed class VehicleLayoutsFile : GameFile, PackedFile
     {
         public string Xml { get; set; }
 

@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -9,7 +9,7 @@ using System.Xml;
 
 namespace CodeWalker.World
 {
-    public class Water
+    public sealed class Water
     {
         public volatile bool Inited = false;
         public GameFileCache GameFileCache;
@@ -119,7 +119,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class WaterQuad : BaseWaterQuad
+    public sealed class WaterQuad : BaseWaterQuad
     {
         public int Type { get; set; }
         public bool IsInvisible { get; set; }
@@ -168,7 +168,7 @@ namespace CodeWalker.World
         }
     }
 
-    public class WaterCalmingQuad : BaseWaterQuad
+    public sealed class WaterCalmingQuad : BaseWaterQuad
     {
         public float fDampening { get; set; }
 
@@ -194,7 +194,7 @@ namespace CodeWalker.World
 
     }
 
-    public class WaterWaveQuad : BaseWaterQuad
+    public sealed class WaterWaveQuad : BaseWaterQuad
     {
         public float Amplitude { get; set; }
         public float XDirection { get; set; }

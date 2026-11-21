@@ -26,8 +26,10 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
@@ -38,8 +40,10 @@ namespace CodeWalker.GameFiles
     /// <summary>
     /// Represents a resource data reader.
     /// </summary>
-    public class ResourceDataReader : DataReader
+    public sealed class ResourceDataReader : DataReader
     {
+        public bool IsGen9 = RpfManager.IsGen9;
+
         private const long SYSTEM_BASE = 0x50000000;
         private const long GRAPHICS_BASE = 0x60000000;
 
@@ -51,7 +55,9 @@ namespace CodeWalker.GameFiles
         // this is a dictionary that contains all the resource blocks
         // which were read from this resource reader
         public Dictionary<long, IResourceBlock> blockPool = new Dictionary<long, IResourceBlock>();
+#if RESOURCE_ANALYZER
         public Dictionary<long, object> arrayPool = new Dictionary<long, object>();
+#endif
 
         /// <summary>
         /// Gets the length of the underlying stream.
@@ -124,13 +130,13 @@ namespace CodeWalker.GameFiles
         /// </summary>
         protected override byte[] ReadFromStream(int count, bool ignoreEndianess = false)
         {
+            var buffer = new byte[count];
             if ((Position & SYSTEM_BASE) == SYSTEM_BASE)
             {
                 // read from system stream...
 
                 systemStream.Position = Position & ~0x50000000;
 
-                var buffer = new byte[count];
                 systemStream.Read(buffer, 0, count);
 
                 // handle endianess
@@ -149,7 +155,6 @@ namespace CodeWalker.GameFiles
 
                 graphicsStream.Position = Position & ~0x60000000;
 
-                var buffer = new byte[count];
                 graphicsStream.Read(buffer, 0, count);
 
                 // handle endianess
@@ -164,22 +169,60 @@ namespace CodeWalker.GameFiles
             throw new Exception("illegal position!");
         }
 
+        protected override void ReadFromStream(Span<byte> buffer, bool ignoreEndianess = false)
+        {
+            if ((Position & SYSTEM_BASE) == SYSTEM_BASE)
+            {
+                // read from system stream...
+
+                systemStream.Position = Position & ~0x50000000;
+
+                systemStream.Read(buffer); // not ReadExactly: some blocks read past the end of the stream (net8 behaviour)
+
+                // handle endianess
+                if (!ignoreEndianess && (Endianess == Endianess.BigEndian))
+                {
+                    buffer.Reverse();
+                }
+
+                Position = systemStream.Position | 0x50000000;
+                return;
+            }
+            if ((Position & GRAPHICS_BASE) == GRAPHICS_BASE)
+            {
+                // read from graphic stream...
+
+                graphicsStream.Position = Position & ~0x60000000;
+
+                graphicsStream.Read(buffer); // not ReadExactly: some blocks read past the end of the stream (net8 behaviour)
+
+                // handle endianess
+                if (!ignoreEndianess && (Endianess == Endianess.BigEndian))
+                {
+                    buffer.Reverse();
+                }
+
+                Position = graphicsStream.Position | 0x60000000;
+                return;
+            }
+            throw new Exception("illegal position!");
+        }
+
         /// <summary>
         /// Reads a block.
         /// </summary>
-        public T ReadBlock<T>(params object[] parameters) where T : IResourceBlock, new()
+        public T ReadBlock<T>(params Span<object> parameters) where T : IResourceBlock, new()
         {
             var usepool = !typeof(IResourceNoCacheBlock).IsAssignableFrom(typeof(T));
             if (usepool)
             {
                 // make sure to return the same object if the same
                 // block is read again...
-                if (blockPool.ContainsKey(Position))
+                if (blockPool.TryGetValue(Position, out IResourceBlock value))
                 {
-                    var block = blockPool[Position];
-                    if (block is T tblk)
+                    if (value is T tblk)
                     {
-                        Position += block.BlockLength;
+                        Position += value.BlockLength;
                         return tblk;
                     }
                     else
@@ -193,14 +236,14 @@ namespace CodeWalker.GameFiles
 
 
             // replace with correct type...
-            if (result is IResourceXXSystemBlock)
+            if (result is IResourceXXSystemBlock block)
             {
-                result = (T)((IResourceXXSystemBlock)result).GetType(this, parameters);
+                result = (T)block.GetType(this, parameters);
             }
 
             if (result == null)
             {
-                return default(T);
+                return default;
             }
 
             if (usepool)
@@ -216,7 +259,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Reads a block at a specified position.
         /// </summary>
-        public T ReadBlockAt<T>(ulong position, params object[] parameters) where T : IResourceBlock, new()
+        public T ReadBlockAt<T>(ulong position, params Span<object> parameters) where T : IResourceBlock, new()
         {
             if (position != 0)
             {
@@ -255,17 +298,19 @@ namespace CodeWalker.GameFiles
             Position = pos;
             var result = ReadBytes((int)count);
             Position = posbackup;
+#if RESOURCE_ANALYZER
             if (cache) arrayPool[(long)position] = result;
+#endif
             return result;
         }
         public ushort[] ReadUshortsAt(ulong position, uint count, bool cache = true)
         {
             if ((position <= 0) || (count == 0)) return null;
 
-            var result = new ushort[count];
+            //var result = new ushort[count];
             var length = count * 2;
             byte[] data = ReadBytesAt(position, length, false);
-            Buffer.BlockCopy(data, 0, result, 0, (int)length);
+            return MemoryMarshal.Cast<byte, ushort>(data.AsSpan(0, (int)length)).ToArray();
 
             //var posbackup = Position;
             //Position = position;
@@ -276,30 +321,32 @@ namespace CodeWalker.GameFiles
             //}
             //Position = posbackup;
 
+#if RESOURCE_ANALYZER
             if (cache) arrayPool[(long)position] = result;
-
-            return result;
+#endif
         }
         public short[] ReadShortsAt(ulong position, uint count, bool cache = true)
         {
             if ((position <= 0) || (count == 0)) return null;
-            var result = new short[count];
             var length = count * 2;
             byte[] data = ReadBytesAt(position, length, false);
-            Buffer.BlockCopy(data, 0, result, 0, (int)length);
+            return MemoryMarshal.Cast<byte, short>(data.AsSpan(0, (int)length)).ToArray();
 
+#if RESOURCE_ANALYZER
             if (cache) arrayPool[(long)position] = result;
-
-            return result;
+#endif
         }
         public uint[] ReadUintsAt(ulong position, uint count, bool cache = true)
         {
             if ((position <= 0) || (count == 0)) return null;
 
-            var result = new uint[count];
+            //var result = new uint[count];
             var length = count * 4;
             byte[] data = ReadBytesAt(position, length, false);
-            Buffer.BlockCopy(data, 0, result, 0, (int)length);
+
+            var result = MemoryMarshal.Cast<byte, uint>(data.AsSpan(0, (int)length)).ToArray();
+
+            //Buffer.BlockCopy(data, 0, result, 0, (int)length);
 
             //var posbackup = Position;
             //Position = position;
@@ -310,7 +357,9 @@ namespace CodeWalker.GameFiles
             //}
             //Position = posbackup;
 
+#if RESOURCE_ANALYZER
             if (cache) arrayPool[(long)position] = result;
+#endif
 
             return result;
         }
@@ -318,10 +367,13 @@ namespace CodeWalker.GameFiles
         {
             if ((position <= 0) || (count == 0)) return null;
 
-            var result = new ulong[count];
+            //var result = new ulong[count];
             var length = count * 8;
             byte[] data = ReadBytesAt(position, length, false);
-            Buffer.BlockCopy(data, 0, result, 0, (int)length);
+
+            var result = MemoryMarshal.Cast<byte, ulong>(data.AsSpan(0, (int) length)).ToArray();
+            
+            //Buffer.BlockCopy(data, 0, result, 0, (int)length);
 
             //var posbackup = Position;
             //Position = position;
@@ -332,18 +384,28 @@ namespace CodeWalker.GameFiles
             //}
             //Position = posbackup;
 
+#if RESOURCE_ANALYZER
             if (cache) arrayPool[(long)position] = result;
+#endif
 
             return result;
         }
         public float[] ReadFloatsAt(ulong position, uint count, bool cache = true)
         {
-            if ((position <= 0) || (count == 0)) return null;
+            if (position <= 0 || count == 0)
+            {
+                Debug.Assert(position <= 0);
+                Debug.Assert(count == 0);
+                return null;
+            }
 
-            var result = new float[count];
+            //var result = new float[count];
             var length = count * 4;
             byte[] data = ReadBytesAt(position, length, false);
-            Buffer.BlockCopy(data, 0, result, 0, (int)length);
+
+            var result = MemoryMarshal.Cast<byte, float>(data.AsSpan(0, (int)length)).ToArray();
+
+            //Buffer.BlockCopy(data, 0, result, 0, (int)length);
 
             //var posbackup = Position;
             //Position = position;
@@ -354,15 +416,18 @@ namespace CodeWalker.GameFiles
             //}
             //Position = posbackup;
 
+#if RESOURCE_ANALYZER
             if (cache) arrayPool[(long)position] = result;
+#endif
 
             return result;
         }
-        public T[] ReadStructsAt<T>(ulong position, uint count, bool cache = true)
+        public T[] ReadStructsAt<T>(ulong position, uint count, bool cache = true) where T : struct
         {
-            if ((position <= 0) || (count == 0)) return null;
+            if ((position <= 0) || (count == 0))
+                return null;
 
-            uint structsize = (uint)Marshal.SizeOf(typeof(T));
+            uint structsize = (uint)Marshal.SizeOf<T>();
             var length = count * structsize;
             byte[] data = ReadBytesAt(position, length, false);
 
@@ -378,23 +443,27 @@ namespace CodeWalker.GameFiles
             //}
             //handle.Free();
 
-            var result = new T[count];
-            GCHandle handle = GCHandle.Alloc(result, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            Marshal.Copy(data, 0, h, (int)length);
-            handle.Free();
-
-
+            var result = MemoryMarshal.Cast<byte, T>(data.AsSpan(0, (int)length)).ToArray();
+#if RESOURCE_ANALYZER
             if (cache) arrayPool[(long)position] = result;
+#endif
 
             return result;
+            //var result = new T[count];
+            //GCHandle handle = GCHandle.Alloc(result, GCHandleType.Pinned);
+            //var h = handle.AddrOfPinnedObject();
+            //Marshal.Copy(data, 0, h, (int)length);
+            //handle.Free();
+
+
+            //return result;
         }
-        public T[] ReadStructs<T>(uint count)
+        public T[] ReadStructs<T>(uint count) where T : struct
         {
-            uint structsize = (uint)Marshal.SizeOf(typeof(T));
-            var result = new T[count];
-            var length = count * structsize;
-            byte[] data = ReadBytes((int)length);
+            var structsize = Marshal.SizeOf<T>();
+            //var result = new T[count];
+            var length = (int)count * structsize;
+            byte[] data = ReadBytes(length);
 
             //GCHandle handle = GCHandle.Alloc(data, GCHandleType.Pinned);
             //var h = handle.AddrOfPinnedObject();
@@ -404,32 +473,30 @@ namespace CodeWalker.GameFiles
             //}
             //handle.Free();
 
-            GCHandle handle = GCHandle.Alloc(result, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            Marshal.Copy(data, 0, h, (int)length);
-            handle.Free();
+            return MemoryMarshal.Cast<byte, T>(data.AsSpan(0, length)).ToArray();
+            //GCHandle handle = GCHandle.Alloc(result, GCHandleType.Pinned);
+            //var h = handle.AddrOfPinnedObject();
+            //Marshal.Copy(data, 0, h, (int)length);
+            //handle.Free();
 
 
-            return result;
+            //return result;
         }
 
         public T ReadStruct<T>() where T : struct
         {
-            uint structsize = (uint)Marshal.SizeOf(typeof(T));
-            var length = structsize;
-            byte[] data = ReadBytes((int)length);
-            GCHandle handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-            var h = handle.AddrOfPinnedObject();
-            var result = Marshal.PtrToStructure<T>(h);
-            handle.Free();
-            return result;
+            var structsize = Marshal.SizeOf<T>();
+            byte[] data = ReadBytes(structsize);
+
+            return MemoryMarshal.Read<T>(data);
         }
 
         public T ReadStructAt<T>(long position) where T : struct
         {
-            if ((position <= 0)) return default(T);
+            if (position <= 0)
+                return default;
             var posbackup = Position;
-            Position = (long)position;
+            Position = position;
             var result = ReadStruct<T>();
             Position = posbackup;
             return result;
@@ -443,7 +510,9 @@ namespace CodeWalker.GameFiles
             Position = newpos;
             var result = ReadString();
             Position = lastpos;
+#if RESOURCE_ANALYZER
             arrayPool[newpos] = result;
+#endif
             return result;
         }
 
@@ -454,8 +523,10 @@ namespace CodeWalker.GameFiles
     /// <summary>
     /// Represents a resource data writer.
     /// </summary>
-    public class ResourceDataWriter : DataWriter
+    public sealed class ResourceDataWriter : DataWriter
     {
+        public bool IsGen9 = false;//this needs to be specifically set by ResourceBuilder
+
         private const long SYSTEM_BASE = 0x50000000;
         private const long GRAPHICS_BASE = 0x60000000;
 
@@ -465,13 +536,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Gets the length of the underlying stream.
         /// </summary>
-        public override long Length
-        {
-            get
-            {
-                return -1;
-            }
-        }
+        public override long Length => -1;
 
         /// <summary>
         /// Gets or sets the position within the underlying stream.
@@ -556,23 +621,17 @@ namespace CodeWalker.GameFiles
 
 
 
-        public void WriteStruct<T>(T val) where T : struct
+        //writes the in-memory layout, the same one ReadStruct reads back with MemoryMarshal
+        public void WriteStruct<T>(T val) where T : unmanaged
         {
-            int size = Marshal.SizeOf(typeof(T));
-            byte[] arr = new byte[size];
-            IntPtr ptr = Marshal.AllocHGlobal(size);
-            Marshal.StructureToPtr(val, ptr, true);
-            Marshal.Copy(ptr, arr, 0, size);
-            Marshal.FreeHGlobal(ptr);
+            byte[] arr = new byte[Unsafe.SizeOf<T>()];
+            MemoryMarshal.Write(arr, in val);
             Write(arr);
         }
-        public void WriteStructs<T>(T[] val) where T : struct
+        public void WriteStructs<T>(T[] val) where T : unmanaged
         {
-            if (val == null) return;
-            foreach (var v in val)
-            {
-                WriteStruct(v);
-            }
+            if (val == null || val.Length == 0) return;
+            Write(MemoryMarshal.AsBytes(val.AsSpan()).ToArray());
         }
 
 
@@ -617,16 +676,17 @@ namespace CodeWalker.GameFiles
         /// Gets the length of the data block.
         /// </summary>
         long BlockLength { get; }
+        long BlockLength_Gen9 { get; }
 
         /// <summary>
         /// Reads the data block.
         /// </summary>
-        void Read(ResourceDataReader reader, params object[] parameters);
+        void Read(ResourceDataReader reader, params Span<object> parameters);
 
         /// <summary>
         /// Writes the data block.
         /// </summary>
-        void Write(ResourceDataWriter writer, params object[] parameters);
+        void Write(ResourceDataWriter writer, params Span<object> parameters);
     }
 
     /// <summary>
@@ -637,7 +697,7 @@ namespace CodeWalker.GameFiles
         /// <summary>
         /// Returns a list of data blocks that are part of this block.
         /// </summary>
-        Tuple<long, IResourceBlock>[] GetParts();
+        (long, IResourceBlock)[] GetParts();
 
         /// <summary>
         /// Returns a list of data blocks that are referenced by this block.
@@ -647,7 +707,7 @@ namespace CodeWalker.GameFiles
 
     public interface IResourceXXSystemBlock : IResourceSystemBlock
     {
-        IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters);
+        IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters);
     }
 
     /// <summary>
@@ -677,10 +737,7 @@ namespace CodeWalker.GameFiles
         /// </summary>
         public virtual long FilePosition
         {
-            get
-            {
-                return position;
-            }
+            get => position;
             set
             {
                 position = value;
@@ -698,23 +755,25 @@ namespace CodeWalker.GameFiles
         {
             get;
         }
+        public virtual long BlockLength_Gen9 => BlockLength;
 
         /// <summary>
         /// Reads the data block.
         /// </summary>
-        public abstract void Read(ResourceDataReader reader, params object[] parameters);
+        public abstract void Read(ResourceDataReader reader, params Span<object> parameters);
 
         /// <summary>
         /// Writes the data block.
         /// </summary>
-        public abstract void Write(ResourceDataWriter writer, params object[] parameters);
+        public abstract void Write(ResourceDataWriter writer, params Span<object> parameters);
+
 
         /// <summary>
         /// Returns a list of data blocks that are part of this block.
         /// </summary>
-        public virtual Tuple<long, IResourceBlock>[] GetParts()
+        public virtual (long, IResourceBlock)[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[0];
+            return [];
         }
 
         /// <summary>
@@ -722,13 +781,13 @@ namespace CodeWalker.GameFiles
         /// </summary>
         public virtual IResourceBlock[] GetReferences()
         {
-            return new IResourceBlock[0];
+            return [];
         }
     }
 
     public abstract class ResourecTypedSystemBlock : ResourceSystemBlock, IResourceXXSystemBlock
     {
-        public abstract IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters);
+        public abstract IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters);
     }
 
     /// <summary>
@@ -752,16 +811,17 @@ namespace CodeWalker.GameFiles
         {
             get;
         }
+        public virtual long BlockLength_Gen9 => BlockLength;
 
         /// <summary>
         /// Reads the data block.
         /// </summary>
-        public abstract void Read(ResourceDataReader reader, params object[] parameters);
+        public abstract void Read(ResourceDataReader reader, params Span<object> parameters);
 
         /// <summary>
         /// Writes the data block.
         /// </summary>
-        public abstract void Write(ResourceDataWriter writer, params object[] parameters);
+        public abstract void Write(ResourceDataWriter writer, params Span<object> parameters);
     }
 
 

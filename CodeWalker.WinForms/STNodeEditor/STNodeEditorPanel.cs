@@ -88,6 +88,7 @@ namespace ST.Library.UI.NodeEditor
         /// Gets or sets the vertical height of the dividing line
         /// </summary>
         [Description("Get or set the vertical height of the dividing line")]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public int Y {
             get { return _Y; }
             set {
@@ -132,6 +133,8 @@ namespace ST.Library.UI.NodeEditor
         private STNodeTreeView m_tree;
         private STNodePropertyGrid m_grid;
 
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public override Size MinimumSize {
             get {
                 return base.MinimumSize;
@@ -166,7 +169,7 @@ namespace ST.Library.UI.NodeEditor
             m_pen = new Pen(this.BackColor, 3);
 
             Type t = typeof(ConnectionStatus);
-            var vv = Enum.GetValues(t);
+            var vv = Enum.GetValues<ConnectionStatus>();
             var vvv = vv.GetValue(0);
             foreach (var f in t.GetFields()) {
                 if (!f.FieldType.IsEnum) continue;

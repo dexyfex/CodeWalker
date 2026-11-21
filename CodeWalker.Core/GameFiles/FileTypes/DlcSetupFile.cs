@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,7 +7,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    public class DlcSetupFile
+    public sealed class DlcSetupFile
     {
         public string deviceName { get; set; }
         public string datFile { get; set; }
@@ -57,7 +57,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    public class DlcSetupContentChangesetGroup
+    public sealed class DlcSetupContentChangesetGroup
     {
         public string NameHash { get; set; }
         public List<string> ContentChangeSets { get; set; }

@@ -30,7 +30,7 @@ namespace CodeWalker.World
             if (worldForm == null) return;
 
             var gfc = worldForm.GameFileCache;
-            var rc = worldForm.Renderer.RenderableCache;
+            var rc = worldForm.renderer.RenderableCache;
 
             GFCQueueLengthLabel.Text = gfc.QueueLength.ToString();
             GFCItemCountLabel.Text = gfc.ItemCount.ToString();

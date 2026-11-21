@@ -10,35 +10,30 @@ namespace CodeWalker.GameFiles
     {
         public volatile bool Loaded = false;
         public volatile bool LoadQueued = false;
-        public RpfFileEntry RpfFileEntry { get; set; }
+        public RpfFileEntry? RpfFileEntry { get; set; }
         public string Name { get; set; }
         public string FilePath { get; set; } //used by the project form.
         public GameFileType Type { get; set; }
 
 
 
-        public GameFile(RpfFileEntry entry, GameFileType type)
+        public GameFile(RpfFileEntry? entry, GameFileType type)
         {
             RpfFileEntry = entry;
             Type = type;
-            MemoryUsage = (entry != null) ? entry.GetFileSize() : 0;
-            if (entry is RpfResourceFileEntry)
+            MemoryUsage = entry?.GetFileSize() ?? 0;
+            if (entry is RpfResourceFileEntry resent)
             {
-                var resent = entry as RpfResourceFileEntry;
                 var newuse = resent.SystemSize + resent.GraphicsSize;
                 MemoryUsage = newuse;
             }
-            else if (entry is RpfBinaryFileEntry)
+            else if (entry is RpfBinaryFileEntry binent)
             {
-                var binent = entry as RpfBinaryFileEntry;
                 var newuse = binent.FileUncompressedSize;
                 if (newuse > MemoryUsage)
                 {
                     MemoryUsage = newuse;
                 }
-            }
-            else
-            {
             }
         }
 
@@ -91,10 +86,10 @@ namespace CodeWalker.GameFiles
 
 
 
-    public struct GameFileCacheKey
+    public readonly record struct GameFileCacheKey
     {
-        public uint Hash { get; set; }
-        public GameFileType Type { get; set; }
+        public uint Hash { get; init; }
+        public GameFileType Type { get; init; }
 
         public GameFileCacheKey(uint hash, GameFileType type)
         {

@@ -25,6 +25,8 @@ namespace CodeWalker.WinForms
 
 
         private bool _readOnly = true;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool ReadOnly
         {
             get { return _readOnly; }

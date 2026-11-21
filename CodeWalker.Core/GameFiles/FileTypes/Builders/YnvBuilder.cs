@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.World;
 using SharpDX;
 using System;
@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.Core.GameFiles.FileTypes.Builders
 {
-    public class YnvBuilder
+    public sealed class YnvBuilder
     {
         /*
          * 
@@ -326,7 +326,7 @@ namespace CodeWalker.Core.GameFiles.FileTypes.Builders
             return ((v1.X == v2.X) && (v1.Y == v2.Y));
         }
 
-        private class YnvPolySplit
+        private sealed class YnvPolySplit
         {
             public YnvPoly Orig;
             public YnvPoly New1;

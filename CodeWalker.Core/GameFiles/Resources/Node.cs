@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2016 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -34,7 +34,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class NodeDictionary : ResourceFileBase, IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class NodeDictionary : ResourceFileBase, IMetaXmlItem
     {
         public override long BlockLength
         {
@@ -77,7 +77,7 @@ namespace CodeWalker.GameFiles
 
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -112,7 +112,7 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -285,7 +285,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        class XmlNodeWrapper : IMetaXmlItem
+        sealed class XmlNodeWrapper : IMetaXmlItem
         {
             public Node Node;
             private NodeLink[] AllLinks;
@@ -310,7 +310,7 @@ namespace CodeWalker.GameFiles
                 Node.ReadXml(node, AllLinksList);
             }
         }
-        class XmlJunctionWrapper : IMetaXmlItem
+        sealed class XmlJunctionWrapper : IMetaXmlItem
         {
             public NodeJunction Junction;
             private byte[] AllHeightmapData;

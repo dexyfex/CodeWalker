@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -351,7 +351,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoDataSection
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoDataSection
     {
         public uint Ident { get; set; } = 0x5053494E;
         public int Length { get; private set; }
@@ -383,7 +383,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoDataMapSection
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoDataMapSection
     {
         public int Ident { get; set; } = 0x504D4150;
         public int Length { get; private set; }
@@ -440,7 +440,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoDataMappingEntry
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoDataMappingEntry
     {
         public MetaName NameHash { get; set; }
         public int Offset { get; set; }
@@ -470,7 +470,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoSchemaSection
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoSchemaSection
     {
         public int Ident { get; private set; } = 0x50534348;
         public int Length { get; set; }
@@ -516,6 +516,12 @@ namespace CodeWalker.GameFiles
                 }
                 else
                     throw new Exception("unknown type!");
+            }
+
+            var structs = Entries.OfType<PsoStructureInfo>().ToDictionary(s => s.IndexInfo.NameHash, s => s);
+            foreach (var s in structs.Values)
+            {
+                s.RestoreLargeOffsets(name => structs.GetValueOrDefault(name));
             }
         }
 
@@ -565,7 +571,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoElementIndexInfo
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoElementIndexInfo
     {
         public MetaName NameHash { get; set; }
         public int Offset { get; set; }
@@ -597,7 +603,7 @@ namespace CodeWalker.GameFiles
         public abstract void Write(DataWriter writer);
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoStructureInfo : PsoElementInfo
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoStructureInfo : PsoElementInfo
     {
         public byte Type { get; set; } = 0;
         public short EntriesCount { get; private set; }
@@ -685,14 +691,49 @@ namespace CodeWalker.GameFiles
             return null;
         }
 
+        /// <summary>
+        /// Entry offsets are stored as 16 bits, so in structures over 64KB (e.g. CJunctionTemplateArray, whose
+        /// AutoJunctionAdjustments follow 150 inline CJunctionTemplates) later entries lose their high bits.
+        /// Restores them by laying the entries out in order: an entry can't start inside the previous inline
+        /// struct array, so it's moved up 64KB at a time past its end.
+        /// </summary>
+        public void RestoreLargeOffsets(Func<MetaName, PsoStructureInfo> getStructureInfo)
+        {
+            if ((StructureLength <= 0xFFFF) || (Entries == null)) return;
+
+            int prevEnd = 0;
+            foreach (var entry in Entries)
+            {
+                if (entry.EntryNameHash == (MetaName)MetaTypeName.ARRAYINFO) continue;
+
+                int offset = entry.DataOffset;
+                while ((offset < prevEnd) && (offset + 0x10000 < StructureLength))
+                {
+                    offset += 0x10000;
+                }
+                entry.DataOffset = offset;
+                prevEnd = Math.Max(prevEnd, offset + InlineStructArraySize(entry, getStructureInfo));
+            }
+        }
+
+        private int InlineStructArraySize(PsoStructureEntryInfo entry, Func<MetaName, PsoStructureInfo> getStructureInfo)
+        {
+            if ((entry.Type != PsoDataType.Array) || (entry.Unk_5h is not (1 or 2 or 129))) return 0; //only raw in-line arrays
+            var arrEntry = GetEntry((int)(entry.ReferenceKey & 0xFFFF));
+            if (arrEntry?.Type != PsoDataType.Structure) return 0;
+            var count = (int)(entry.ReferenceKey >> 16);
+            var itemLength = getStructureInfo((MetaName)arrEntry.ReferenceKey)?.StructureLength ?? 0;
+            return count * itemLength;
+        }
+
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoStructureEntryInfo
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoStructureEntryInfo
     {
         public MetaName EntryNameHash { get; set; }
         public PsoDataType Type { get; set; }
         public byte Unk_5h { get; set; } //0 = default, 3 = pointer array?
-        public ushort DataOffset { get; set; }
+        public int DataOffset { get; set; } //stored as 16 bits, see PsoStructureInfo.RestoreLargeOffsets
         public uint ReferenceKey { get; set; } // when array -> entry index with type
 
 
@@ -721,7 +762,7 @@ namespace CodeWalker.GameFiles
             writer.Write((uint)EntryNameHash);
             writer.Write((byte)Type);
             writer.Write(Unk_5h);
-            writer.Write(DataOffset);
+            writer.Write((ushort)DataOffset);
             writer.Write(ReferenceKey);
         }
 
@@ -735,7 +776,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoEnumInfo : PsoElementInfo
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoEnumInfo : PsoElementInfo
     {
         public byte Type { get; private set; } = 1;
         public int EntriesCount { get; private set; }
@@ -820,7 +861,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoEnumEntryInfo
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoEnumEntryInfo
     {
         public MetaName EntryNameHash { get; set; }
         public int EntryKey { get; set; }
@@ -853,7 +894,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoSTRFSection
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoSTRFSection
     {
         public int Ident { get; private set; } = 0x53545246;
         public int Length { get; set; }
@@ -906,7 +947,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoSTRSSection
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoSTRSSection
     {
         public int Ident { get; private set; } = 0x53545253;
         public int Length { get; set; }
@@ -961,7 +1002,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoSTRESection
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoSTRESection
     {
         public int Ident { get; private set; } = 0x53545245;
         public int Length { get; set; }
@@ -1007,7 +1048,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoPSIGSection
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoPSIGSection
     {
         public int Ident { get; private set; } = 0x50534947;
         public int Length { get; set; }
@@ -1044,7 +1085,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class PsoCHKSSection
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoCHKSSection
     {
         public int Ident { get; private set; } = 0x43484B53;
         public int Length { get; set; }

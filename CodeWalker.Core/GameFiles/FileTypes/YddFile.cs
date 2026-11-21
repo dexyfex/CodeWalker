@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -9,7 +9,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YddFile : GameFile, PackedFile
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YddFile : GameFile, PackedFile
     {
         public DrawableDictionary DrawableDict { get; set; }
 
@@ -27,7 +27,7 @@ namespace CodeWalker.GameFiles
         {
             //direct load from a raw, compressed ydd file
 
-            RpfFile.LoadResourceFile(this, data, 165);
+            RpfFile.LoadResourceFile(this, data, (uint)GetVersion(RpfManager.IsGen9));
 
             Loaded = true;
         }
@@ -45,6 +45,21 @@ namespace CodeWalker.GameFiles
 
             ResourceDataReader rd = new ResourceDataReader(resentry, data);
 
+            if (rd.IsGen9)
+            {
+                switch (resentry.Version)
+                {
+                    case 159:
+                        break;
+                    case 165:
+                        rd.IsGen9 = false;
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+
             DrawableDict = rd.ReadBlock<DrawableDictionary>();
 
             //MemoryUsage = 0; //uses decompressed filesize now...
@@ -58,23 +73,16 @@ namespace CodeWalker.GameFiles
                 (DrawableDict.Drawables.data_items != null) && 
                 (DrawableDict.Hashes != null))
             {
-                Dict = new Dictionary<uint, Drawable>();
                 var drawables = DrawableDict.Drawables.data_items;
                 var hashes = DrawableDict.Hashes;
+                Dict = new Dictionary<uint, Drawable>(drawables.Length);
                 for (int i = 0; (i < drawables.Length) && (i < hashes.Length); i++)
                 {
                     var drawable = drawables[i];
                     var hash = hashes[i];
                     Dict[hash] = drawable;
                     drawable.Owner = this;
-                }
-
-
-                for (int i = 0; (i < drawables.Length) && (i < hashes.Length); i++)
-                {
-                    var drawable = drawables[i];
-                    var hash = hashes[i];
-                    if ((drawable.Name == null) || (drawable.Name.EndsWith("#dd")))
+                    if ((drawable.Name == null) || (JenkHash.GenHash(drawable.Name) != hash))
                     {
                         drawable.Name = YddXml.HashString((MetaHash)hash);
                     }
@@ -90,9 +98,24 @@ namespace CodeWalker.GameFiles
 
         public byte[] Save()
         {
-            byte[] data = ResourceBuilder.Build(DrawableDict, 165); //ydd is type/version 165...
+            var drawables = DrawableDict?.Drawables?.data_items;
+            var gen9 = RpfManager.IsGen9;
+            if (gen9 && (drawables != null))
+            {
+                foreach (var drawable in drawables)
+                {
+                    drawable?.EnsureGen9();
+                }
+            }
+
+            byte[] data = ResourceBuilder.Build(DrawableDict, GetVersion(gen9), true, gen9);
 
             return data;
+        }
+
+        public int GetVersion(bool gen9)
+        {
+            return gen9 ? 159 : 165;
         }
 
     }
@@ -100,7 +123,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    public class YddXml : MetaXmlBase
+    public sealed class YddXml : MetaXmlBase
     {
 
         public static string GetXml(YddFile ydd, string outputFolder = "")
@@ -118,7 +141,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    public class XmlYdd
+    public sealed class XmlYdd
     {
 
         public static YddFile GetYdd(string xml, string inputFolder = "")

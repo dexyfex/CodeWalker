@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.GameFiles
 {
-    public class YmfFile : PackedFile
+    public sealed class YmfFile : PackedFile
     {
         public RpfFileEntry FileEntry { get; set; }
 
@@ -110,7 +110,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YmfMapDataGroup : PsoClass<CMapDataGroup>
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YmfMapDataGroup : PsoClass<CMapDataGroup>
     {
         public CMapDataGroup DataGroup { get; set; } //ymap name
         public MetaHash[] Bounds { get; set; }
@@ -135,7 +135,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YmfImapDependency2 : PsoClass<CImapDependencies>
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YmfImapDependency2 : PsoClass<CImapDependencies>
     {
         public CImapDependencies Dep { get; set; }
         public MetaHash[] itypDepArray { get; set; }//ybn hashes?
@@ -152,7 +152,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YmfItypDependency2 : PsoClass<CItypDependencies>
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YmfItypDependency2 : PsoClass<CItypDependencies>
     {
         public CItypDependencies Dep { get; set; }
         public MetaHash[] itypDepArray { get; set; }//ytyp hashes?
@@ -169,7 +169,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class YmfInterior : PsoClass<CInteriorBoundsFiles>
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class YmfInterior : PsoClass<CInteriorBoundsFiles>
     {
         public CInteriorBoundsFiles Interior { get; set; }
         public MetaHash[] Bounds { get; set; }//ybn hashes?

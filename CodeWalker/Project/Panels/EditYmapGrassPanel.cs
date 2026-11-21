@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Windows.Forms;
 using CodeWalker.GameFiles;
 using CodeWalker.Utils;
@@ -31,6 +32,7 @@ namespace CodeWalker.Project.Panels
             InitializeComponent();
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YmapGrassInstanceBatch CurrentBatch { get; set; }
 
         #region Form

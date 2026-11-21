@@ -1,4 +1,5 @@
-﻿using System;
+using CodeWalker.Core.GameFiles.Utils;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -9,7 +10,7 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles
 {
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class GtxdFile : GameFile, PackedFile
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class GtxdFile : GameFile, PackedFile
     {
 
         public RbfFile Rbf { get; set; }
@@ -136,7 +137,7 @@ namespace CodeWalker.GameFiles
 
         private void LoadTxdRelationships(string xml)
         {
-            XmlDocument xmldoc = new XmlDocument();
+            XmlDocument xmldoc = new XmlDocument(XmlUtils.NameTable);
             xmldoc.LoadXml(xml); //maybe better load xml.ToLower() and use "cmapparenttxds/txdrelationships/item" as xpath?
             XmlNodeList items = xmldoc.SelectNodes("CMapParentTxds/txdRelationships/Item | CMapParentTxds/txdRelationships/item");
 

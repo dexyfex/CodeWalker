@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -9,7 +9,7 @@ using System.Xml;
 
 namespace CodeWalker.World
 {
-    public class TimecycleMods
+    public sealed class TimecycleMods
     {
 
         public Dictionary<uint, TimecycleMod> Dict = new Dictionary<uint, TimecycleMod>();
@@ -74,7 +74,7 @@ namespace CodeWalker.World
 
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class TimecycleMod
+    public sealed class TimecycleMod
     {
         public string name { get; set; }
         public uint nameHash { get; set; }
@@ -118,7 +118,7 @@ namespace CodeWalker.World
     }
 
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class TimecycleModValue
+    public sealed class TimecycleModValue
     {
         public string name { get; set; }
         public float value1 { get; set; }

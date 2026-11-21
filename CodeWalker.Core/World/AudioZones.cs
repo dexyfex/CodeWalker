@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.World
 {
-    public class AudioZones
+    public sealed class AudioZones
     {
         public volatile bool Inited = false;
         public GameFileCache GameFileCache;
@@ -107,7 +107,7 @@ namespace CodeWalker.World
 
 
 
-    public class AudioPlacement
+    public sealed class AudioPlacement
     {
         public string Name { get; set; }
         public MetaHash NameHash { get; set; }

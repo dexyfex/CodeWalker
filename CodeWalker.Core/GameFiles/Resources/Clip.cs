@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -39,12 +39,9 @@ namespace CodeWalker.GameFiles
 {
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipDictionary : ResourceFileBase
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipDictionary : ResourceFileBase
     {
-        public override long BlockLength
-        {
-            get { return 64; }
-        }
+        public override long BlockLength => 64;
 
         // structure data
         public uint Unknown_10h { get; set; } // 0x00000000
@@ -68,7 +65,7 @@ namespace CodeWalker.GameFiles
         public Dictionary<MetaHash, AnimationMapEntry> AnimMap { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -97,7 +94,7 @@ namespace CodeWalker.GameFiles
             BuildMaps();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -477,7 +474,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimationMap : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimationMap : ResourceSystemBlock
     {
         public override long BlockLength
         {
@@ -501,7 +498,7 @@ namespace CodeWalker.GameFiles
         // reference data
         public ResourcePointerArray64<AnimationMapEntry> Animations { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -524,7 +521,7 @@ namespace CodeWalker.GameFiles
             );
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.AnimationsPointer = (ulong)(this.Animations != null ? this.Animations.FilePosition : 0);
@@ -553,12 +550,9 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimationMapEntry : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimationMapEntry : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 32; }
-        }
+        public override long BlockLength => 32;
 
         // structure data
         public MetaHash Hash { get; set; }
@@ -572,7 +566,7 @@ namespace CodeWalker.GameFiles
         public Animation Animation { get; set; }
         public AnimationMapEntry NextEntry { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Hash = new MetaHash(reader.ReadUInt32());
@@ -598,7 +592,7 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.AnimationPtr = (ulong)(this.Animation != null ? this.Animation.FilePosition : 0);
@@ -621,18 +615,12 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override string ToString()
-        {
-            return Hash.ToString();
-        }
+        public override string ToString() => Hash.ToString();
 
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class Animation : ResourceSystemBlock, IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class Animation : ResourceSystemBlock, IMetaXmlItem
     {
-        public override long BlockLength
-        {
-            get { return 96; }
-        }
+        public override long BlockLength => 96;
 
         // structure data
         public uint VFT { get; set; }
@@ -661,7 +649,7 @@ namespace CodeWalker.GameFiles
 
         public MetaHash Hash { get; set; } //updated by CW, for use when reading/writing files
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -763,7 +751,7 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             //BuildSequencesData();
 
@@ -791,13 +779,13 @@ namespace CodeWalker.GameFiles
             writer.WriteBlock(this.BoneIds);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
             BuildSequencesData();//TODO: move this somewhere better?
 
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x40, Sequences),
-                new Tuple<long, IResourceBlock>(0x50, BoneIds)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x40, Sequences),
+                new ValueTuple<long, IResourceBlock>(0x50, BoneIds)
             };
         }
 
@@ -1059,7 +1047,7 @@ namespace CodeWalker.GameFiles
             return Sequence.ToString() + ": " + Index.ToString() + ": " + Type.ToString() + "   DataOffset: " + DataOffset.ToString() + "   FrameOffset: " + FrameOffset.ToString();
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimChannelStaticFloat : AnimChannel
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimChannelStaticFloat : AnimChannel
     {
         public float Value { get; set; }
 
@@ -1093,7 +1081,7 @@ namespace CodeWalker.GameFiles
             Value = Xml.GetChildFloatAttribute(node, "Value", "value");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimChannelStaticVector3 : AnimChannel
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimChannelStaticVector3 : AnimChannel
     {
         public Vector3 Value { get; set; }
 
@@ -1122,7 +1110,7 @@ namespace CodeWalker.GameFiles
             Value = Xml.GetChildVector3Attributes(node, "Value");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimChannelStaticQuaternion : AnimChannel
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimChannelStaticQuaternion : AnimChannel
     {
         public Quaternion Value { get; set; }
 
@@ -1156,7 +1144,7 @@ namespace CodeWalker.GameFiles
             Value = new Quaternion(Xml.GetChildVector4Attributes(node, "Value"));
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimChannelIndirectQuantizeFloat : AnimChannel
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimChannelIndirectQuantizeFloat : AnimChannel
     {
         public int FrameBits { get; set; }
         public int ValueBits { get; set; }
@@ -1303,7 +1291,7 @@ namespace CodeWalker.GameFiles
             Frames = Xml.GetChildRawUintArray(node, "Frames");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimChannelQuantizeFloat : AnimChannel
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimChannelQuantizeFloat : AnimChannel
     {
         public int ValueBits { get; set; }
         public float Quantum { get; set; }
@@ -1401,7 +1389,7 @@ namespace CodeWalker.GameFiles
             Values = Xml.GetChildRawFloatArray(node, "Values");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimChannelLinearFloat : AnimChannel
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimChannelLinearFloat : AnimChannel
     {
         private int NumInts { get; set; }
         private int Counts { get; set; }
@@ -1568,7 +1556,7 @@ namespace CodeWalker.GameFiles
                 for (int j = 1; j < chunkSize; j++)
                 {
                     var delta = cdeltas[j];
-                    coffset += (uint)Count3 + ((delta < 0) ? 2u : 1u);
+                    coffset += (uint)Count3 + ((delta != 0) ? 2u : 1u);
                 }
             }
             Count1 = writer.BitCount(chunkOffsets); //number of offset bits for each chunk
@@ -1600,9 +1588,9 @@ namespace CodeWalker.GameFiles
                     var deltaa = (uint)Math.Abs(delta);
                     writer.WriteBits(deltaa, Count3);
                     writer.WriteBits(1, 1);//"stop" bit
-                    if (delta < 0)
+                    if (delta != 0)
                     {
-                        writer.WriteBits(1, 1);//sign bit
+                        writer.WriteBits((delta < 0) ? 1u : 0u, 1);//sign bit, which Read expects for every nonzero delta
                     }
                 }
             }
@@ -1666,7 +1654,7 @@ namespace CodeWalker.GameFiles
             Values = Xml.GetChildRawFloatArray(node, "Values");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimChannelRawFloat : AnimChannel
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimChannelRawFloat : AnimChannel
     {
         public float[] Values { get; set; }
 
@@ -1720,7 +1708,7 @@ namespace CodeWalker.GameFiles
             Values = Xml.GetChildRawFloatArray(node, "Values");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimChannelCachedQuaternion : AnimChannel
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimChannelCachedQuaternion : AnimChannel
     {
         private AnimChannelDataReader blockStream;
 
@@ -1800,7 +1788,7 @@ namespace CodeWalker.GameFiles
             //data was already read in other channels...
         }
     }
-    public class AnimChannelDataReader
+    public sealed class AnimChannelDataReader
     {
         public byte[] Data { get; set; }
         public ushort NumFrames { get; set; }
@@ -1947,7 +1935,7 @@ namespace CodeWalker.GameFiles
         }
 
     }
-    public class AnimChannelDataWriter
+    public sealed class AnimChannelDataWriter
     {
         public int ChannelListOffset { get; set; }//offset to channel counts
         public int ChannelItemOffset { get; set; }//offset to channel data/info ushorts
@@ -2161,7 +2149,7 @@ namespace CodeWalker.GameFiles
 
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AnimSequence : IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimSequence : IMetaXmlItem
     {
         public AnimChannel[] Channels { get; set; }
         public bool IsType7Quat { get; internal set; }
@@ -2286,7 +2274,7 @@ namespace CodeWalker.GameFiles
             return "AnimSequence: " + (Channels?.Length??0).ToString() + " channels";
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class SequenceRootChannelRef : IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class SequenceRootChannelRef : IMetaXmlItem
     {
         public byte[] Bytes { get; set; }
         public byte ChannelType { get { return Bytes[0]; } set { Bytes[0] = value; } }
@@ -2343,7 +2331,7 @@ namespace CodeWalker.GameFiles
             Bytes = Xml.GetChildRawByteArray(node, "Bytes");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class Sequence : ResourceSystemBlock, IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class Sequence : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength
         {
@@ -2392,7 +2380,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        class AnimChannelListItem
+        sealed class AnimChannelListItem
         {
             public int Sequence;
             public int Index;
@@ -2406,7 +2394,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Unknown_00h = reader.ReadUInt32();             //2965995365  2837183178
@@ -2428,7 +2416,7 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             //BuildData should be called before this
 
@@ -2882,12 +2870,9 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipMapEntry : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipMapEntry : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 32; }
-        }
+        public override long BlockLength => 32;
 
         // structure data
         public MetaHash Hash { get; set; }
@@ -2906,7 +2891,7 @@ namespace CodeWalker.GameFiles
         public float PlayTime { get; set; } = 0.0f;
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.Hash = new MetaHash(reader.ReadUInt32());
@@ -2933,7 +2918,7 @@ namespace CodeWalker.GameFiles
             { }
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.ClipPointer = (ulong)(this.Clip != null ? this.Clip.FilePosition : 0);
@@ -2964,10 +2949,7 @@ namespace CodeWalker.GameFiles
     }
     [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipBase : ResourceSystemBlock, IResourceXXSystemBlock, IMetaXmlItem
     {
-        public override long BlockLength
-        {
-            get { return 112; }
-        }
+        public override long BlockLength => 112;
 
         // structure data
         public uint VFT { get; set; }
@@ -3024,7 +3006,7 @@ namespace CodeWalker.GameFiles
         public MetaHash Hash { get; set; } //used by CW when reading/writing
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -3079,7 +3061,7 @@ namespace CodeWalker.GameFiles
             { }
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.NamePointer = (ulong)(this.NameBlock != null ? this.NameBlock.FilePosition : 0);
@@ -3122,7 +3104,7 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters)
+        public IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
         {
             reader.Position += 16;
             var type = reader.ReadByte();
@@ -3143,10 +3125,7 @@ namespace CodeWalker.GameFiles
         }
 
 
-        public override string ToString()
-        {
-            return Name;
-        }
+        public override string ToString() => Name;
 
 
         public virtual void WriteXml(StringBuilder sb, int indent)
@@ -3179,12 +3158,10 @@ namespace CodeWalker.GameFiles
             Properties.CreatePropertyMap(props);
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipAnimation : ClipBase
+    [TypeConverter(typeof(ExpandableObjectConverter))]
+    public sealed class ClipAnimation : ClipBase
     {
-        public override long BlockLength
-        {
-            get { return 112; }
-        }
+        public override long BlockLength => 112;
 
         // structure data
         public ulong AnimationPointer { get; set; }
@@ -3204,7 +3181,7 @@ namespace CodeWalker.GameFiles
             Type = ClipType.Animation;
         }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
             this.AnimationPointer = reader.ReadUInt64();
@@ -3220,7 +3197,7 @@ namespace CodeWalker.GameFiles
             );
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3268,7 +3245,7 @@ namespace CodeWalker.GameFiles
             Rate = Xml.GetChildFloatAttribute(node, "Rate", "value");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipAnimationList : ClipBase
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipAnimationList : ClipBase
     {
         public override long BlockLength
         {
@@ -3294,7 +3271,7 @@ namespace CodeWalker.GameFiles
             Type = ClipType.AnimationList;
         }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
             this.AnimationsPointer = reader.ReadUInt64();
@@ -3312,7 +3289,7 @@ namespace CodeWalker.GameFiles
             );
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3366,7 +3343,7 @@ namespace CodeWalker.GameFiles
             if (anims != null) Animations.Data.AddRange(anims);
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipAnimationsEntry : ResourceSystemBlock, IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipAnimationsEntry : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength
         {
@@ -3384,7 +3361,7 @@ namespace CodeWalker.GameFiles
         public Animation Animation { get; set; }
         public MetaHash AnimationHash { get; set; } //used when reading XML.
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.StartTime = reader.ReadSingle();
@@ -3399,7 +3376,7 @@ namespace CodeWalker.GameFiles
             );
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.AnimationPointer = (ulong)(this.Animation != null ? this.Animation.FilePosition : 0);
@@ -3451,12 +3428,9 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyMap : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipPropertyMap : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 16; }
-        }
+        public override long BlockLength => 16;
 
         // structure data
         public ulong PropertyEntriesPointer { get; set; }
@@ -3471,7 +3445,7 @@ namespace CodeWalker.GameFiles
         public Dictionary<MetaHash, ClipProperty> PropertyMap { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.PropertyEntriesPointer = reader.ReadUInt64();
@@ -3488,7 +3462,7 @@ namespace CodeWalker.GameFiles
             BuildPropertyMap();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.PropertyEntriesPointer = (ulong)(this.Properties != null ? this.Properties.FilePosition : 0);
@@ -3587,12 +3561,9 @@ namespace CodeWalker.GameFiles
         }
 
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyMapEntry : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipPropertyMapEntry : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 32; }
-        }
+        public override long BlockLength => 32;
 
         // structure data
         public MetaHash PropertyNameHash { get; set; }
@@ -3606,7 +3577,7 @@ namespace CodeWalker.GameFiles
         public ClipProperty Data { get; set; }
         public ClipPropertyMapEntry Next { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.PropertyNameHash = reader.ReadUInt32();
@@ -3625,7 +3596,7 @@ namespace CodeWalker.GameFiles
             );
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.DataPointer = (ulong)(this.Data != null ? this.Data.FilePosition : 0);
@@ -3651,10 +3622,7 @@ namespace CodeWalker.GameFiles
     }
     [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipProperty : ResourceSystemBlock, IMetaXmlItem
     {
-        public override long BlockLength
-        {
-            get { return 64; }
-        }
+        public override long BlockLength => 64;
 
         // structure data
         public uint VFT { get; set; }
@@ -3671,13 +3639,13 @@ namespace CodeWalker.GameFiles
         public uint Unknown_2Ch { get; set; } // 0x00000000
         public uint Unknown_30h { get; set; } // 0x00000000
         public uint Unknown_34h { get; set; } // 0x00000000
-        public MetaHash UnkHash { get; set; }
+        public MetaHash Signature { get; set; }
         public uint Unknown_3Ch { get; set; } // 0x00000000
 
         // reference data
         public ResourcePointerArray64<ClipPropertyAttribute> Attributes { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.VFT = reader.ReadUInt32();
@@ -3694,7 +3662,7 @@ namespace CodeWalker.GameFiles
             this.Unknown_2Ch = reader.ReadUInt32();
             this.Unknown_30h = reader.ReadUInt32();
             this.Unknown_34h = reader.ReadUInt32();
-            this.UnkHash = reader.ReadUInt32();
+            this.Signature = reader.ReadUInt32();
             this.Unknown_3Ch = reader.ReadUInt32();
 
             // read reference data
@@ -3716,7 +3684,7 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.AttributesPointer = (ulong)(this.Attributes != null ? this.Attributes.FilePosition : 0);
@@ -3738,7 +3706,7 @@ namespace CodeWalker.GameFiles
             writer.Write(this.Unknown_2Ch);
             writer.Write(this.Unknown_30h);
             writer.Write(this.Unknown_34h);
-            writer.Write(this.UnkHash);
+            writer.Write(this.Signature);
             writer.Write(this.Unknown_3Ch);
         }
 
@@ -3752,7 +3720,7 @@ namespace CodeWalker.GameFiles
         public override string ToString()
         {
             StringBuilder sb = new StringBuilder();
-            if ((Attributes != null) && (Attributes.data_items != null))
+            if (Attributes?.data_items != null)
             {
                 foreach (var item in Attributes.data_items)
                 {
@@ -3760,20 +3728,20 @@ namespace CodeWalker.GameFiles
                     sb.Append(item.ToString());
                 }
             }
-            return NameHash.ToString() + ": " + UnkHash.ToString() + ": " + sb.ToString();
+            return $"{NameHash}: {sb}";
         }
 
 
         public virtual void WriteXml(StringBuilder sb, int indent)
         {
             YcdXml.StringTag(sb, indent, "NameHash", YcdXml.HashString(NameHash));
-            YcdXml.StringTag(sb, indent, "UnkHash", YcdXml.HashString(UnkHash));
+            YcdXml.StringTag(sb, indent, "UnkHash", YcdXml.HashString(Signature));
             YcdXml.WriteItemArray(sb, Attributes?.data_items, indent, "Attributes");
         }
         public virtual void ReadXml(XmlNode node)
         {
             NameHash = XmlMeta.GetHash(Xml.GetChildInnerText(node, "NameHash"));
-            UnkHash = XmlMeta.GetHash(Xml.GetChildInnerText(node, "UnkHash"));
+            Signature = XmlMeta.GetHash(Xml.GetChildInnerText(node, "UnkHash"));
 
             var attrsNode = node.SelectSingleNode("Attributes");
             if (attrsNode != null)
@@ -3796,12 +3764,10 @@ namespace CodeWalker.GameFiles
             }
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock, IMetaXmlItem
+    [TypeConverter(typeof(ExpandableObjectConverter))]
+    public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock, IMetaXmlItem
     {
-        public override long BlockLength
-        {
-            get { return 16; }
-        }
+        public override long BlockLength => 16;
 
         public uint VFT { get; set; }
         public uint Unknown_04h { get; set; } = 1; // 0x00000001
@@ -3814,7 +3780,7 @@ namespace CodeWalker.GameFiles
         public MetaHash NameHash { get; set; }
         public uint Unknown_1Ch { get; set; } // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             this.VFT = reader.ReadUInt32();
             this.Unknown_04h = reader.ReadUInt32();
@@ -3846,7 +3812,7 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             writer.Write(this.VFT);
             writer.Write(this.Unknown_04h);
@@ -3860,7 +3826,7 @@ namespace CodeWalker.GameFiles
             writer.Write(this.Unknown_1Ch);
         }
 
-        public IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters)
+        public IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
         {
             reader.Position += 8;
             var type = (ClipPropertyAttributeType)reader.ReadByte();
@@ -3878,6 +3844,7 @@ namespace CodeWalker.GameFiles
                 case ClipPropertyAttributeType.String: return new ClipPropertyAttributeString();
                 case ClipPropertyAttributeType.Vector3: return new ClipPropertyAttributeVector3();
                 case ClipPropertyAttributeType.Vector4: return new ClipPropertyAttributeVector4();
+                case ClipPropertyAttributeType.Quaternion: return new ClipPropertyAttributeQuaternion();
                 case ClipPropertyAttributeType.HashString: return new ClipPropertyAttributeHashString();
                 default: return null;// throw new Exception("Unknown type");
             }
@@ -3894,7 +3861,7 @@ namespace CodeWalker.GameFiles
             Type = Xml.GetEnumValue<ClipPropertyAttributeType>(Xml.GetChildStringAttribute(node, "Type", "value"));
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyAttributeFloat : ClipPropertyAttribute
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipPropertyAttributeFloat : ClipPropertyAttribute
     {
         public override long BlockLength
         {
@@ -3906,7 +3873,7 @@ namespace CodeWalker.GameFiles
         public uint Unknown_28h { get; set; } // 0x00000000
         public uint Unknown_2Ch { get; set; } // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -3917,7 +3884,7 @@ namespace CodeWalker.GameFiles
             this.Unknown_2Ch = reader.ReadUInt32();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3945,7 +3912,7 @@ namespace CodeWalker.GameFiles
             Value = Xml.GetChildFloatAttribute(node, "Value", "value");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyAttributeInt : ClipPropertyAttribute
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipPropertyAttributeInt : ClipPropertyAttribute
     {
         public override long BlockLength
         {
@@ -3957,7 +3924,7 @@ namespace CodeWalker.GameFiles
         public uint Unknown_28h { get; set; } // 0x00000000
         public uint Unknown_2Ch { get; set; } // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -3968,7 +3935,7 @@ namespace CodeWalker.GameFiles
             this.Unknown_2Ch = reader.ReadUInt32();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3996,7 +3963,7 @@ namespace CodeWalker.GameFiles
             Value = Xml.GetChildIntAttribute(node, "Value", "value");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyAttributeBool : ClipPropertyAttribute
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipPropertyAttributeBool : ClipPropertyAttribute
     {
         public override long BlockLength
         {
@@ -4008,7 +3975,7 @@ namespace CodeWalker.GameFiles
         public uint Unknown_28h { get; set; } // 0x00000000
         public uint Unknown_2Ch { get; set; } // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4019,7 +3986,7 @@ namespace CodeWalker.GameFiles
             this.Unknown_2Ch = reader.ReadUInt32();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4047,7 +4014,7 @@ namespace CodeWalker.GameFiles
             Value = Xml.GetChildUIntAttribute(node, "Value", "value");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyAttributeString : ClipPropertyAttribute
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipPropertyAttributeString : ClipPropertyAttribute
     {
         public override long BlockLength
         {
@@ -4062,7 +4029,7 @@ namespace CodeWalker.GameFiles
         public string Value;
         private string_r ValueBlock = null;
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4076,7 +4043,7 @@ namespace CodeWalker.GameFiles
             Value = reader.ReadStringAt(ValuePointer);
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4122,7 +4089,7 @@ namespace CodeWalker.GameFiles
             ValueCapacity = ValueLength;
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyAttributeVector3 : ClipPropertyAttribute
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipPropertyAttributeVector3 : ClipPropertyAttribute
     {
         public override long BlockLength
         {
@@ -4132,7 +4099,7 @@ namespace CodeWalker.GameFiles
         public Vector3 Value { get; set; }
         public float Unknown_02Ch { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4141,7 +4108,7 @@ namespace CodeWalker.GameFiles
             this.Unknown_02Ch = reader.ReadSingle();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4169,16 +4136,22 @@ namespace CodeWalker.GameFiles
             Unknown_02Ch = Xml.GetChildFloatAttribute(node, "Unknown2C", "value");
         }
     }
+    [TypeConverter(typeof(ExpandableObjectConverter))]
+    public sealed class ClipPropertyAttributeQuaternion : ClipPropertyAttributeVector4
+    {
+        public override string ToString()
+        {
+            return $"Quaternion:{FloatUtil.GetVector4String(Value)}";
+        }
+    }
+
     [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyAttributeVector4 : ClipPropertyAttribute
     {
-        public override long BlockLength
-        {
-            get { return 48; }
-        }
+        public override long BlockLength => 48;
 
         public Vector4 Value { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4186,7 +4159,7 @@ namespace CodeWalker.GameFiles
             this.Value = reader.ReadVector4();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4196,7 +4169,7 @@ namespace CodeWalker.GameFiles
 
         public override string ToString()
         {
-            return "Vector4:" + FloatUtil.GetVector4String(Value);
+            return $"Vector4:{FloatUtil.GetVector4String(Value)}";
         }
 
 
@@ -4211,7 +4184,7 @@ namespace CodeWalker.GameFiles
             Value = Xml.GetChildVector4Attributes(node, "Value");
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipPropertyAttributeHashString : ClipPropertyAttribute
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipPropertyAttributeHashString : ClipPropertyAttribute
     {
         public override long BlockLength => 0x30;
 
@@ -4220,7 +4193,7 @@ namespace CodeWalker.GameFiles
         public uint Unknown_28h { get; set; } // 0x00000000
         public uint Unknown_2Ch { get; set; } // 0x00000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4231,7 +4204,7 @@ namespace CodeWalker.GameFiles
             this.Unknown_2Ch = reader.ReadUInt32();
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4266,17 +4239,20 @@ namespace CodeWalker.GameFiles
         Bool = 3,
         String = 4,
         Vector3 = 6,
-        Vector4 = 8,
+        Vector4 = 7,
+        Quaternion = 8,
+        Matrix34 = 9,
+        Situation = 10,
+        Data = 11,
         HashString = 12,
+        Num = 13,
+        Custom = 0x80,
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipTagList : ResourceSystemBlock
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ClipTagList : ResourceSystemBlock
     {
-        public override long BlockLength
-        {
-            get { return 32; }
-        }
+        public override long BlockLength => 32;
 
         // structure data
         public ulong TagsPointer { get; set; }
@@ -4294,7 +4270,7 @@ namespace CodeWalker.GameFiles
         public ClipTag[] AllTags { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             this.TagsPointer = reader.ReadUInt64();
@@ -4318,7 +4294,7 @@ namespace CodeWalker.GameFiles
             { }
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             this.TagsPointer = (ulong)(this.Tags != null ? this.Tags.FilePosition : 0);
@@ -4393,12 +4369,10 @@ namespace CodeWalker.GameFiles
             }
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ClipTag : ClipProperty
+    [TypeConverter(typeof(ExpandableObjectConverter))]
+    public sealed class ClipTag : ClipProperty
     {
-        public override long BlockLength
-        {
-            get { return 80; }
-        }
+        public override long BlockLength => 80;
 
         public float StartPhase { get; set; }
         public float EndPhase { get; set; }
@@ -4408,7 +4382,7 @@ namespace CodeWalker.GameFiles
         public ClipTagList Tags { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4423,7 +4397,7 @@ namespace CodeWalker.GameFiles
             );
         }
 
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 

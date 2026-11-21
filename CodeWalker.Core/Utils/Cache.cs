@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker
 {
-    public class Cache<TKey, TVal> where TVal : Cacheable<TKey>
+    public sealed class Cache<TKey, TVal> where TVal : Cacheable<TKey>
     {
         public long MaxMemoryUsage = 536870912; //512mb
         public long CurrentMemoryUsage = 0;
@@ -42,14 +42,14 @@ namespace CodeWalker
 
         public TVal TryGet(TKey key)
         {
-            LinkedListNode<TVal> lln = null;
-            if (loadedListDict.TryGetValue(key, out lln))
+            if (loadedListDict.TryGetValue(key, out var lln))
             {
                 loadedList.Remove(lln);
                 loadedList.AddLast(lln);
                 lln.Value.LastUseTime = CurrentTime;
+                return lln.Value;
             }
-            return (lln != null) ? lln.Value : null;
+            return null;
         }
         public bool TryAdd(TKey key, TVal item)
         {
@@ -115,10 +115,8 @@ namespace CodeWalker
 
         public void Remove(TKey key)
         {
-            LinkedListNode<TVal> n;
-            if (loadedListDict.TryGetValue(key, out n))
+            if (loadedListDict.Remove(key, out var n))
             {
-                loadedListDict.Remove(key);
                 loadedList.Remove(n);
                 Interlocked.Add(ref CurrentMemoryUsage, -n.Value.MemoryUsage);
             }

@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -7,7 +7,7 @@ using System.Text;
 
 namespace CodeWalker.World
 {
-    public class Space
+    public sealed class Space
     {
 
         public LinkedList<Entity> TemporaryEntities = new LinkedList<Entity>();
@@ -697,9 +697,24 @@ namespace CodeWalker.World
 
         }
 
-        public YndFile[] GetYndFilesThatDependOnYndFile(YndFile file)
+        public HashSet<YndFile> GetYndFilesThatDependOnYndFile(YndFile file)
         {
-            return AllYnds.Values.Where(y => y.Links.Any(l => l.Node2.AreaID == file.AreaID)).ToArray();
+            HashSet<YndFile> result = new HashSet<YndFile>();
+            int targetAreaID = file.AreaID; // Cache to avoid repeated property access
+
+            foreach (var ynd in AllYnds.Values)
+            {
+                foreach (var link in ynd.Links)
+                {
+                    if (link.Node2.AreaID == targetAreaID)
+                    {
+                        result.Add(ynd);
+                        break; // No need to check more links for this YndFile
+                    }
+                }
+            }
+
+            return result;
         }
 
         public void MoveYndArea(YndFile ynd, int desiredX, int desiredY)
@@ -1734,7 +1749,7 @@ namespace CodeWalker.World
     }
 
 
-    public class SpaceMapDataStore
+    public sealed class SpaceMapDataStore
     {
         public SpaceMapDataStoreNode RootNode;
         public int SplitThreshold = 10;
@@ -1786,7 +1801,7 @@ namespace CodeWalker.World
             return VisibleItems;
         }
     }
-    public class SpaceMapDataStoreNode
+    public sealed class SpaceMapDataStoreNode
     {
         public SpaceMapDataStore Owner = null;
         public SpaceMapDataStoreNode[] Children = null;
@@ -1953,7 +1968,7 @@ namespace CodeWalker.World
     }
 
 
-    public class SpaceBoundsStore
+    public sealed class SpaceBoundsStore
     {
         public SpaceBoundsStoreNode RootNode;
         public int SplitThreshold = 10;
@@ -1994,7 +2009,7 @@ namespace CodeWalker.World
             return VisibleItems;
         }
     }
-    public class SpaceBoundsStoreNode
+    public sealed class SpaceBoundsStoreNode
     {
         public SpaceBoundsStore Owner = null;
         public SpaceBoundsStoreNode[] Children = null;
@@ -2136,7 +2151,7 @@ namespace CodeWalker.World
     }
 
 
-    public class SpaceNodeGrid
+    public sealed class SpaceNodeGrid
     {
         //node grid for V paths
         public SpaceNodeGridCell[,] Cells { get; set; }
@@ -2215,7 +2230,7 @@ namespace CodeWalker.World
             Cells[x, y].Ynd = ynd;
         }
     }
-    public class SpaceNodeGridCell
+    public sealed class SpaceNodeGridCell
     {
         public int X;
         public int Y;
@@ -2233,7 +2248,7 @@ namespace CodeWalker.World
     }
 
 
-    public class SpaceNavGrid
+    public sealed class SpaceNavGrid
     {
         //grid for V navmeshes
         public SpaceNavGridCell[,] Cells { get; set; }
@@ -2311,7 +2326,7 @@ namespace CodeWalker.World
         }
 
     }
-    public class SpaceNavGridCell
+    public sealed class SpaceNavGridCell
     {
         public int X;
         public int Y;

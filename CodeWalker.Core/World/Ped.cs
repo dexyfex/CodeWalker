@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using SharpDX;
 using System;
 using System.Collections.Generic;
@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker.World
 {
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class Ped
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class Ped
     {
         public string Name { get; set; } = string.Empty;
         public MetaHash NameHash { get; set; } = 0;//ped name hash

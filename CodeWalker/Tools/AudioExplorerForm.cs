@@ -64,14 +64,14 @@ namespace CodeWalker.Tools
                 var str = filetype + " : " + item.ToString();
                 TypeComboBox.Items.Add(str);
             }
-            foreach (var e in Enum.GetValues(typeof(Dat4ConfigType))) addTypeItem("Config", e);
-            foreach (var e in Enum.GetValues(typeof(Dat4SpeechType))) addTypeItem("Speech", e);
-            foreach (var e in Enum.GetValues(typeof(Dat10RelType))) addTypeItem("Synths", e);
-            foreach (var e in Enum.GetValues(typeof(Dat15RelType))) addTypeItem("Mixers", e);
-            foreach (var e in Enum.GetValues(typeof(Dat16RelType))) addTypeItem("Curves", e);
-            foreach (var e in Enum.GetValues(typeof(Dat22RelType))) addTypeItem("Categories", e);
-            foreach (var e in Enum.GetValues(typeof(Dat54SoundType))) addTypeItem("Sounds", e);
-            foreach (var e in Enum.GetValues(typeof(Dat151RelType))) addTypeItem("Game", e);
+            foreach (var e in Enum.GetValues<Dat4ConfigType>()) addTypeItem("Config", e);
+            foreach (var e in Enum.GetValues<Dat4SpeechType>()) addTypeItem("Speech", e);
+            foreach (var e in Enum.GetValues<Dat10RelType>()) addTypeItem("Synths", e);
+            foreach (var e in Enum.GetValues<Dat15RelType>()) addTypeItem("Mixers", e);
+            foreach (var e in Enum.GetValues<Dat16RelType>()) addTypeItem("Curves", e);
+            foreach (var e in Enum.GetValues<Dat22RelType>()) addTypeItem("Categories", e);
+            foreach (var e in Enum.GetValues<Dat54SoundType>()) addTypeItem("Sounds", e);
+            foreach (var e in Enum.GetValues<Dat151RelType>()) addTypeItem("Game", e);
             TypeComboBox.SelectedIndex = 0;
 
 

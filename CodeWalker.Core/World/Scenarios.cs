@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +10,7 @@ using System.ComponentModel;
 
 namespace CodeWalker.World
 {
-    public class Scenarios
+    public sealed class Scenarios
     {
         public volatile bool Inited = false;
 
@@ -116,7 +116,7 @@ namespace CodeWalker.World
 
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ScenarioRegion : BasePathData
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ScenarioRegion : BasePathData
     {
         public EditorVertex[] PathVerts { get; set; }
         public EditorVertex[] TriangleVerts { get; set; }
@@ -145,6 +145,7 @@ namespace CodeWalker.World
 
 
         public bool Loaded { get; set; }
+        public bool TypesLoaded { get; private set; } //points' Type/ModelSet etc. resolved from the lookups, see LoadTypes
 
 
 
@@ -186,6 +187,7 @@ namespace CodeWalker.World
                 LoadTypes(Region, node.ClusterMyPoint);
                 LoadTypes(Region, node.ChainingNode);
             }
+            TypesLoaded = true;
         }
 
         private void LoadTypes(MCScenarioPointRegion r, MCScenarioPoint scp)
@@ -1027,7 +1029,12 @@ namespace CodeWalker.World
             if (Region == null) return null;
 
             RebuildAccelGrid();
-            RebuildLookUps();
+            if (TypesLoaded || (Region.LookUps == null))
+            {
+                //the lookups are rebuilt from the points' resolved types, so without the scenario types
+                //loaded (e.g. opening just this ymt) keep the loaded lookups and the points' indices into them.
+                RebuildLookUps();
+            }
             RebuildChains();
 
             MetaBuilder mb = new MetaBuilder();
@@ -1510,7 +1517,7 @@ namespace CodeWalker.World
 
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ScenarioNode : BasePathNode
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ScenarioNode : BasePathNode
     {
         public YmtFile Ymt { get; set; }
         public MCScenarioPointRegion Region { get; set; }
@@ -1638,7 +1645,7 @@ namespace CodeWalker.World
 
 
 
-    public class ScenarioTypes
+    public sealed class ScenarioTypes
     {
         private object SyncRoot = new object(); //keep this thread-safe.. technically shouldn't be necessary, but best to be safe
 
@@ -2000,7 +2007,7 @@ namespace CodeWalker.World
 
     }
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ScenarioTypeRef
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ScenarioTypeRef
     {
         /// <summary>
         /// Represents a scenario type that may either be a <see cref="ScenarioType"/> or a <see cref="ScenarioTypeGroup"/>.
@@ -2073,7 +2080,7 @@ namespace CodeWalker.World
             return Name;
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ScenarioTypePlayAnims : ScenarioType
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ScenarioTypePlayAnims : ScenarioType
     {
 
         public override void Load(XmlNode node)
@@ -2083,7 +2090,7 @@ namespace CodeWalker.World
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ScenarioTypeGroup
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ScenarioTypeGroup
     {
         public string OuterXml { get; set; }
         public string Name { get; set; }
@@ -2107,7 +2114,7 @@ namespace CodeWalker.World
 
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AmbientModelSet
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AmbientModelSet
     {
         public string Name { get; set; }
         public string NameLower { get; set; }
@@ -2137,7 +2144,7 @@ namespace CodeWalker.World
             return Name;
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AmbientModel
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AmbientModel
     {
         public string Name { get; set; }
         public string NameLower { get; set; }
@@ -2170,7 +2177,7 @@ namespace CodeWalker.World
             return Name + ", " + VariationsType;
         }
     }
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class AmbientModelVariation
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AmbientModelVariation
     {
         public string Type { get; set; }
 
@@ -2186,7 +2193,7 @@ namespace CodeWalker.World
     }
 
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ConditionalAnimsGroup
+    [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ConditionalAnimsGroup
     {
         public string OuterXml { get; set; }
         public string Name { get; set; }

@@ -1,13 +1,7 @@
 ﻿using CodeWalker.GameFiles;
 using SharpDX;
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace CodeWalker.Project.Panels
@@ -15,6 +9,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditYnvPortalPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YnvPortal YnvPortal { get; set; }
 
         private bool populatingui = false;

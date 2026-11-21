@@ -14,6 +14,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditAudioStaticEmitterListPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Dat151StaticEmitterList CurrentEmitterList { get; set; }
 
         private bool populatingui = false;

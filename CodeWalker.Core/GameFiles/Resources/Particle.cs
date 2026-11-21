@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -40,7 +40,7 @@ using TC = System.ComponentModel.TypeConverterAttribute;
 namespace CodeWalker.GameFiles
 {
 
-    [TC(typeof(EXP))] public class ParticleEffectsList : ResourceFileBase
+    [TC(typeof(EXP))] public sealed class ParticleEffectsList : ResourceFileBase
     {
         // pgBase
         // ptxFxList
@@ -67,7 +67,7 @@ namespace CodeWalker.GameFiles
         public ParticleEmitterRuleDictionary EmitterRuleDictionary { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -103,7 +103,7 @@ namespace CodeWalker.GameFiles
             //{ }//no hit
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -364,7 +364,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleRuleDictionary : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleRuleDictionary : ResourceSystemBlock
     {
         // pgBase
         // pgDictionaryBase
@@ -381,7 +381,7 @@ namespace CodeWalker.GameFiles
         public ResourcePointerList64<ParticleRule> ParticleRules { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -401,7 +401,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_18h != 1)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
 
             // write structure data
@@ -454,17 +454,17 @@ namespace CodeWalker.GameFiles
             ParticleRules.data_items = rules.ToArray();
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x20, ParticleRuleNameHashes),
-                new Tuple<long, IResourceBlock>(0x30, ParticleRules)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x20, ParticleRuleNameHashes),
+                new ValueTuple<long, IResourceBlock>(0x30, ParticleRules)
             };
         }
     }
 
 
-    [TC(typeof(EXP))] public class ParticleEffectRuleDictionary : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleEffectRuleDictionary : ResourceSystemBlock
     {
         // pgBase
         // pgDictionaryBase
@@ -480,7 +480,7 @@ namespace CodeWalker.GameFiles
         public ResourceSimpleList64_s<MetaHash> EffectRuleNameHashes { get; set; }
         public ResourcePointerList64<ParticleEffectRule> EffectRules { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -500,7 +500,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_18h != 1)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(VFT);
@@ -552,17 +552,17 @@ namespace CodeWalker.GameFiles
             EffectRules.data_items = rules.ToArray();
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x20, EffectRuleNameHashes),
-                new Tuple<long, IResourceBlock>(0x30, EffectRules)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x20, EffectRuleNameHashes),
+                new ValueTuple<long, IResourceBlock>(0x30, EffectRules)
             };
         }
     }
 
 
-    [TC(typeof(EXP))] public class ParticleEmitterRuleDictionary : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleEmitterRuleDictionary : ResourceSystemBlock
     {
         // pgBase
         // pgDictionaryBase
@@ -579,7 +579,7 @@ namespace CodeWalker.GameFiles
         public ResourcePointerList64<ParticleEmitterRule> EmitterRules { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -600,7 +600,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_18h != 1)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
 
             // write structure data
@@ -653,11 +653,11 @@ namespace CodeWalker.GameFiles
             EmitterRules.data_items = rules.ToArray();
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x20, EmitterRuleNameHashes),
-                new Tuple<long, IResourceBlock>(0x30, EmitterRules)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x20, EmitterRuleNameHashes),
+                new ValueTuple<long, IResourceBlock>(0x30, EmitterRules)
             };
         }
     }
@@ -669,7 +669,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TC(typeof(EXP))] public class ParticleRule : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleRule : ResourceSystemBlock
     {
         // pgBase
         // pgBaseRefCounted
@@ -762,7 +762,7 @@ namespace CodeWalker.GameFiles
         public string_r ShaderFile { get; set; }
         public string_r ShaderTechnique { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
 
             // read structure data
@@ -856,7 +856,7 @@ namespace CodeWalker.GameFiles
                 JenkIndex.Ensure(Name.Value);
             }
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -1167,19 +1167,19 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(88, EffectSpawnerAtRatio),
-                new Tuple<long, IResourceBlock>(96, EffectSpawnerOnCollision),
-                new Tuple<long, IResourceBlock>(0x128, AllBehaviours),
-                new Tuple<long, IResourceBlock>(0x138, InitBehaviours),
-                new Tuple<long, IResourceBlock>(0x148, UpdateBehaviours),
-                new Tuple<long, IResourceBlock>(0x158, UpdateFinalizeBehaviours),
-                new Tuple<long, IResourceBlock>(0x168, DrawBehaviours),
-                new Tuple<long, IResourceBlock>(0x188, BiasLinks),
-                new Tuple<long, IResourceBlock>(0x1F0, ShaderVars),
-                new Tuple<long, IResourceBlock>(0x210, Drawables)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(88, EffectSpawnerAtRatio),
+                new ValueTuple<long, IResourceBlock>(96, EffectSpawnerOnCollision),
+                new ValueTuple<long, IResourceBlock>(0x128, AllBehaviours),
+                new ValueTuple<long, IResourceBlock>(0x138, InitBehaviours),
+                new ValueTuple<long, IResourceBlock>(0x148, UpdateBehaviours),
+                new ValueTuple<long, IResourceBlock>(0x158, UpdateFinalizeBehaviours),
+                new ValueTuple<long, IResourceBlock>(0x168, DrawBehaviours),
+                new ValueTuple<long, IResourceBlock>(0x188, BiasLinks),
+                new ValueTuple<long, IResourceBlock>(0x1F0, ShaderVars),
+                new ValueTuple<long, IResourceBlock>(0x210, Drawables)
             };
         }
 
@@ -1190,7 +1190,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleRuleBiasLink : ResourceSystemBlock, IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class ParticleRuleBiasLink : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength => 0x58;
 
@@ -1209,7 +1209,7 @@ namespace CodeWalker.GameFiles
         public short padding06 { get; set; }
         public uint padding07 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             Name = reader.ReadStruct<PsoChar32>();
@@ -1223,7 +1223,7 @@ namespace CodeWalker.GameFiles
             padding06 = reader.ReadInt16();
             padding07 = reader.ReadUInt32();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.WriteStruct(Name);
@@ -1251,10 +1251,10 @@ namespace CodeWalker.GameFiles
             KeyframePropIDs.data_items = XmlMeta.ReadHashItemArray(node, "KeyframePropIDs");
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x40, KeyframePropIDs)
+            return new ValueTuple<long, IResourceBlock>[] {
+                (0x40, KeyframePropIDs)
             };
         }
 
@@ -1267,7 +1267,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleEffectSpawner : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleEffectSpawner : ResourceSystemBlock
     {
         // pgBase
         // ptxEffectSpawner
@@ -1308,7 +1308,7 @@ namespace CodeWalker.GameFiles
         public ParticleEffectRule EffectRule { get; set; }
         public string_r EffectRuleName { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -1341,7 +1341,7 @@ namespace CodeWalker.GameFiles
             EffectRule = reader.ReadBlockAt<ParticleEffectRule>(EffectRulePointer);
             EffectRuleName = reader.ReadBlockAt<string_r>(EffectRuleNamePointer);
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             EffectRulePointer = (ulong)(EffectRule != null ? EffectRule.FilePosition : 0);
@@ -1431,7 +1431,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleDrawable : ResourceSystemBlock, IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class ParticleDrawable : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength => 0x30;
 
@@ -1450,7 +1450,7 @@ namespace CodeWalker.GameFiles
         public string_r Name { get; set; }
         public DrawablePtfx Drawable { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             BoundBoxWidth = reader.ReadSingle();
@@ -1472,7 +1472,7 @@ namespace CodeWalker.GameFiles
                 JenkIndex.Ensure(Name.Value);
             }
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -1536,7 +1536,7 @@ namespace CodeWalker.GameFiles
 
 
 
-    [TC(typeof(EXP))] public class ParticleEffectRule : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleEffectRule : ResourceSystemBlock
     {
         public override long BlockLength => 0x3C0;
 
@@ -1624,7 +1624,7 @@ namespace CodeWalker.GameFiles
         public ResourcePointerArray64<ParticleKeyframeProp> KeyframeProps { get; set; } // these just point to the 5x embedded KeyframeProps, padded to 16 items
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             #region read
 
@@ -1712,7 +1712,7 @@ namespace CodeWalker.GameFiles
 
             #endregion
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -1943,14 +1943,14 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(192, ColourTintMinKFP),
-                new Tuple<long, IResourceBlock>(336, ColourTintMaxKFP),
-                new Tuple<long, IResourceBlock>(480, ZoomScalarKFP),
-                new Tuple<long, IResourceBlock>(624, DataSphereKFP),
-                new Tuple<long, IResourceBlock>(768, DataCapsuleKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(192, ColourTintMinKFP),
+                new ValueTuple<long, IResourceBlock>(336, ColourTintMaxKFP),
+                new ValueTuple<long, IResourceBlock>(480, ZoomScalarKFP),
+                new ValueTuple<long, IResourceBlock>(624, DataSphereKFP),
+                new ValueTuple<long, IResourceBlock>(768, DataCapsuleKFP)
             };
         }
 
@@ -1961,7 +1961,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleEventEmitter : ResourceSystemBlock, IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class ParticleEventEmitter : ResourceSystemBlock, IMetaXmlItem
     {
         // ptxEvent
         // ptxEventEmitter
@@ -1997,7 +1997,7 @@ namespace CodeWalker.GameFiles
         public ParticleRule ParticleRule { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -2038,7 +2038,7 @@ namespace CodeWalker.GameFiles
                 JenkIndex.Ensure(ParticleRuleName.Value);
             }
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             EvolutionListPointer = (ulong)(EvolutionList != null ? EvolutionList.FilePosition : 0);
@@ -2129,7 +2129,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleEvolutionList : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleEvolutionList : ResourceSystemBlock
     {
         public override long BlockLength => 0x40;
 
@@ -2140,7 +2140,7 @@ namespace CodeWalker.GameFiles
         public ResourceSimpleList64<ParticleEvolvedKeyframePropMap> EvolvedKeyframePropMap { get; set; }
         public ulong Unknown_38h;
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             Evolutions = reader.ReadBlock<ResourceSimpleList64<ParticleEvolutions>>();
@@ -2149,7 +2149,7 @@ namespace CodeWalker.GameFiles
             EvolvedKeyframePropMap = reader.ReadBlock<ResourceSimpleList64<ParticleEvolvedKeyframePropMap>>();
             Unknown_38h = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.WriteBlock(Evolutions);
@@ -2218,12 +2218,12 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0, Evolutions),
-                new Tuple<long, IResourceBlock>(0x10, EvolvedKeyframeProps),
-                new Tuple<long, IResourceBlock>(0x28, EvolvedKeyframePropMap)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0, Evolutions),
+                new ValueTuple<long, IResourceBlock>(0x10, EvolvedKeyframeProps),
+                new ValueTuple<long, IResourceBlock>(0x28, EvolvedKeyframePropMap)
             };
         }
 
@@ -2234,7 +2234,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleEvolutions : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleEvolutions : ResourceSystemBlock
     {
         public override long BlockLength => 24;
 
@@ -2246,7 +2246,7 @@ namespace CodeWalker.GameFiles
         // reference data
         public string_r Name { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             NamePointer = reader.ReadUInt64();
@@ -2256,7 +2256,7 @@ namespace CodeWalker.GameFiles
             // read reference data
             Name = reader.ReadBlockAt<string_r>(NamePointer);
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -2281,7 +2281,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleEvolvedKeyframePropMap : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleEvolvedKeyframePropMap : ResourceSystemBlock
     {
         public override long BlockLength => 0x10;
 
@@ -2293,7 +2293,7 @@ namespace CodeWalker.GameFiles
         // reference data
         public ParticleEvolvedKeyframeProps Item { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             Name = reader.ReadUInt32();
@@ -2304,7 +2304,7 @@ namespace CodeWalker.GameFiles
             Item = reader.ReadBlockAt<ParticleEvolvedKeyframeProps>(ItemPointer);
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             ItemPointer = (ulong)(Item != null ? Item.FilePosition : 0);
@@ -2323,7 +2323,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleEvolvedKeyframeProps : ResourceSystemBlock, IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class ParticleEvolvedKeyframeProps : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength => 24;
 
@@ -2332,14 +2332,14 @@ namespace CodeWalker.GameFiles
         public ParticleKeyframePropName Name { get; set; }
         public uint BlendMode { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             EvolvedKeyframes = reader.ReadBlock<ResourceSimpleList64<ParticleEvolvedKeyframes>>();
             Name = reader.ReadUInt32();
             BlendMode = reader.ReadUInt32();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.WriteBlock(EvolvedKeyframes);
@@ -2363,10 +2363,10 @@ namespace CodeWalker.GameFiles
             EvolvedKeyframes.data_items = XmlMeta.ReadItemArray<ParticleEvolvedKeyframes>(node, "Items");
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0, EvolvedKeyframes)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0, EvolvedKeyframes)
             };
         }
 
@@ -2378,7 +2378,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleEvolvedKeyframes : ResourceSystemBlock, IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class ParticleEvolvedKeyframes : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength => 0x30;
 
@@ -2392,7 +2392,7 @@ namespace CodeWalker.GameFiles
         public short padding03 { get; set; }
         public ulong padding04 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             Keyframe = reader.ReadBlock<ResourceSimpleList64<ParticleKeyframePropValue>>();
@@ -2404,7 +2404,7 @@ namespace CodeWalker.GameFiles
             padding03 = reader.ReadInt16();
             padding04 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.WriteBlock(Keyframe);
@@ -2433,21 +2433,21 @@ namespace CodeWalker.GameFiles
             Keyframe.data_items = XmlMeta.ReadItemArray<ParticleKeyframePropValue>(node, "Keyframes");
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0, Keyframe)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0, Keyframe)
             };
         }
 
         public override string ToString()
         {
-            return EvolutionID.ToString() + ", " + IsLodEvolution.ToString();
+            return $"{EvolutionID}, {IsLodEvolution}";
         }
 
     }
 
-    [TC(typeof(EXP))] public class ParticleEmitterRule : ResourceSystemBlock
+    [TC(typeof(EXP))] public sealed class ParticleEmitterRule : ResourceSystemBlock
     {
         // pgBase
         // pgBaseRefCounted
@@ -2493,7 +2493,7 @@ namespace CodeWalker.GameFiles
         public ParticleDomain AttractorDomainObj { get; set; }
         public ResourcePointerArray64<ParticleKeyframeProp> KeyframePropList { get; set; }//just pointers to KeyframeProps1
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -2540,7 +2540,7 @@ namespace CodeWalker.GameFiles
                 JenkIndex.Ensure(Name.Value);
             }
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // update structure data
             NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -2632,19 +2632,19 @@ namespace CodeWalker.GameFiles
             return list.ToArray();
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(120, KeyframeProps[0]),
-                new Tuple<long, IResourceBlock>(264, KeyframeProps[1]),
-                new Tuple<long, IResourceBlock>(408, KeyframeProps[2]),
-                new Tuple<long, IResourceBlock>(552, KeyframeProps[3]),
-                new Tuple<long, IResourceBlock>(696, KeyframeProps[4]),
-                new Tuple<long, IResourceBlock>(840, KeyframeProps[5]),
-                new Tuple<long, IResourceBlock>(984, KeyframeProps[6]),
-                new Tuple<long, IResourceBlock>(1128, KeyframeProps[7]),
-                new Tuple<long, IResourceBlock>(1272, KeyframeProps[8]),
-                new Tuple<long, IResourceBlock>(1416, KeyframeProps[9]),
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(120, KeyframeProps[0]),
+                new ValueTuple<long, IResourceBlock>(264, KeyframeProps[1]),
+                new ValueTuple<long, IResourceBlock>(408, KeyframeProps[2]),
+                new ValueTuple<long, IResourceBlock>(552, KeyframeProps[3]),
+                new ValueTuple<long, IResourceBlock>(696, KeyframeProps[4]),
+                new ValueTuple<long, IResourceBlock>(840, KeyframeProps[5]),
+                new ValueTuple<long, IResourceBlock>(984, KeyframeProps[6]),
+                new ValueTuple<long, IResourceBlock>(1128, KeyframeProps[7]),
+                new ValueTuple<long, IResourceBlock>(1272, KeyframeProps[8]),
+                new ValueTuple<long, IResourceBlock>(1416, KeyframeProps[9]),
             };
         }
 
@@ -2708,7 +2708,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleKeyframeProp : ResourceSystemBlock, IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class ParticleKeyframeProp : ResourceSystemBlock, IMetaXmlItem
     {
         // datBase
         // ptxKeyframeProp
@@ -2738,7 +2738,7 @@ namespace CodeWalker.GameFiles
         public ulong padding13 { get; set; }
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -2763,7 +2763,7 @@ namespace CodeWalker.GameFiles
             padding12 = reader.ReadUInt64();
             padding13 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(VFT);
@@ -2811,10 +2811,10 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x70, Values)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x70, Values)
             };
         }
 
@@ -2920,7 +2920,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleKeyframePropValue : ResourceSystemBlock, IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class ParticleKeyframePropValue : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength => 0x20;
 
@@ -2928,13 +2928,13 @@ namespace CodeWalker.GameFiles
         public Vector4 KeyframeTime { get; set; }
         public Vector4 KeyframeValue { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             KeyframeTime = new Vector4(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             KeyframeValue = new Vector4(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(KeyframeTime.X);
@@ -2999,7 +2999,7 @@ namespace CodeWalker.GameFiles
         public ulong padding05 { get; set; }
         public ulong oadding06 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -3024,7 +3024,7 @@ namespace CodeWalker.GameFiles
             oadding06 = reader.ReadUInt64();
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(VFT);
@@ -3147,23 +3147,23 @@ namespace CodeWalker.GameFiles
             return null;
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
             KeyframeProps.ManualCountOverride = true;
             KeyframeProps.ManualReferenceOverride = true;
             KeyframeProps.EntriesCount = 4;
             KeyframeProps.EntriesCapacity = 16;
 
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(24, PositionKFP),
-                new Tuple<long, IResourceBlock>(168, RotationKFP),
-                new Tuple<long, IResourceBlock>(312, SizeOuterKFP),
-                new Tuple<long, IResourceBlock>(456, SizeInnerKFP),
-                new Tuple<long, IResourceBlock>(0x260, KeyframeProps)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(24, PositionKFP),
+                new ValueTuple<long, IResourceBlock>(168, RotationKFP),
+                new ValueTuple<long, IResourceBlock>(312, SizeOuterKFP),
+                new ValueTuple<long, IResourceBlock>(456, SizeInnerKFP),
+                new ValueTuple<long, IResourceBlock>(0x260, KeyframeProps)
             };
         }
 
-        public IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters)
+        public IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
         {
             reader.Position += 12;
             var type = (ParticleDomainType)reader.ReadByte();
@@ -3189,22 +3189,22 @@ namespace CodeWalker.GameFiles
 
     }
 
-    [TC(typeof(EXP))] public class ParticleDomainBox : ParticleDomain
+    [TC(typeof(EXP))] public sealed class ParticleDomainBox : ParticleDomain
     {
         // ptxDomainBox
     }
     
-    [TC(typeof(EXP))] public class ParticleDomainSphere : ParticleDomain
+    [TC(typeof(EXP))] public sealed class ParticleDomainSphere : ParticleDomain
     {
         // ptxDomainSphere 
     }
 
-    [TC(typeof(EXP))] public class ParticleDomainCylinder : ParticleDomain
+    [TC(typeof(EXP))] public sealed class ParticleDomainCylinder : ParticleDomain
     {
         // ptxDomainCylinder   
     }
 
-    [TC(typeof(EXP))] public class ParticleDomainAttractor : ParticleDomain
+    [TC(typeof(EXP))] public sealed class ParticleDomainAttractor : ParticleDomain
     {
         // ptxDomainAttractor
     }
@@ -3263,7 +3263,7 @@ namespace CodeWalker.GameFiles
         public ulong Unknown_20h; // 0x0000000000000000
         public ulong Unknown_28h; // 0x0000000000000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -3288,7 +3288,7 @@ namespace CodeWalker.GameFiles
             //if ((KeyframeProps?.EntriesCount > 0) && (KeyframeProps.EntriesCapacity != 16))
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(VFT);
@@ -3334,7 +3334,7 @@ namespace CodeWalker.GameFiles
             return null;
         }
 
-        public IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters)
+        public IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
         {
 
             reader.Position += 8;
@@ -3400,36 +3400,36 @@ namespace CodeWalker.GameFiles
 
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x10, KeyframeProps)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x10, KeyframeProps)
             };
         }
 
     }
 
     [TC(typeof(EXP))] 
-    public class ParticleBehaviourAge : ParticleBehaviour
+    public sealed class ParticleBehaviourAge : ParticleBehaviour
     {
         // ptxu_Age
         public override long BlockLength => 0x30;
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
             // read structure data
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourAcceleration : ParticleBehaviour
+    public sealed class ParticleBehaviourAcceleration : ParticleBehaviour
     {
         // ptxu_Acceleration
         public override long BlockLength => 0x170;
@@ -3445,7 +3445,7 @@ namespace CodeWalker.GameFiles
         public ulong padding01 { get; set; }
         public ulong padding02 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -3460,7 +3460,7 @@ namespace CodeWalker.GameFiles
             padding01 = reader.ReadUInt64();
             padding02 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3518,37 +3518,37 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(XYZMinKFP, XYZMaxKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x10, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, XYZMinKFP),
-                new Tuple<long, IResourceBlock>(192, XYZMaxKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(0x10, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, XYZMinKFP),
+                new ValueTuple<long, IResourceBlock>(192, XYZMaxKFP)
             };
         }
     }
 
     [TC(typeof(EXP))] 
-    public class ParticleBehaviourVelocity : ParticleBehaviour
+    public sealed class ParticleBehaviourVelocity : ParticleBehaviour
     {
         // ptxu_Velocity
         public override long BlockLength => 0x30;
 
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
             // read structure data
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourRotation : ParticleBehaviour
+    public sealed class ParticleBehaviourRotation : ParticleBehaviour
     {
         // ptxu_Rotation
         public override long BlockLength => 0x280;
@@ -3566,7 +3566,7 @@ namespace CodeWalker.GameFiles
         public byte padding00 { get; set; }
         public float SpeedFadeThreshold { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -3583,7 +3583,7 @@ namespace CodeWalker.GameFiles
             padding00 = reader.ReadByte();
             SpeedFadeThreshold = reader.ReadSingle();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3675,20 +3675,20 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(InitialAngleMinKFP, InitialAngleMaxKFP, AngleMinKFP, AngleMaxKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, InitialAngleMinKFP),
-                new Tuple<long, IResourceBlock>(192, InitialAngleMaxKFP),
-                new Tuple<long, IResourceBlock>(336, AngleMinKFP),
-                new Tuple<long, IResourceBlock>(480, AngleMaxKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, InitialAngleMinKFP),
+                new ValueTuple<long, IResourceBlock>(192, InitialAngleMaxKFP),
+                new ValueTuple<long, IResourceBlock>(336, AngleMinKFP),
+                new ValueTuple<long, IResourceBlock>(480, AngleMaxKFP)
             };
         }
     }
 
     [TC(typeof(EXP))] 
-    public class ParticleBehaviourSize : ParticleBehaviour
+    public sealed class ParticleBehaviourSize : ParticleBehaviour
     {
         // ptxu_Size
         public override long BlockLength => 0x280;
@@ -3704,7 +3704,7 @@ namespace CodeWalker.GameFiles
         public short padding01 { get; set; }
         public ulong padding02 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -3719,7 +3719,7 @@ namespace CodeWalker.GameFiles
             padding01 = reader.ReadInt16();
             padding02 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3801,20 +3801,20 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(WhdMinKFP, WhdMaxKFP, TblrScalarKFP, TblrVelScalarKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, WhdMinKFP),
-                new Tuple<long, IResourceBlock>(192, WhdMaxKFP),
-                new Tuple<long, IResourceBlock>(336, TblrScalarKFP),
-                new Tuple<long, IResourceBlock>(480, TblrVelScalarKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, WhdMinKFP),
+                new ValueTuple<long, IResourceBlock>(192, WhdMaxKFP),
+                new ValueTuple<long, IResourceBlock>(336, TblrScalarKFP),
+                new ValueTuple<long, IResourceBlock>(480, TblrVelScalarKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourDampening : ParticleBehaviour
+    public sealed class ParticleBehaviourDampening : ParticleBehaviour
     {
         // ptxu_Dampening
         public override long BlockLength => 0x170;
@@ -3830,7 +3830,7 @@ namespace CodeWalker.GameFiles
         public ulong padding02 { get; set; }
         public ulong padding03 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -3845,7 +3845,7 @@ namespace CodeWalker.GameFiles
             padding02 = reader.ReadUInt64();
             padding03 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3901,17 +3901,17 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(XYZMinKFP, XYZMaxKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, XYZMinKFP),
-                new Tuple<long, IResourceBlock>(192, XYZMaxKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, XYZMinKFP),
+                new ValueTuple<long, IResourceBlock>(192, XYZMaxKFP)
             };
         }
     }
     [TC(typeof(EXP))]
-    public class ParticleBehaviourMatrixWeight : ParticleBehaviour
+    public sealed class ParticleBehaviourMatrixWeight : ParticleBehaviour
     {
         // ptxu_MatrixWeight
         public override long BlockLength => 0xD0;
@@ -3922,7 +3922,7 @@ namespace CodeWalker.GameFiles
         public uint padding00 { get; set; }
         public ulong padding01 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -3932,7 +3932,7 @@ namespace CodeWalker.GameFiles
             padding00 = reader.ReadUInt32();
             padding01 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -3968,17 +3968,17 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(mtxWeightKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, mtxWeightKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, mtxWeightKFP)
             };
         }
     }
 
     [TC(typeof(EXP))] 
-    public class ParticleBehaviourCollision : ParticleBehaviour
+    public sealed class ParticleBehaviourCollision : ParticleBehaviour
     {
         // ptxu_Collision
         public override long BlockLength => 0x170;
@@ -3996,7 +3996,7 @@ namespace CodeWalker.GameFiles
         public float OverrideMinRadius { get; set; }
         public ulong padding02 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4013,7 +4013,7 @@ namespace CodeWalker.GameFiles
             OverrideMinRadius = reader.ReadSingle();
             padding02 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4077,18 +4077,18 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(BouncinessKFP, BounceDirVarKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, BouncinessKFP),
-                new Tuple<long, IResourceBlock>(192, BounceDirVarKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, BouncinessKFP),
+                new ValueTuple<long, IResourceBlock>(192, BounceDirVarKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourAnimateTexture : ParticleBehaviour
+    public sealed class ParticleBehaviourAnimateTexture : ParticleBehaviour
     {
         // ptxu_AnimateTexture
         public override long BlockLength => 0xD0;
@@ -4103,7 +4103,7 @@ namespace CodeWalker.GameFiles
         public byte IsHeldOnLastFrame { get; set; }
         public byte DoFrameBlending { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4117,7 +4117,7 @@ namespace CodeWalker.GameFiles
             IsHeldOnLastFrame = reader.ReadByte();
             DoFrameBlending = reader.ReadByte();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4169,17 +4169,17 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(AnimRateKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, AnimRateKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, AnimRateKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourColour : ParticleBehaviour
+    public sealed class ParticleBehaviourColour : ParticleBehaviour
     {
         // ptxu_Colour
         public override long BlockLength => 0x1F0;
@@ -4195,7 +4195,7 @@ namespace CodeWalker.GameFiles
         public byte padding00 { get; set; }
         public ulong padding01 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4210,7 +4210,7 @@ namespace CodeWalker.GameFiles
             padding00 = reader.ReadByte();
             padding01 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4283,19 +4283,19 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(RGBAMinKFP, RGBAMaxKFP, EmissiveIntensityKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, RGBAMinKFP),
-                new Tuple<long, IResourceBlock>(192, RGBAMaxKFP),
-                new Tuple<long, IResourceBlock>(336, EmissiveIntensityKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, RGBAMinKFP),
+                new ValueTuple<long, IResourceBlock>(192, RGBAMaxKFP),
+                new ValueTuple<long, IResourceBlock>(336, EmissiveIntensityKFP)
             };
         }
     }
 
     [TC(typeof(EXP))] 
-    public class ParticleBehaviourSprite : ParticleBehaviour
+    public sealed class ParticleBehaviourSprite : ParticleBehaviour
     {
         // ptxd_Sprite
         public override long BlockLength => 0x70;
@@ -4320,7 +4320,7 @@ namespace CodeWalker.GameFiles
         public uint padding02 { get; set; }
         public ulong padding03 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4344,7 +4344,7 @@ namespace CodeWalker.GameFiles
             padding02 = reader.ReadUInt32();
             padding03 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4409,7 +4409,7 @@ namespace CodeWalker.GameFiles
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourWind : ParticleBehaviour
+    public sealed class ParticleBehaviourWind : ParticleBehaviour
     {
         // ptxu_Wind
         public override long BlockLength => 0xF0;
@@ -4428,7 +4428,7 @@ namespace CodeWalker.GameFiles
         public uint padding02 { get; set; }
         public ulong padding03 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4446,7 +4446,7 @@ namespace CodeWalker.GameFiles
             padding02 = reader.ReadUInt32();
             padding03 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4497,17 +4497,17 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(InfluenceKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, InfluenceKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, InfluenceKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourLight : ParticleBehaviour
+    public sealed class ParticleBehaviourLight : ParticleBehaviour
     {
         // ptxu_Light
         public override long BlockLength => 0x550;
@@ -4533,7 +4533,7 @@ namespace CodeWalker.GameFiles
         public byte CoronaOnlyInReflection { get; set; }
         public int LightType { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4558,7 +4558,7 @@ namespace CodeWalker.GameFiles
             CoronaOnlyInReflection = reader.ReadByte();
             LightType = reader.ReadInt32();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4731,25 +4731,25 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(RGBMinKFP, RGBMaxKFP, IntensityKFP, RangeKFP, CoronaRGBMinKFP, CoronaRGBMaxKFP, CoronaIntensityKFP, CoronaSizeKFP, CoronaFlareKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, RGBMinKFP),
-                new Tuple<long, IResourceBlock>(192, RGBMaxKFP),
-                new Tuple<long, IResourceBlock>(336, IntensityKFP),
-                new Tuple<long, IResourceBlock>(480, RangeKFP),
-                new Tuple<long, IResourceBlock>(624, CoronaRGBMinKFP),
-                new Tuple<long, IResourceBlock>(768, CoronaRGBMaxKFP),
-                new Tuple<long, IResourceBlock>(912, CoronaIntensityKFP),
-                new Tuple<long, IResourceBlock>(1056, CoronaSizeKFP),
-                new Tuple<long, IResourceBlock>(1200, CoronaFlareKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, RGBMinKFP),
+                new ValueTuple<long, IResourceBlock>(192, RGBMaxKFP),
+                new ValueTuple<long, IResourceBlock>(336, IntensityKFP),
+                new ValueTuple<long, IResourceBlock>(480, RangeKFP),
+                new ValueTuple<long, IResourceBlock>(624, CoronaRGBMinKFP),
+                new ValueTuple<long, IResourceBlock>(768, CoronaRGBMaxKFP),
+                new ValueTuple<long, IResourceBlock>(912, CoronaIntensityKFP),
+                new ValueTuple<long, IResourceBlock>(1056, CoronaSizeKFP),
+                new ValueTuple<long, IResourceBlock>(1200, CoronaFlareKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourModel : ParticleBehaviour
+    public sealed class ParticleBehaviourModel : ParticleBehaviour
     {
         // ptxd_Model
         public override long BlockLength => 0x40;
@@ -4762,7 +4762,7 @@ namespace CodeWalker.GameFiles
         public byte padding00 { get; set; }
         public short padding01 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4774,7 +4774,7 @@ namespace CodeWalker.GameFiles
             padding00 = reader.ReadByte();
             padding01 = reader.ReadInt16();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4803,7 +4803,7 @@ namespace CodeWalker.GameFiles
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourDecal : ParticleBehaviour
+    public sealed class ParticleBehaviourDecal : ParticleBehaviour
     {
         // ptxu_Decal
         public override long BlockLength => 0x180;
@@ -4829,7 +4829,7 @@ namespace CodeWalker.GameFiles
         public byte padding00 { get; set; }
         public short padding01 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4854,7 +4854,7 @@ namespace CodeWalker.GameFiles
             padding00 = reader.ReadByte();
             padding01 = reader.ReadInt16();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -4944,18 +4944,18 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(DimensionsKFP, AlphaKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, DimensionsKFP),
-                new Tuple<long, IResourceBlock>(192, AlphaKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, DimensionsKFP),
+                new ValueTuple<long, IResourceBlock>(192, AlphaKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourZCull : ParticleBehaviour
+    public sealed class ParticleBehaviourZCull : ParticleBehaviour
     {
         // ptxu_ZCull
         public override long BlockLength => 0x170;
@@ -4969,7 +4969,7 @@ namespace CodeWalker.GameFiles
         public ulong padding00 { get; set; }
         public ulong padding01 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -4982,7 +4982,7 @@ namespace CodeWalker.GameFiles
             padding00 = reader.ReadUInt64();
             padding01 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -5036,18 +5036,18 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(HeightKFP, FadeDistKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, HeightKFP),
-                new Tuple<long, IResourceBlock>(192, FadeDistKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, HeightKFP),
+                new ValueTuple<long, IResourceBlock>(192, FadeDistKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourNoise : ParticleBehaviour
+    public sealed class ParticleBehaviourNoise : ParticleBehaviour
     {
         // ptxu_Noise
         public override long BlockLength => 0x280;
@@ -5063,7 +5063,7 @@ namespace CodeWalker.GameFiles
         public short padding01 { get; set; }
         public ulong padding02 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -5078,7 +5078,7 @@ namespace CodeWalker.GameFiles
             padding01 = reader.ReadInt16();
             padding02 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -5160,20 +5160,20 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(PosNoiseMinKFP, PosNoiseMaxKFP, VelNoiseMinKFP, VelNoiseMaxKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, PosNoiseMinKFP),
-                new Tuple<long, IResourceBlock>(192, PosNoiseMaxKFP),
-                new Tuple<long, IResourceBlock>(336, VelNoiseMinKFP),
-                new Tuple<long, IResourceBlock>(480, VelNoiseMaxKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, PosNoiseMinKFP),
+                new ValueTuple<long, IResourceBlock>(192, PosNoiseMaxKFP),
+                new ValueTuple<long, IResourceBlock>(336, VelNoiseMinKFP),
+                new ValueTuple<long, IResourceBlock>(480, VelNoiseMaxKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourAttractor : ParticleBehaviour
+    public sealed class ParticleBehaviourAttractor : ParticleBehaviour
     {
         // ptxu_Attractor
         public override long BlockLength => 0xC0;
@@ -5181,7 +5181,7 @@ namespace CodeWalker.GameFiles
         // structure data
         public ParticleKeyframeProp StrengthKFP { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -5190,7 +5190,7 @@ namespace CodeWalker.GameFiles
 
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -5221,17 +5221,17 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(StrengthKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, StrengthKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, StrengthKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourTrail : ParticleBehaviour
+    public sealed class ParticleBehaviourTrail : ParticleBehaviour
     {
         // ptxd_Trail
         public override long BlockLength => 0xF0;
@@ -5252,7 +5252,7 @@ namespace CodeWalker.GameFiles
         public byte WrapTextureOverParticleLife { get; set; }
         public byte DisableDraw { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -5272,7 +5272,7 @@ namespace CodeWalker.GameFiles
             WrapTextureOverParticleLife = reader.ReadByte();
             DisableDraw = reader.ReadByte();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -5342,17 +5342,17 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(TexInfoKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, TexInfoKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, TexInfoKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourFogVolume : ParticleBehaviour
+    public sealed class ParticleBehaviourFogVolume : ParticleBehaviour
     {
         // ptxu_FogVolume
         public override long BlockLength => 0x430;
@@ -5373,7 +5373,7 @@ namespace CodeWalker.GameFiles
         public byte UseGroundFogColour { get; set; }
         public byte UseEffectEvoValues { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -5393,7 +5393,7 @@ namespace CodeWalker.GameFiles
             UseGroundFogColour = reader.ReadByte();
             UseEffectEvoValues = reader.ReadByte();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -5529,23 +5529,23 @@ namespace CodeWalker.GameFiles
             CreateKeyframeProps(RGBTintMinKFP, RGBTintMaxKFP, DensityRangeKFP, ScaleMinKFP, ScaleMaxKFP, RotationMinKFP, RotationMaxKFP);
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(16, KeyframeProps),
-                new Tuple<long, IResourceBlock>(48, RGBTintMinKFP),
-                new Tuple<long, IResourceBlock>(192, RGBTintMaxKFP),
-                new Tuple<long, IResourceBlock>(336, DensityRangeKFP),
-                new Tuple<long, IResourceBlock>(480, ScaleMinKFP),
-                new Tuple<long, IResourceBlock>(624, ScaleMaxKFP),
-                new Tuple<long, IResourceBlock>(768, RotationMinKFP),
-                new Tuple<long, IResourceBlock>(912, RotationMaxKFP)
+            return new ValueTuple<long, IResourceBlock>[] {
+                new ValueTuple<long, IResourceBlock>(16, KeyframeProps),
+                new ValueTuple<long, IResourceBlock>(48, RGBTintMinKFP),
+                new ValueTuple<long, IResourceBlock>(192, RGBTintMaxKFP),
+                new ValueTuple<long, IResourceBlock>(336, DensityRangeKFP),
+                new ValueTuple<long, IResourceBlock>(480, ScaleMinKFP),
+                new ValueTuple<long, IResourceBlock>(624, ScaleMaxKFP),
+                new ValueTuple<long, IResourceBlock>(768, RotationMinKFP),
+                new ValueTuple<long, IResourceBlock>(912, RotationMaxKFP)
             };
         }
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourRiver : ParticleBehaviour
+    public sealed class ParticleBehaviourRiver : ParticleBehaviour
     {
         // ptxu_River
         public override long BlockLength => 0x40;
@@ -5555,7 +5555,7 @@ namespace CodeWalker.GameFiles
         public float Influence { get; set; }
         public ulong padding00 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -5564,7 +5564,7 @@ namespace CodeWalker.GameFiles
             Influence = reader.ReadSingle();
             padding00 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -5588,7 +5588,7 @@ namespace CodeWalker.GameFiles
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourDecalPool : ParticleBehaviour
+    public sealed class ParticleBehaviourDecalPool : ParticleBehaviour
     {
         // ptxu_DecalPool
         public override long BlockLength => 0x50;
@@ -5602,7 +5602,7 @@ namespace CodeWalker.GameFiles
         public float GrowthRate { get; set; }
         public ulong padding00 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -5615,7 +5615,7 @@ namespace CodeWalker.GameFiles
             GrowthRate = reader.ReadSingle();
             padding00 = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -5651,7 +5651,7 @@ namespace CodeWalker.GameFiles
     }
 
     [TC(typeof(EXP))]
-    public class ParticleBehaviourLiquid : ParticleBehaviour
+    public sealed class ParticleBehaviourLiquid : ParticleBehaviour
     {
         // ptxu_Liquid
         public override long BlockLength => 0x50;
@@ -5666,7 +5666,7 @@ namespace CodeWalker.GameFiles
         public float TrailWidthMax { get; set; }
         public uint padding00 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -5680,7 +5680,7 @@ namespace CodeWalker.GameFiles
             TrailWidthMax = reader.ReadSingle();
             padding00 = reader.ReadUInt32();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -5752,7 +5752,7 @@ namespace CodeWalker.GameFiles
         public byte Unknown_15h; // 0x00
         public ushort Unknown_16h; // 0x0000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             VFT = reader.ReadUInt32();
@@ -5799,7 +5799,7 @@ namespace CodeWalker.GameFiles
             //if (Unknown_16h != 0)
             //{ }//no hit
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(VFT);
@@ -5845,7 +5845,7 @@ namespace CodeWalker.GameFiles
             return null;
         }
 
-        public IResourceSystemBlock GetType(ResourceDataReader reader, params object[] parameters)
+        public IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
         {
             reader.Position += 20;
             var type = (ParticleShaderVarType)reader.ReadByte();
@@ -5865,15 +5865,12 @@ namespace CodeWalker.GameFiles
             }
         }
 
-        public override string ToString()
-        {
-            return Name.ToString() + ": " + Type.ToString();
-        }
+        public override string ToString() => $"{Name}: {Type}";
 
     }
 
     [TC(typeof(EXP))]
-    public class ParticleShaderVarVector : ParticleShaderVar
+    public sealed class ParticleShaderVarVector : ParticleShaderVar
     {
         // ptxShaderVarVector
         public override long BlockLength => 0x40;
@@ -5892,7 +5889,7 @@ namespace CodeWalker.GameFiles
         public float VectorZ { get; set; }
         public float VectorW { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -5910,7 +5907,7 @@ namespace CodeWalker.GameFiles
             VectorZ = reader.ReadSingle();
             VectorW = reader.ReadSingle();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -5951,7 +5948,7 @@ namespace CodeWalker.GameFiles
     }
 
 
-    [TC(typeof(EXP))] public class ParticleShaderVarTexture : ParticleShaderVar
+    [TC(typeof(EXP))] public sealed class ParticleShaderVarTexture : ParticleShaderVar
     {
         // ptxShaderVarTexture
         public override long BlockLength => 0x40;
@@ -5976,7 +5973,7 @@ namespace CodeWalker.GameFiles
         public Texture Texture { get; set; }
         public string_r TextureName { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -5998,7 +5995,7 @@ namespace CodeWalker.GameFiles
             Texture = reader.ReadBlockAt<Texture>(TexturePointer);
             TextureName = reader.ReadBlockAt<string_r>(TextureNamePointer);
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -6047,7 +6044,7 @@ namespace CodeWalker.GameFiles
         }
     }
 
-    [TC(typeof(EXP))] public class ParticleShaderVarKeyframe : ParticleShaderVar
+    [TC(typeof(EXP))] public sealed class ParticleShaderVarKeyframe : ParticleShaderVar
     {
         // ptxShaderVarKeyframe
         public override long BlockLength => 0x50;
@@ -6063,7 +6060,7 @@ namespace CodeWalker.GameFiles
         public ulong padding03 { get; set; }
         public ulong padding04 { get; set; }
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             base.Read(reader, parameters);
 
@@ -6079,7 +6076,7 @@ namespace CodeWalker.GameFiles
             padding04 = reader.ReadUInt64();
 
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             base.Write(writer, parameters);
 
@@ -6110,15 +6107,15 @@ namespace CodeWalker.GameFiles
             Items.data_items = XmlMeta.ReadItemArray<ParticleShaderVarKeyframeItem>(node, "Items");
         }
 
-        public override Tuple<long, IResourceBlock>[] GetParts()
+        public override ValueTuple<long, IResourceBlock>[] GetParts()
         {
-            return new Tuple<long, IResourceBlock>[] {
-                new Tuple<long, IResourceBlock>(0x28, Items)
-            };
+            return [
+                (0x28, Items)
+            ];
         }
     }
 
-    [TC(typeof(EXP))] public class ParticleShaderVarKeyframeItem : ResourceSystemBlock, IMetaXmlItem
+    [TC(typeof(EXP))] public sealed class ParticleShaderVarKeyframeItem : ResourceSystemBlock, IMetaXmlItem
     {
         public override long BlockLength => 0x20;
 
@@ -6130,7 +6127,7 @@ namespace CodeWalker.GameFiles
         public uint Unknown_14h; // 0x00000000
         public ulong Unknown_18h; // 0x0000000000000000
 
-        public override void Read(ResourceDataReader reader, params object[] parameters)
+        public override void Read(ResourceDataReader reader, params Span<object> parameters)
         {
             // read structure data
             Unknown_0h = reader.ReadSingle();
@@ -6140,7 +6137,7 @@ namespace CodeWalker.GameFiles
             Unknown_14h = reader.ReadUInt32();
             Unknown_18h = reader.ReadUInt64();
         }
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
+        public override void Write(ResourceDataWriter writer, params Span<object> parameters)
         {
             // write structure data
             writer.Write(Unknown_0h);
