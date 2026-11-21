@@ -24,9 +24,7 @@ namespace CodeWalker.RPFExplorer
             listener.TraceOutputOptions |= TraceOptions.DateTime;
             System.Diagnostics.Trace.Listeners.Add(listener);
 
-#pragma warning disable WFO5001 // Type is for evaluation purposes only and is subject to change or removal in future updates. Suppress this diagnostic to proceed.
             Application.SetColorMode(SystemColorMode.System);
-#pragma warning restore WFO5001 // Type is for evaluation purposes only and is subject to change or removal in future updates. Suppress this diagnostic to proceed.
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new ExploreForm());

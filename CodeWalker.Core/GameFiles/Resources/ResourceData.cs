@@ -177,7 +177,8 @@ namespace CodeWalker.GameFiles
 
                 systemStream.Position = Position & ~0x50000000;
 
-                systemStream.Read(buffer); // not ReadExactly: some blocks read past the end of the stream (net8 behaviour)
+                var read = systemStream.Read(buffer); // not ReadExactly: some blocks read past the end of the stream (net8 behaviour)
+                buffer[read..].Clear(); // callers stackalloc this with SkipLocalsInit; past the end must read as 0, as it used to
 
                 // handle endianess
                 if (!ignoreEndianess && (Endianess == Endianess.BigEndian))
@@ -194,7 +195,8 @@ namespace CodeWalker.GameFiles
 
                 graphicsStream.Position = Position & ~0x60000000;
 
-                graphicsStream.Read(buffer); // not ReadExactly: some blocks read past the end of the stream (net8 behaviour)
+                var read = graphicsStream.Read(buffer); // not ReadExactly: some blocks read past the end of the stream (net8 behaviour)
+                buffer[read..].Clear(); // callers stackalloc this with SkipLocalsInit; past the end must read as 0, as it used to
 
                 // handle endianess
                 if (!ignoreEndianess && (Endianess == Endianess.BigEndian))

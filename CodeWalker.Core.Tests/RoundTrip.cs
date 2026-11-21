@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 using CodeWalker.GameFiles;
 
@@ -9,7 +10,7 @@ namespace CodeWalker.Core.Tests;
 /// <summary>
 /// Export/import helpers that go through the same MetaXml/XmlMeta calls RPF Explorer uses.
 /// </summary>
-public static class RoundTrip
+public static partial class RoundTrip
 {
     /// <summary>
     /// Exports a file to XML. For formats that write side files (textures, audio), the
@@ -156,7 +157,7 @@ public static class RoundTrip
     {
         static string Hash(string t) => ((t.StartsWith("hash_", StringComparison.OrdinalIgnoreCase) ? HashCandidates(t).Single() : JenkHash.GenHash(t)) & 0x1FFFFFFF).ToString("X8");
 
-        var tokens = line.Split(TokenSeparators, StringSplitOptions.RemoveEmptyEntries);
+        var tokens = Tokens(line);
         return string.Join(' ', tokens.Select(t => SplitExtension(t) is var (stem, ext) ? Hash(stem) + "." + ext : Hash(t)));
     }
 
@@ -187,14 +188,25 @@ public static class RoundTrip
 
     private static readonly char[] TokenSeparators = [' ', '\t', '\r', '<', '>', '"', '=', '/', '\\'];
 
+    // The text of a simple <Tag>text</Tag> element is one name even when it contains separators
+    // (e.g. "dlc_xm_facility_enter/exit_fake_heli_group_map"), so it can match the same name printed as hash_XXXXXXXX.
+    private static string[] Tokens(string line)
+    {
+        var m = SimpleElement().Match(line);
+        return m.Success ? [m.Groups[1].Value, m.Groups[2].Value] : line.Split(TokenSeparators, StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    [GeneratedRegex(@"^\s*<([\w:]+)>([^<]*)</\1>\s*$")]
+    private static partial Regex SimpleElement();
+
     private static bool LinesEquivalent(string a, string b)
     {
         if (a == b)
         {
             return true;
         }
-        var ta = a.Split(TokenSeparators, StringSplitOptions.RemoveEmptyEntries);
-        var tb = b.Split(TokenSeparators, StringSplitOptions.RemoveEmptyEntries);
+        var ta = Tokens(a);
+        var tb = Tokens(b);
         if (ta.Length != tb.Length)
         {
             return false;

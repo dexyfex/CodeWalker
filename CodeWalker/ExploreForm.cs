@@ -95,7 +95,7 @@ namespace CodeWalker
             Theme = null;
             var version = VisualStudioToolStripExtender.VsVersion.Vs2015;
 
-            switch (themestr)
+            switch (FormTheme.ResolveTheme(themestr, "Windows"))
             {
                 default:
                 case "Windows":
@@ -119,6 +119,14 @@ namespace CodeWalker
                     Theme = new VS2015DarkTheme();
                     ViewThemeDarkMenu.Checked = true;
                     break;
+            }
+            if (themestr == FormTheme.SystemThemeName)
+            {
+                foreach (ToolStripMenuItem menu in ViewThemeMenu.DropDownItems)
+                {
+                    menu.Checked = false;
+                }
+                ViewThemeSystemMenu.Checked = true;
             }
 
             if (changing)
@@ -4618,6 +4626,11 @@ namespace CodeWalker
         private void ViewDetailsMenu_Click(object sender, EventArgs e)
         {
             SetView(System.Windows.Forms.View.Details);
+        }
+
+        private void ViewThemeSystemMenu_Click(object sender, EventArgs e)
+        {
+            SetTheme(FormTheme.SystemThemeName);
         }
 
         private void ViewThemeWindowsMenu_Click(object sender, EventArgs e)

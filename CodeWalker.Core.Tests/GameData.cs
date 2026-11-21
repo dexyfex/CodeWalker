@@ -15,10 +15,11 @@ public sealed class GameData
 
     private GameData(TestSettings settings)
     {
-        GTA5Keys.LoadFromPath(settings.GtaPath, false, settings.GtaKey);
+        var gen9 = settings.IsEnhanced;
+        GTA5Keys.LoadFromPath(settings.GtaPath, gen9, gen9 ? null : settings.GtaKey);
 
         Rpf = new RpfManager { ExcludePaths = ["mods"] };
-        Rpf.Init(settings.GtaPath, false, _ => { }, _ => { });
+        Rpf.Init(settings.GtaPath, gen9, _ => { }, _ => { });
 
         entries = Rpf.AllRpfs
             .SelectMany(rpf => rpf.AllEntries ?? [])
@@ -35,9 +36,9 @@ public sealed class GameData
         {
             Assert.Skip("Set CODEWALKER_GTA_PATH (or GtaPath in testsettings.local.json) to run game-data tests.");
         }
-        if (!File.Exists(Path.Combine(path, "gta5.exe")))
+        if (!File.Exists(Path.Combine(path, "gta5.exe")) && !TestSettings.Current.IsEnhanced)
         {
-            Assert.Skip($"No gta5.exe found in '{path}'.");
+            Assert.Skip($"No gta5.exe or GTA5_Enhanced.exe found in '{path}'.");
         }
         return instance.Value;
     }

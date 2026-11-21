@@ -339,6 +339,15 @@ namespace CodeWalker
 
     public static class FormTheme
     {
+        /// <summary>The theme setting that follows Windows' app mode: Dark when it's dark, otherwise the window's usual light theme.</summary>
+        public const string SystemThemeName = "System";
+
+        public static string ResolveTheme(string theme, string lightTheme)
+        {
+            if (theme != SystemThemeName) return theme;
+            return (Application.SystemColorMode == SystemColorMode.Dark) ? "Dark" : lightTheme;
+        }
+
         public static void SetTheme(Control form, ThemeBase theme)
         {
             form.BackColor = SystemColors.Control;

@@ -36,6 +36,8 @@ public sealed class FormatRun
     public GameFormat Format { get; }
     public IReadOnlyList<FileResult> Files { get; }
     public bool HasBaseline { get; }
+    /// <summary>Why there's no baseline to compare with, when one is configured but can't be used.</summary>
+    public string? BaselineSkipReason { get; }
 
     public static FormatRun Get(string formatName)
     {
@@ -46,13 +48,19 @@ public sealed class FormatRun
     private FormatRun(GameData data, GameFormat format, TestSettings settings)
     {
         Format = format;
-        var baseline = LoadBaseline(settings.BaselineDir, format);
+        var baselineEdition = BaselineEdition(settings.BaselineDir);
+        var baseline = (baselineEdition == settings.Edition) ? LoadBaseline(settings.BaselineDir, format) : null;
         HasBaseline = baseline != null;
+        if ((baselineEdition != null) && (baselineEdition != settings.Edition))
+        {
+            BaselineSkipReason = $"The baseline is a snapshot of the {baselineEdition} edition, but the tests run on {settings.Edition}; record one with compare-versions.ps1.";
+        }
 
         string? snapshotDir = settings.SnapshotDir == null ? null : System.IO.Path.Combine(settings.SnapshotDir, format.Name);
         if (snapshotDir != null)
         {
             Directory.CreateDirectory(snapshotDir);
+            File.WriteAllText(System.IO.Path.Combine(settings.SnapshotDir!, "edition.txt"), settings.Edition);
         }
         var tsv = new StringBuilder("path\tsnapshot\texport\txml_round_trip\tsave_round_trip\n");
 
@@ -183,6 +191,14 @@ public sealed class FormatRun
         }
         var expected = File.ReadAllText(System.IO.Path.Combine(baselineDir, format.Name, record.SnapshotFile));
         return RoundTrip.DiffIgnoringOrder(expected, fingerprint);
+    }
+
+    // Snapshots from before Enhanced support have no edition.txt, and are all Legacy.
+    private static string? BaselineEdition(string? baselineDir)
+    {
+        if (baselineDir == null) return null;
+        var path = System.IO.Path.Combine(baselineDir, "edition.txt");
+        return File.Exists(path) ? File.ReadAllText(path).Trim() : "legacy";
     }
 
     private static Dictionary<string, BaselineRecord>? LoadBaseline(string? baselineDir, GameFormat format)

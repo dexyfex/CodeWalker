@@ -44,7 +44,7 @@ public class GameFileTests
         var run = FormatRun.Get(format);
         if (!run.HasBaseline)
         {
-            Assert.Skip("Set CODEWALKER_BASELINE_DIR to a snapshot from a known-good version to compare exports.");
+            Assert.Skip(run.BaselineSkipReason ?? "Set CODEWALKER_BASELINE_DIR to a snapshot from a known-good version to compare exports.");
         }
         Report(run, r => r.BaselineDiff, _ => false);
     }

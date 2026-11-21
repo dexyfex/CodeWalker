@@ -756,7 +756,7 @@ namespace CodeWalker.GameFiles
                 mapdata.DistantLODLightsSOA = new CDistantLODLight();
             }
 
-            if ((CBoxOccluders != null) && (CBoxOccluders.Length > 0))
+            if ((CBoxOccluders is not null) && (CBoxOccluders.Length > 0))
             {
                 mapdata.boxOccluders = mb.AddItemArrayPtr(MetaName.BoxOccluder, CBoxOccluders);
             }
@@ -764,7 +764,7 @@ namespace CodeWalker.GameFiles
             {
                 mapdata.boxOccluders = new Array_Structure();
             }
-            if ((OccludeModels != null) && (OccludeModels.Length > 0))
+            if ((OccludeModels is not null) && (OccludeModels.Length > 0))
             {
                 COccludeModels = new OccludeModel[OccludeModels.Length];
                 for (int i = 0; i < OccludeModels.Length; i++)
@@ -3469,13 +3469,15 @@ namespace CodeWalker.GameFiles
         public void BuildData()
         {
             //create Data from vertices and indices arrays
-            if (Vertices == null) return;
-            if (Indices == null) return;
-            var dlen = (Vertices.Length * 12) + (Indices.Length * 1);
+            if (Vertices is null)
+                return;
+            if (Indices is null)
+                return;
+            var dlen = Vertices.Length * 12 + Indices.Length * 1;
             var d = new byte[dlen];
-            var vbytes = MetaTypes.ConvertArrayToBytes(Vertices);
+            var vbytes = MetaTypes.ConvertArrayToBytesSpan(Vertices);
             var ibytes = Indices;
-            Buffer.BlockCopy(vbytes, 0, d, 0, vbytes.Length);
+            vbytes.CopyTo(d.AsSpan(0, vbytes.Length));
             Buffer.BlockCopy(ibytes, 0, d, vbytes.Length, ibytes.Length);
             Data = d;
             var min = new Vector3(float.MaxValue);

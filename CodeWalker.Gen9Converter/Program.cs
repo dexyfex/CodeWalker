@@ -16,6 +16,7 @@ namespace CodeWalker.Gen9Converter
         [STAThread]
         static void Main()
         {
+            Application.SetColorMode(SystemColorMode.System);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new ConvertAssetsForm());

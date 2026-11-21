@@ -2842,6 +2842,19 @@ namespace CodeWalker.GameFiles
 
         }
 
+        /// <summary>
+        /// Some Enhanced streams' last block is shorter than its channels' block counts say. Reads what's there and
+        /// zero-fills the rest, as reads used to before DataReader switched to ReadExactly.
+        /// </summary>
+        internal static byte[] ReadBytesOrZeros(DataReader r, int count)
+        {
+            var available = (int)Math.Clamp(r.Length - r.Position, 0, count);
+            if (available == count) return r.ReadBytes(count);
+            var data = new byte[count];
+            r.ReadBytes(available).CopyTo(data, 0);
+            return data;
+        }
+
         public void Read(DataReader r)
         {
             var ilist = new List<AwcStreamDataChannel>();
@@ -2859,7 +2872,7 @@ namespace CodeWalker.GameFiles
             }
 
             var padc = (0x800 - (r.Position % 0x800)) % 0x800;
-            var padb = r.ReadBytes((int)padc);
+            var padb = ReadBytesOrZeros(r, (int)padc);
 
             foreach (var channel in Channels)
             {
@@ -2961,7 +2974,7 @@ namespace CodeWalker.GameFiles
         public void ReadData(DataReader r)
         {
             var bcnt = BlockCount * 2048;
-            Data = r.ReadBytes(bcnt);
+            Data = AwcStreamDataBlock.ReadBytesOrZeros(r, bcnt);
         }
         public void WriteData(DataWriter w)
         {

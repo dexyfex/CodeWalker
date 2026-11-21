@@ -16,6 +16,7 @@ namespace CodeWalker.Vehicles
         {
             //Process.Start("CodeWalker.exe", "vehicles");
 
+            Application.SetColorMode(SystemColorMode.System);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new VehicleForm());

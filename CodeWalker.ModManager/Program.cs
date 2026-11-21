@@ -14,6 +14,7 @@ namespace CodeWalker.ModManager
         [STAThread]
         static void Main()
         {
+            Application.SetColorMode(SystemColorMode.System);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new ModManagerForm());

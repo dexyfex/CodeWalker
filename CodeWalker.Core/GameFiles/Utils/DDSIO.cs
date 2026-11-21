@@ -246,8 +246,6 @@ namespace CodeWalker.Utils
                             {
                                 if (index >= nimages)
                                     throw new Exception("Tried to write mip out of range");
-                                if (images[index].height == 0 || images[index].width == 0)
-                                    continue;
                                 if (images[index].rowPitch <= 0)
                                     throw new Exception("Invalid row pitch.");
                                 if (images[index].slicePitch <= 0)
@@ -546,8 +544,8 @@ namespace CodeWalker.Utils
             int add = 0;
             for (int i = 0; i < img.MipMapLevels; i++)
             {
-                images[i].width = img.Width / div;
-                images[i].height = img.Height / div;
+                images[i].width = Math.Max(1, img.Width / div); //mip sizes never go below 1, eg a 128x256 texture's 9th mip is 1x1
+                images[i].height = Math.Max(1, img.Height / div);
                 images[i].format = format; //(DXGI_FORMAT)img.Format;
                 images[i].pixels = buf + add;
 

@@ -66,6 +66,7 @@
             this.ViewProjectExplorerMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
             this.ViewThemeMenu = new System.Windows.Forms.ToolStripMenuItem();
+            this.ViewThemeSystemMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewThemeBlueMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewThemeLightMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewThemeDarkMenu = new System.Windows.Forms.ToolStripMenuItem();
@@ -520,6 +521,7 @@
             // ViewThemeMenu
             // 
             this.ViewThemeMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.ViewThemeSystemMenu,
             this.ViewThemeBlueMenu,
             this.ViewThemeLightMenu,
             this.ViewThemeDarkMenu});
@@ -527,10 +529,17 @@
             this.ViewThemeMenu.Size = new System.Drawing.Size(157, 22);
             this.ViewThemeMenu.Text = "Theme";
             // 
+            // ViewThemeSystemMenu
+            // 
+            this.ViewThemeSystemMenu.Checked = true;
+            this.ViewThemeSystemMenu.CheckState = System.Windows.Forms.CheckState.Checked;
+            this.ViewThemeSystemMenu.Name = "ViewThemeSystemMenu";
+            this.ViewThemeSystemMenu.Size = new System.Drawing.Size(101, 22);
+            this.ViewThemeSystemMenu.Text = "System";
+            this.ViewThemeSystemMenu.Click += new System.EventHandler(this.ViewThemeSystemMenu_Click);
+            // 
             // ViewThemeBlueMenu
             // 
-            this.ViewThemeBlueMenu.Checked = true;
-            this.ViewThemeBlueMenu.CheckState = System.Windows.Forms.CheckState.Checked;
             this.ViewThemeBlueMenu.Name = "ViewThemeBlueMenu";
             this.ViewThemeBlueMenu.Size = new System.Drawing.Size(101, 22);
             this.ViewThemeBlueMenu.Text = "Blue";
@@ -1748,6 +1757,7 @@
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeBlueMenu;
+        private System.Windows.Forms.ToolStripMenuItem ViewThemeSystemMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeLightMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeDarkMenu;
         private WeifenLuo.WinFormsUI.Docking.VisualStudioToolStripExtender VSExtender;

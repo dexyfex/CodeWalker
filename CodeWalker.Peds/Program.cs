@@ -18,6 +18,7 @@ namespace CodeWalker.Peds
         {
             //Process.Start("CodeWalker.exe", "peds");
 
+            Application.SetColorMode(SystemColorMode.System);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new PedsForm());

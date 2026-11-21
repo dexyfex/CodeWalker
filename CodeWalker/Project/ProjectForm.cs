@@ -219,7 +219,7 @@ namespace CodeWalker.Project
 
             Theme = null;
 
-            switch (themestr)
+            switch (FormTheme.ResolveTheme(themestr, "Blue"))
             {
                 default:
                 case "Blue":
@@ -234,6 +234,14 @@ namespace CodeWalker.Project
                     Theme = new VS2015DarkTheme();
                     ViewThemeDarkMenu.Checked = true;
                     break;
+            }
+            if (themestr == FormTheme.SystemThemeName)
+            {
+                foreach (ToolStripMenuItem menu in ViewThemeMenu.DropDownItems)
+                {
+                    menu.Checked = false;
+                }
+                ViewThemeSystemMenu.Checked = true;
             }
 
             if (changing)
@@ -9547,6 +9555,10 @@ namespace CodeWalker.Project
         private void ViewProjectExplorerMenu_Click(object sender, EventArgs e)
         {
             ShowProjectExplorer();
+        }
+        private void ViewThemeSystemMenu_Click(object sender, EventArgs e)
+        {
+            SetTheme(FormTheme.SystemThemeName);
         }
         private void ViewThemeBlueMenu_Click(object sender, EventArgs e)
         {

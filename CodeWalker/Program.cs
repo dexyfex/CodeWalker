@@ -60,6 +60,7 @@ namespace CodeWalker
             EnsureJumpList();
 
             //Application.SetHighDpiMode(HighDpiMode.SystemAware);
+            Application.SetColorMode(SystemColorMode.System);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 

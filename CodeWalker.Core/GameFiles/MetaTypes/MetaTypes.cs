@@ -1447,9 +1447,18 @@ namespace CodeWalker.GameFiles
         }
         public static byte[] ConvertArrayToBytes<T>(params T[] items) where T : unmanaged
         {
-            if (items == null) return null;
+            if (items is null)
+                return null;
 
-            return MemoryMarshal.AsBytes(items.AsSpan()).ToArray();
+            return [.. ConvertArrayToBytesSpan(items)];
+        }
+
+        public static ReadOnlySpan<byte> ConvertArrayToBytesSpan<T>(ReadOnlySpan<T> items) where T : unmanaged
+        {
+            if (items.IsEmpty)
+                return [];
+
+            return MemoryMarshal.AsBytes(items);
         }
 
 

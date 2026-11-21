@@ -8,11 +8,20 @@ namespace CodeWalker.Core.Tests;
 /// </summary>
 public sealed class TestSettings
 {
-    /// <summary>GTA V install folder (CODEWALKER_GTA_PATH). Game-data tests are skipped when unset.</summary>
+    /// <summary>GTA V install folder (CODEWALKER_GTA_PATH), Legacy or Enhanced. Game-data tests are skipped when unset.</summary>
     public string? GtaPath { get; init; }
 
-    /// <summary>Base64 AES key, as stored in CodeWalker's settings (CODEWALKER_GTA_KEY). Optional; found from gta5.exe when unset.</summary>
+    /// <summary>
+    /// Base64 AES key of the Legacy install, as stored in CodeWalker's settings (CODEWALKER_GTA_KEY). Optional; found
+    /// from the exe when unset. Not used for Enhanced, so GtaPath can be switched to an Enhanced install on its own.
+    /// </summary>
     public string? GtaKey { get; init; }
+
+    /// <summary>Whether GtaPath is an Enhanced (gen9) install, as CodeWalker decides it: by GTA5_Enhanced.exe.</summary>
+    public bool IsEnhanced => (GtaPath != null) && File.Exists(Path.Combine(GtaPath, "GTA5_Enhanced.exe"));
+
+    /// <summary>"legacy" or "enhanced", recorded in snapshots so a baseline is only compared with the same edition.</summary>
+    public string Edition => IsEnhanced ? "enhanced" : "legacy";
 
     /// <summary>Files tested per format (CODEWALKER_SAMPLE). 0 tests every file.</summary>
     public int SampleSize { get; init; } = 20;
