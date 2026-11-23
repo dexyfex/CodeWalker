@@ -1450,7 +1450,7 @@ namespace CodeWalker.World
                             { }
                         }
 
-                        if (awc?.StreamDict != null)
+                        if (awc?.StreamDict is not null)
                         {
                             var chanhash = chansnd.FileName & 0x1FFFFFFF;
                             if (awc.StreamDict.TryGetValue(chanhash, out AwcStream chanstream))
@@ -1458,14 +1458,8 @@ namespace CodeWalker.World
                                 streaminfs.Add(chansnd);
                                 streamlist.Add(chanstream);
                             }
-                            else
-                            { }
                         }
-                        else
-                        { }
                     }
-                    else
-                    { }
                 }
 
                 var streams = streamlist.ToArray();

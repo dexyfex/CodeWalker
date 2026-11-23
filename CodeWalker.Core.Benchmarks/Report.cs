@@ -25,17 +25,18 @@ public static class Report
         return rows;
     }
 
-    public static void PrintStartup(Results r)
+    public static void PrintStartup(Results r, string? note = null)
     {
         var runs = r.Runs ?? [];
         Console.WriteLine($"\nStartup, median of {runs.Count} runs (each in a fresh process):\n");
-        Console.WriteLine($"{"Stage",-24} {"Time",10} {"Allocated",12} {"Gen2 GCs",9}");
+        if (note != null) Console.WriteLine(note + "\n");
+        Console.WriteLine($"{"Stage",-28} {"Time",10} {"Allocated",12} {"Gen2 GCs",9}");
         foreach (var (name, ms, mb) in StageMedians(r))
         {
             var gen2 = name == "Total" ? runs.Select(x => (double)x.Stages.Sum(s => s.Gen2)) : runs.Select(x => (double)x.Stages.Where(s => s.Name == name).Sum(s => s.Gen2));
-            Console.WriteLine($"{name,-24} {ms,7:F0} ms {mb,9:F0} MB {Median(gen2),9:F0}");
+            Console.WriteLine($"{name,-28} {ms,7:F0} ms {mb,9:F0} MB {Median(gen2),9:F0}");
         }
-        Console.WriteLine($"{"Peak working set",-24} {Median(runs.Select(x => x.PeakWorkingSetMB)),7:F0} MB");
+        Console.WriteLine($"{"Peak working set",-28} {Median(runs.Select(x => x.PeakWorkingSetMB)),7:F0} MB");
     }
 
     public static void Compare(Results baseline, Results current)
@@ -46,15 +47,15 @@ public static class Report
         {
             var b = StageMedians(baseline).ToDictionary(x => x.Name);
             var c = StageMedians(current);
-            Console.WriteLine($"{"Stage",-24} {"Baseline",10} {"Current",10} {"Change",8}   {"Alloc base",11} {"Alloc now",10} {"Change",8}");
+            Console.WriteLine($"{"Stage",-28} {"Baseline",10} {"Current",10} {"Change",8}   {"Alloc base",11} {"Alloc now",10} {"Change",8}");
             foreach (var row in c.Concat(b.Values.Where(x => c.All(y => y.Name != x.Name))))
             {
                 var bs = b.TryGetValue(row.Name, out var v) ? v : (row.Name, double.NaN, double.NaN);
                 var cs = c.Any(x => x.Name == row.Name) ? row : (row.Name, double.NaN, double.NaN);
-                Console.WriteLine($"{row.Name,-24} {bs.Item2,7:F0} ms {cs.Item2,7:F0} ms {Change(bs.Item2, cs.Item2),8}   {bs.Item3,8:F0} MB {cs.Item3,7:F0} MB {Change(bs.Item3, cs.Item3),8}");
+                Console.WriteLine($"{row.Name,-28} {bs.Item2,7:F0} ms {cs.Item2,7:F0} ms {Change(bs.Item2, cs.Item2),8}   {bs.Item3,8:F0} MB {cs.Item3,7:F0} MB {Change(bs.Item3, cs.Item3),8}");
             }
             double peak(Results r) => Median((r.Runs ?? []).Select(x => x.PeakWorkingSetMB));
-            Console.WriteLine($"{"Peak working set",-24} {peak(baseline),7:F0} MB {peak(current),7:F0} MB {Change(peak(baseline), peak(current)),8}");
+            Console.WriteLine($"{"Peak working set",-28} {peak(baseline),7:F0} MB {peak(current),7:F0} MB {Change(peak(baseline), peak(current)),8}");
         }
         else
         {

@@ -127,6 +127,24 @@ namespace CodeWalker.Rendering
             waterquads.Clear();
         }
 
+        /// <summary>
+        /// Unloads everything from the GPU. Must be called from the render thread.
+        /// </summary>
+        public void UnloadAll()
+        {
+            lock (updateSyncRoot) //keep the content thread out while the lookups are cleared
+            {
+                renderables.Clear();
+                textures.Clear();
+                boundcomps.Clear();
+                instbatches.Clear();
+                lodlights.Clear();
+                distlodlights.Clear();
+                pathbatches.Clear();
+                waterquads.Clear();
+            }
+        }
+
         public EventWaitHandle[] waitHandles => [renderables.waitHandle, textures.waitHandle, boundcomps.waitHandle, instbatches.waitHandle, lodlights.waitHandle, distlodlights.waitHandle, pathbatches.waitHandle, waterquads.waitHandle];
         public bool ContentThreadProc()
         {
@@ -316,15 +334,24 @@ namespace CodeWalker.Rendering
         public void Clear()
         {
             itemsToLoad = new ConcurrentQueue<TVal>();
-            foreach (TVal rnd in loadeditems)
+            keysToInvalidate = new ConcurrentQueue<TKey>();
+
+            //items can be loaded without being in loadeditems (pending unload, or reloaded by an invalidate), so gather them all.
+            var items = new HashSet<TVal>(loadeditems);
+            items.UnionWith(cacheitems.Values);
+            while (itemsToUnload.TryDequeue(out var pending))
             {
-                rnd.Unload();
+                items.Add(pending);
             }
+            foreach (TVal rnd in items)
+            {
+                if (rnd.IsLoaded) rnd.Unload();
+                rnd.LoadQueued = false;
+            }
+
             loadeditems.Clear();
             cacheitems.Clear();
-            itemsToUnload = new ConcurrentQueue<TVal>();
-            keysToInvalidate = new ConcurrentQueue<TKey>();
-            CacheUse = 0;
+            Interlocked.Exchange(ref CacheUse, 0);
         }
 
 

@@ -459,18 +459,16 @@ namespace CodeWalker
         }
         private void LogError(string text)
         {
+            Trace.TraceError(text); // for the console this only queues the line; its logging thread does the rest
             try
             {
                 if (InvokeRequired)
                 {
-                    Invoke(new Action(() => { LogError(text); }));
+                    BeginInvoke(new Action(() => ConsoleTextBox.AppendText(text + "\r\n")));
                 }
                 else
                 {
-                    //TODO: error logging..
                     ConsoleTextBox.AppendText(text + "\r\n");
-                    //StatusLabel.Text = text;
-                    //MessageBox.Show(text);
                 }
             }
             catch { }

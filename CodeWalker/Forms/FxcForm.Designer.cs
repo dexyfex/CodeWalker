@@ -38,7 +38,7 @@
             this.ShaderPanel = new System.Windows.Forms.Panel();
             this.ShadersListView = new System.Windows.Forms.ListView();
             this.ShadersNameColumn = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
-            this.ShaderTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.ShaderTextBox = new CodeWalker.Utils.CodeTextBox();
             this.statusStrip1 = new System.Windows.Forms.StatusStrip();
             this.StatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.TechniquesTabPage = new System.Windows.Forms.TabPage();
@@ -46,7 +46,7 @@
             this.TechniquesListView = new System.Windows.Forms.ListView();
             this.TechniquesNameColumn = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.TechniquePanel = new System.Windows.Forms.Panel();
-            this.TechniqueTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.TechniqueTextBox = new CodeWalker.Utils.CodeTextBox();
             this.MainTabControl.SuspendLayout();
             this.ShadersTabPage.SuspendLayout();
             this.DetailsTabPage.SuspendLayout();
@@ -55,7 +55,6 @@
             this.splitContainer1.Panel2.SuspendLayout();
             this.splitContainer1.SuspendLayout();
             this.ShaderPanel.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.ShaderTextBox)).BeginInit();
             this.statusStrip1.SuspendLayout();
             this.TechniquesTabPage.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer2)).BeginInit();
@@ -63,7 +62,6 @@
             this.splitContainer2.Panel2.SuspendLayout();
             this.splitContainer2.SuspendLayout();
             this.TechniquePanel.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.TechniqueTextBox)).BeginInit();
             this.SuspendLayout();
             // 
             // MainTabControl
@@ -165,42 +163,10 @@
             this.ShaderTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.ShaderTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.ShaderTextBox.AutoIndentChars = false;
-            this.ShaderTextBox.AutoIndentCharsPatterns = "";
-            this.ShaderTextBox.AutoIndentExistingLines = false;
-            this.ShaderTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.ShaderTextBox.BackBrush = null;
-            this.ShaderTextBox.CharHeight = 14;
-            this.ShaderTextBox.CharWidth = 8;
-            this.ShaderTextBox.CommentPrefix = null;
-            this.ShaderTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.ShaderTextBox.DelayedEventsInterval = 10;
-            this.ShaderTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
-            this.ShaderTextBox.IsReplaceMode = false;
-            this.ShaderTextBox.Language = FastColoredTextBoxNS.Language.CSharp;
-            this.ShaderTextBox.LeftBracket = '<';
-            this.ShaderTextBox.LeftBracket2 = '(';
             this.ShaderTextBox.Location = new System.Drawing.Point(3, 0);
             this.ShaderTextBox.Name = "ShaderTextBox";
-            this.ShaderTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.ShaderTextBox.RightBracket = '>';
-            this.ShaderTextBox.RightBracket2 = ')';
-            this.ShaderTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.ShaderTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("ShaderTextBox.ServiceColors")));
             this.ShaderTextBox.Size = new System.Drawing.Size(523, 448);
             this.ShaderTextBox.TabIndex = 1;
-            this.ShaderTextBox.Zoom = 100;
             // 
             // statusStrip1
             // 
@@ -286,42 +252,10 @@
             this.TechniqueTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.TechniqueTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.TechniqueTextBox.AutoIndentChars = false;
-            this.TechniqueTextBox.AutoIndentCharsPatterns = "\n^\\s*[\\w\\.]+(\\s\\w+)?\\s*(?<range>=)\\s*(?<range>[^;]+);\n^\\s*(case|default)\\s*[^:]*(" +
-    "?<range>:)\\s*(?<range>[^;]+);\n";
-            this.TechniqueTextBox.AutoIndentExistingLines = false;
-            this.TechniqueTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.TechniqueTextBox.BackBrush = null;
-            this.TechniqueTextBox.CharHeight = 14;
-            this.TechniqueTextBox.CharWidth = 8;
-            this.TechniqueTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.TechniqueTextBox.DelayedEventsInterval = 10;
-            this.TechniqueTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
-            this.TechniqueTextBox.IsReplaceMode = false;
-            this.TechniqueTextBox.Language = FastColoredTextBoxNS.Language.CSharp;
-            this.TechniqueTextBox.LeftBracket = '(';
-            this.TechniqueTextBox.LeftBracket2 = '{';
             this.TechniqueTextBox.Location = new System.Drawing.Point(3, 0);
             this.TechniqueTextBox.Name = "TechniqueTextBox";
-            this.TechniqueTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.TechniqueTextBox.RightBracket = ')';
-            this.TechniqueTextBox.RightBracket2 = '}';
-            this.TechniqueTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.TechniqueTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("TechniqueTextBox.ServiceColors")));
             this.TechniqueTextBox.Size = new System.Drawing.Size(523, 448);
             this.TechniqueTextBox.TabIndex = 1;
-            this.TechniqueTextBox.Zoom = 100;
             // 
             // FxcForm
             // 
@@ -341,7 +275,6 @@
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer1)).EndInit();
             this.splitContainer1.ResumeLayout(false);
             this.ShaderPanel.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)(this.ShaderTextBox)).EndInit();
             this.statusStrip1.ResumeLayout(false);
             this.statusStrip1.PerformLayout();
             this.TechniquesTabPage.ResumeLayout(false);
@@ -350,7 +283,6 @@
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer2)).EndInit();
             this.splitContainer2.ResumeLayout(false);
             this.TechniquePanel.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)(this.TechniqueTextBox)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -366,7 +298,7 @@
         private System.Windows.Forms.Panel ShaderPanel;
         private System.Windows.Forms.ListView ShadersListView;
         private System.Windows.Forms.ColumnHeader ShadersNameColumn;
-        private FastColoredTextBoxNS.FastColoredTextBox ShaderTextBox;
+        private CodeWalker.Utils.CodeTextBox ShaderTextBox;
         private System.Windows.Forms.StatusStrip statusStrip1;
         private System.Windows.Forms.ToolStripStatusLabel StatusLabel;
         private System.Windows.Forms.TabPage TechniquesTabPage;
@@ -374,6 +306,6 @@
         private System.Windows.Forms.ListView TechniquesListView;
         private System.Windows.Forms.ColumnHeader TechniquesNameColumn;
         private System.Windows.Forms.Panel TechniquePanel;
-        private FastColoredTextBoxNS.FastColoredTextBox TechniqueTextBox;
+        private CodeWalker.Utils.CodeTextBox TechniqueTextBox;
     }
 }

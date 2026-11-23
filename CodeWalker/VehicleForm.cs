@@ -411,18 +411,16 @@ namespace CodeWalker
         }
         private void LogError(string text)
         {
+            Trace.TraceError(text); // for the console this only queues the line; its logging thread does the rest
             try
             {
                 if (InvokeRequired)
                 {
-                    Invoke(new Action(() => { LogError(text); }));
+                    BeginInvoke(new Action(() => ConsoleTextBox.AppendText(text + "\r\n")));
                 }
                 else
                 {
-                    //TODO: error logging..
                     ConsoleTextBox.AppendText(text + "\r\n");
-                    //StatusLabel.Text = text;
-                    //MessageBox.Show(text);
                 }
             }
             catch { }
@@ -647,9 +645,9 @@ namespace CodeWalker
                 if (fdrawable != null)
                 {
                     var plod1 = fdrawable.OwnerFragment?.PhysicsLODGroup?.PhysicsLOD1;
-                    if ((plod1 != null) && (plod1.Children?.data_items != null))
+                    if ((plod1 != null) && (plod1.Children?.DataItems != null))
                     {
-                        foreach (var child in plod1.Children.data_items)
+                        foreach (var child in plod1.Children.DataItems)
                         {
                             var cdrwbl = child.Drawable1;
                             if ((cdrwbl != null) && (cdrwbl.AllModels?.Length > 0))
@@ -665,10 +663,10 @@ namespace CodeWalker
                         }
                     }
 
-                    var fdarr = fdrawable.OwnerFragment?.DrawableArray?.data_items;
+                    var fdarr = fdrawable.OwnerFragment?.DrawableArray?.DataItems;
                     if (fdarr != null)
                     {
-                        var fdnames = fdrawable.OwnerFragment?.DrawableArrayNames?.data_items;
+                        var fdnames = fdrawable.OwnerFragment?.DrawableArrayNames?.DataItems;
                         for (int i = 0; i < fdarr.Length; i++)
                         {
                             var arrd = fdarr[i];

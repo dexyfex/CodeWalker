@@ -31,10 +31,9 @@
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(EditProjectManifestPanel));
             this.ProjectManifestGenerateButton = new System.Windows.Forms.Button();
-            this.ProjectManifestTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.ProjectManifestTextBox = new CodeWalker.Utils.CodeTextBox();
             this.SaveManifestButton = new System.Windows.Forms.Button();
             this.SaveFileDialog = new System.Windows.Forms.SaveFileDialog();
-            ((System.ComponentModel.ISupportInitialize)(this.ProjectManifestTextBox)).BeginInit();
             this.SuspendLayout();
             // 
             // ProjectManifestGenerateButton
@@ -52,40 +51,12 @@
             this.ProjectManifestTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.ProjectManifestTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.ProjectManifestTextBox.AutoIndentCharsPatterns = "";
-            this.ProjectManifestTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.ProjectManifestTextBox.BackBrush = null;
-            this.ProjectManifestTextBox.CharHeight = 14;
-            this.ProjectManifestTextBox.CharWidth = 8;
-            this.ProjectManifestTextBox.CommentPrefix = null;
-            this.ProjectManifestTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.ProjectManifestTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
             this.ProjectManifestTextBox.Font = new System.Drawing.Font("Courier New", 9.75F);
-            this.ProjectManifestTextBox.IsReplaceMode = false;
-            this.ProjectManifestTextBox.Language = FastColoredTextBoxNS.Language.XML;
-            this.ProjectManifestTextBox.LeftBracket = '<';
-            this.ProjectManifestTextBox.LeftBracket2 = '(';
+            this.ProjectManifestTextBox.Xml = true;
             this.ProjectManifestTextBox.Location = new System.Drawing.Point(0, 31);
             this.ProjectManifestTextBox.Name = "ProjectManifestTextBox";
-            this.ProjectManifestTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.ProjectManifestTextBox.RightBracket = '>';
-            this.ProjectManifestTextBox.RightBracket2 = ')';
-            this.ProjectManifestTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.ProjectManifestTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("ProjectManifestTextBox.ServiceColors")));
             this.ProjectManifestTextBox.Size = new System.Drawing.Size(605, 420);
             this.ProjectManifestTextBox.TabIndex = 3;
-            this.ProjectManifestTextBox.Zoom = 100;
             // 
             // SaveManifestButton
             // 
@@ -113,14 +84,13 @@
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "EditProjectManifestPanel";
             this.Text = "_manifest.ymf";
-            ((System.ComponentModel.ISupportInitialize)(this.ProjectManifestTextBox)).EndInit();
             this.ResumeLayout(false);
 
         }
 
         #endregion
         private System.Windows.Forms.Button ProjectManifestGenerateButton;
-        private FastColoredTextBoxNS.FastColoredTextBox ProjectManifestTextBox;
+        private CodeWalker.Utils.CodeTextBox ProjectManifestTextBox;
         private System.Windows.Forms.Button SaveManifestButton;
         private System.Windows.Forms.SaveFileDialog SaveFileDialog;
     }

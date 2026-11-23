@@ -30,7 +30,7 @@
         {
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(XmlForm));
-            this.XmlTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.XmlTextBox = new CodeWalker.Utils.CodeTextBox();
             this.MainStatusStrip = new System.Windows.Forms.StatusStrip();
             this.StatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.MainMenu = new System.Windows.Forms.MenuStrip();
@@ -49,7 +49,6 @@
             this.SaveButton = new System.Windows.Forms.ToolStripSplitButton();
             this.OpenFileDialog = new System.Windows.Forms.OpenFileDialog();
             this.SaveFileDialog = new System.Windows.Forms.SaveFileDialog();
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).BeginInit();
             this.MainStatusStrip.SuspendLayout();
             this.MainMenu.SuspendLayout();
             this.MainToolbar.SuspendLayout();
@@ -60,44 +59,12 @@
             this.XmlTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.XmlTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.XmlTextBox.AutoIndentChars = false;
-            this.XmlTextBox.AutoIndentCharsPatterns = "";
-            this.XmlTextBox.AutoIndentExistingLines = false;
-            this.XmlTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.XmlTextBox.BackBrush = null;
-            this.XmlTextBox.CharHeight = 14;
-            this.XmlTextBox.CharWidth = 8;
-            this.XmlTextBox.CommentPrefix = null;
-            this.XmlTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.XmlTextBox.DelayedEventsInterval = 1;
-            this.XmlTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
-            this.XmlTextBox.IsReplaceMode = false;
-            this.XmlTextBox.Language = FastColoredTextBoxNS.Language.XML;
-            this.XmlTextBox.LeftBracket = '<';
-            this.XmlTextBox.LeftBracket2 = '(';
+            this.XmlTextBox.Xml = true;
             this.XmlTextBox.Location = new System.Drawing.Point(0, 52);
             this.XmlTextBox.Name = "XmlTextBox";
-            this.XmlTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.XmlTextBox.RightBracket = '>';
-            this.XmlTextBox.RightBracket2 = ')';
-            this.XmlTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.XmlTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("XmlTextBox.ServiceColors")));
             this.XmlTextBox.Size = new System.Drawing.Size(834, 482);
             this.XmlTextBox.TabIndex = 0;
-            this.XmlTextBox.Zoom = 100;
-            this.XmlTextBox.TextChanged += new System.EventHandler<FastColoredTextBoxNS.TextChangedEventArgs>(this.XmlTextBox_TextChanged);
-            this.XmlTextBox.VisibleRangeChangedDelayed += new System.EventHandler(this.XmlTextBox_VisibleRangeChangedDelayed);
+            this.XmlTextBox.TextChanged += new System.EventHandler(this.XmlTextBox_TextChanged);
             // 
             // MainStatusStrip
             // 
@@ -260,7 +227,6 @@
             this.Name = "XmlForm";
             this.Text = "XML Editor - CodeWalker by dexyfex";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.XmlForm_FormClosing);
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).EndInit();
             this.MainStatusStrip.ResumeLayout(false);
             this.MainStatusStrip.PerformLayout();
             this.MainMenu.ResumeLayout(false);
@@ -274,7 +240,7 @@
 
         #endregion
 
-        private FastColoredTextBoxNS.FastColoredTextBox XmlTextBox;
+        private CodeWalker.Utils.CodeTextBox XmlTextBox;
         private System.Windows.Forms.StatusStrip MainStatusStrip;
         private System.Windows.Forms.ToolStripStatusLabel StatusLabel;
         private System.Windows.Forms.MenuStrip MainMenu;

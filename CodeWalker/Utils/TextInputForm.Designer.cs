@@ -30,11 +30,10 @@
         {
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(TextInputForm));
-            this.MainTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.MainTextBox = new CodeWalker.Utils.CodeTextBox();
             this.OkButton = new System.Windows.Forms.Button();
             this.CancelThisButton = new System.Windows.Forms.Button();
             this.PromptLabel = new System.Windows.Forms.Label();
-            ((System.ComponentModel.ISupportInitialize)(this.MainTextBox)).BeginInit();
             this.SuspendLayout();
             // 
             // MainTextBox
@@ -42,33 +41,11 @@
             this.MainTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.MainTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.MainTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.MainTextBox.BackBrush = null;
-            this.MainTextBox.CharHeight = 14;
-            this.MainTextBox.CharWidth = 8;
-            this.MainTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.MainTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
-            this.MainTextBox.IsReplaceMode = false;
             this.MainTextBox.Location = new System.Drawing.Point(1, 36);
             this.MainTextBox.Name = "MainTextBox";
-            this.MainTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.MainTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.MainTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("MainTextBox.ServiceColors")));
             this.MainTextBox.Size = new System.Drawing.Size(658, 317);
             this.MainTextBox.TabIndex = 0;
-            this.MainTextBox.Zoom = 100;
-            this.MainTextBox.TextChanged += new System.EventHandler<FastColoredTextBoxNS.TextChangedEventArgs>(this.MainTextBox_TextChanged);
+            this.MainTextBox.TextChanged += new System.EventHandler(this.MainTextBox_TextChanged);
             // 
             // OkButton
             // 
@@ -115,14 +92,13 @@
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "TextInputForm";
             this.Text = "Text Input - CodeWalker by dexyfex";
-            ((System.ComponentModel.ISupportInitialize)(this.MainTextBox)).EndInit();
             this.ResumeLayout(false);
 
         }
 
         #endregion
 
-        private FastColoredTextBoxNS.FastColoredTextBox MainTextBox;
+        private CodeWalker.Utils.CodeTextBox MainTextBox;
         private System.Windows.Forms.Button OkButton;
         private System.Windows.Forms.Button CancelThisButton;
         private System.Windows.Forms.Label PromptLabel;

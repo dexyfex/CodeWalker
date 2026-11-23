@@ -7,119 +7,116 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml;
 
-namespace CodeWalker.GameFiles
+namespace CodeWalker.GameFiles;
+
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class YedFile : GameFile, PackedFile
 {
-    [TypeConverter(typeof(ExpandableObjectConverter))]
-    public sealed class YedFile : GameFile, PackedFile
+    public ExpressionDictionary ExpressionDictionary { get; set; }
+
+    public string LoadException { get; set; }
+
+
+    public Dictionary<MetaHash, Expression> ExprMap { get; set; }
+
+
+
+    public YedFile() : base(null, GameFileType.Yed)
     {
-        public ExpressionDictionary ExpressionDictionary { get; set; }
+    }
+    public YedFile(RpfFileEntry entry) : base(entry, GameFileType.Yed)
+    {
+    }
 
-        public string LoadException { get; set; }
+    public void Load(byte[] data, RpfFileEntry entry)
+    {
+        Name = entry.Name;
+        RpfFileEntry = entry;
+        //Hash = entry.ShortNameHash;
 
 
-        public Dictionary<MetaHash, Expression> ExprMap { get; set; }
-
-
-
-        public YedFile() : base(null, GameFileType.Yed)
+        RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
+        if (resentry == null)
         {
-        }
-        public YedFile(RpfFileEntry entry) : base(entry, GameFileType.Yed)
-        {
-        }
-
-        public void Load(byte[] data, RpfFileEntry entry)
-        {
-            Name = entry.Name;
-            RpfFileEntry = entry;
-            //Hash = entry.ShortNameHash;
-
-
-            RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
-            if (resentry == null)
-            {
-                throw new Exception("File entry wasn't a resource! (is it binary data?)");
-            }
-
-            ResourceDataReader rd = null;
-            try
-            {
-                rd = new ResourceDataReader(resentry, data);
-            }
-            catch (Exception ex)
-            {
-                //data = entry.File.DecompressBytes(data); //??
-                LoadException = ex.ToString();
-            }
-
-            ExpressionDictionary = rd?.ReadBlock<ExpressionDictionary>();
-
-
-            InitDictionaries();
+            throw new Exception("File entry wasn't a resource! (is it binary data?)");
         }
 
-        public byte[] Save()
+        ResourceDataReader rd = null;
+        try
         {
-            byte[] data = ResourceBuilder.Build(ExpressionDictionary, 25); //yed is type/version 25...
-
-            return data;
+            rd = new ResourceDataReader(resentry, data);
+        }
+        catch (Exception ex)
+        {
+            //data = entry.File.DecompressBytes(data); //??
+            LoadException = ex.ToString();
         }
 
+        ExpressionDictionary = rd?.ReadBlock<ExpressionDictionary>();
 
-        public void InitDictionaries()
-        {
-            ExprMap = ExpressionDictionary?.ExprMap ?? new Dictionary<MetaHash, Expression>();
 
-        }
+        InitDictionaries();
+    }
+
+    public byte[] Save()
+    {
+        byte[] data = ResourceBuilder.Build(ExpressionDictionary, 25); //yed is type/version 25...
+
+        return data;
     }
 
 
-    public sealed class YedXml : MetaXmlBase
+    public void InitDictionaries()
     {
-
-        public static string GetXml(YedFile yed, string outputFolder = "")
-        {
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine(XmlHeader);
-
-            if (yed?.ExpressionDictionary != null)
-            {
-                ExpressionDictionary.WriteXmlNode(yed.ExpressionDictionary, sb, 0);
-            }
-
-            return sb.ToString();
-        }
+        ExprMap = ExpressionDictionary?.ExprMap ?? new Dictionary<MetaHash, Expression>();
 
     }
+}
 
-    public sealed class XmlYed
+
+public sealed class YedXml : MetaXmlBase
+{
+
+    public static string GetXml(YedFile yed, string outputFolder = "")
     {
+        StringBuilder sb = new StringBuilder();
+        sb.AppendLine(XmlHeader);
 
-        public static YedFile GetYed(string xml, string inputFolder = "")
+        if (yed?.ExpressionDictionary != null)
         {
-            XmlDocument doc = new XmlDocument();
-            doc.LoadXml(xml);
-            return GetYed(doc, inputFolder);
+            ExpressionDictionary.WriteXmlNode(yed.ExpressionDictionary, sb, 0);
         }
 
-        public static YedFile GetYed(XmlDocument doc, string inputFolder = "")
-        {
-            YedFile r = new YedFile();
-
-            var node = doc.DocumentElement;
-            if (node != null)
-            {
-                r.ExpressionDictionary = ExpressionDictionary.ReadXmlNode(node);
-
-                r.InitDictionaries();
-            }
-
-            r.Name = Path.GetFileName(inputFolder);
-
-            return r;
-        }
-
+        return sb.ToString();
     }
 
+}
+
+public sealed class XmlYed
+{
+
+    public static YedFile GetYed(string xml, string inputFolder = "")
+    {
+        XmlDocument doc = new XmlDocument();
+        doc.LoadXml(xml);
+        return GetYed(doc, inputFolder);
+    }
+
+    public static YedFile GetYed(XmlDocument doc, string inputFolder = "")
+    {
+        YedFile r = new YedFile();
+
+        var node = doc.DocumentElement;
+        if (node != null)
+        {
+            r.ExpressionDictionary = ExpressionDictionary.ReadXmlNode(node);
+
+            r.InitDictionaries();
+        }
+
+        r.Name = Path.GetFileName(inputFolder);
+
+        return r;
+    }
 
 }

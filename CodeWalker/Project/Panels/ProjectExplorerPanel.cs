@@ -523,7 +523,7 @@ namespace CodeWalker.Project.Panels
 
             if (b is BoundComposite bc)
             {
-                var children = bc.Children?.data_items;
+                var children = bc.Children?.DataItems;
                 if (children != null)
                 {
                     for (int i = 0; i < children.Length; i++)

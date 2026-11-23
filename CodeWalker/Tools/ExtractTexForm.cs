@@ -151,8 +151,8 @@ namespace CodeWalker.Tools
                                 if (ytd == null) throw new Exception("Couldn't load file.");
                                 if (ytd.TextureDict == null) throw new Exception("Couldn't load texture dictionary.");
                                 if (ytd.TextureDict.Textures == null) throw new Exception("Couldn't load texture dictionary texture array.");
-                                if (ytd.TextureDict.Textures.data_items == null) throw new Exception("Texture dictionary had no entries...");
-                                foreach (var tex in ytd.TextureDict.Textures.data_items)
+                                if (ytd.TextureDict.Textures.DataItems == null) throw new Exception("Texture dictionary had no entries...");
+                                foreach (var tex in ytd.TextureDict.Textures.DataItems)
                                 {
                                     SaveTexture(tex, entry, outputpath);
                                 }
@@ -166,9 +166,9 @@ namespace CodeWalker.Tools
                                 if (ydr.Drawable.ShaderGroup != null)
                                 {
                                     var ydrtd = ydr.Drawable.ShaderGroup.TextureDictionary;
-                                    if ((ydrtd != null) && (ydrtd.Textures != null) && (ydrtd.Textures.data_items != null))
+                                    if ((ydrtd != null) && (ydrtd.Textures != null) && (ydrtd.Textures.DataItems != null))
                                     {
-                                        foreach (var tex in ydrtd.Textures.data_items)
+                                        foreach (var tex in ydrtd.Textures.DataItems)
                                         {
                                             SaveTexture(tex, entry, outputpath);
                                         }
@@ -189,9 +189,9 @@ namespace CodeWalker.Tools
                                     if (drawable.ShaderGroup != null)
                                     {
                                         var ydrtd = drawable.ShaderGroup.TextureDictionary;
-                                        if ((ydrtd != null) && (ydrtd.Textures != null) && (ydrtd.Textures.data_items != null))
+                                        if ((ydrtd != null) && (ydrtd.Textures != null) && (ydrtd.Textures.DataItems != null))
                                         {
-                                            foreach (var tex in ydrtd.Textures.data_items)
+                                            foreach (var tex in ydrtd.Textures.DataItems)
                                             {
                                                 SaveTexture(tex, entry, outputpath);
                                             }
@@ -210,9 +210,9 @@ namespace CodeWalker.Tools
                                     if (yft.Fragment.Drawable.ShaderGroup != null)
                                     {
                                         var ydrtd = yft.Fragment.Drawable.ShaderGroup.TextureDictionary;
-                                        if ((ydrtd != null) && (ydrtd.Textures != null) && (ydrtd.Textures.data_items != null))
+                                        if ((ydrtd != null) && (ydrtd.Textures != null) && (ydrtd.Textures.DataItems != null))
                                         {
-                                            foreach (var tex in ydrtd.Textures.data_items)
+                                            foreach (var tex in ydrtd.Textures.DataItems)
                                             {
                                                 SaveTexture(tex, entry, outputpath);
                                             }

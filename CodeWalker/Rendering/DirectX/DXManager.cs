@@ -294,9 +294,12 @@ namespace CodeWalker.Rendering
         }
 
         private bool active = false;
+        private const double InactiveReleaseSeconds = 12.0; //how long to be inactive before freeing GPU and CPU caches
         private async void RenderLoop()
         {
             Trace.TraceInformation("Starting renderer");
+            var inactiveSince = DateTime.UtcNow;
+            var memoryReleased = false;
             while (Running)
             {
                 while (Resizing)
@@ -307,15 +310,24 @@ namespace CodeWalker.Rendering
                 {
                     if (active)
                     {
-                        _ = Task.Delay(12000).ContinueWith((t) =>
-                        {
-                            if (active || Rendering)
-                                return;
-                            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
-                            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
-                        });
                         dxform.Renderer.ClearRenderCache();
                         active = false;
+                        inactiveSince = DateTime.UtcNow;
+                        memoryReleased = false;
+                    }
+                    if (!memoryReleased && (DateTime.UtcNow - inactiveSince).TotalSeconds > InactiveReleaseSeconds)
+                    {
+                        memoryReleased = ReleaseGraphicsMemory();
+                        if (memoryReleased)
+                        {
+                            _ = Task.Run(() =>
+                            {
+                                if (active || Rendering)
+                                    return;
+                                GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+                                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
+                            });
+                        }
                     }
                     dxform.Renderer.waitHandles.First().Set();
                     GameFileCache.Instance.BeginFrame();
@@ -394,6 +406,22 @@ namespace CodeWalker.Rendering
             }
         }
 
+
+        private bool ReleaseGraphicsMemory()
+        {
+            if (!Monitor.TryEnter(syncroot, 50)) return false; //try again next loop
+            try
+            {
+                dxform.Renderer.UnloadGraphicsMemory();
+                context.Flush(); //D3D11 defers destruction of released resources until the context is flushed
+                Trace.TraceInformation("Released GPU cache while inactive");
+                return true;
+            }
+            finally
+            {
+                Monitor.Exit(syncroot);
+            }
+        }
 
         public void ClearRenderTarget(DeviceContext ctx)
         {

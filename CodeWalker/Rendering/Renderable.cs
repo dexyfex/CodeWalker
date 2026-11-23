@@ -562,7 +562,7 @@ namespace CodeWalker.Rendering
             { return; }
             if (anim.BoneIds?.data_items == null)
             { return; }
-            if (anim.Sequences?.data_items == null)
+            if (anim.Sequences?.DataItems == null)
             { return; }
 
             bool interpolate = true; //how to know? eg. cs4_14_hickbar_anim shouldn't
@@ -697,7 +697,7 @@ namespace CodeWalker.Rendering
             { return; }
             if (anim.BoneIds?.data_items == null)
             { return; }
-            if (anim.Sequences?.data_items == null)
+            if (anim.Sequences?.DataItems == null)
             { return; }
 
             bool interpolate = true; //how to know? eg. cs4_14_hickbar_anim shouldn't
@@ -1945,12 +1945,12 @@ namespace CodeWalker.Rendering
                 return;
             }
 
-            RenderableBoundGeometry[] geoms = new RenderableBoundGeometry[bound.Children.data_items.Length];
+            RenderableBoundGeometry[] geoms = new RenderableBoundGeometry[bound.Children.DataItems.Length];
             long dsize = 0;
-            for (int i = 0; i < bound.Children.data_items.Length; i++)
+            for (int i = 0; i < bound.Children.DataItems.Length; i++)
             {
                 var rgeom = new RenderableBoundGeometry(this);
-                var child = bound.Children.data_items[i];
+                var child = bound.Children.DataItems[i];
                 var xform = (child != null) ? child.Transform : Matrix.Identity;
                 if (child is BoundGeometry bgeom)
                 {

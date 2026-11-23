@@ -68,6 +68,8 @@
             this.ViewDetailsMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator11 = new System.Windows.Forms.ToolStripSeparator();
             this.ViewThemeMenu = new System.Windows.Forms.ToolStripMenuItem();
+            this.ViewConsoleSeparator = new System.Windows.Forms.ToolStripSeparator();
+            this.ViewConsoleMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewThemeSystemMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewThemeWindowsMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewThemeBlueMenu = new System.Windows.Forms.ToolStripMenuItem();
@@ -432,7 +434,9 @@
             this.ViewListMenu,
             this.ViewDetailsMenu,
             this.toolStripSeparator11,
-            this.ViewThemeMenu});
+            this.ViewThemeMenu,
+            this.ViewConsoleSeparator,
+            this.ViewConsoleMenu});
             this.ViewMenu.Name = "ViewMenu";
             this.ViewMenu.Size = new System.Drawing.Size(44, 20);
             this.ViewMenu.Text = "View";
@@ -483,6 +487,18 @@
             this.ViewThemeMenu.Name = "ViewThemeMenu";
             this.ViewThemeMenu.Size = new System.Drawing.Size(134, 22);
             this.ViewThemeMenu.Text = "Theme";
+            // 
+            // ViewConsoleSeparator
+            // 
+            this.ViewConsoleSeparator.Name = "ViewConsoleSeparator";
+            this.ViewConsoleSeparator.Size = new System.Drawing.Size(131, 6);
+            // 
+            // ViewConsoleMenu
+            // 
+            this.ViewConsoleMenu.Name = "ViewConsoleMenu";
+            this.ViewConsoleMenu.Size = new System.Drawing.Size(134, 22);
+            this.ViewConsoleMenu.Text = "Console...";
+            this.ViewConsoleMenu.Click += new System.EventHandler(this.ViewConsoleMenu_Click);
             // 
             // ViewThemeSystemMenu
             // 
@@ -889,6 +905,7 @@
             this.MainTreeView.ShowNodeToolTips = true;
             this.MainTreeView.Size = new System.Drawing.Size(305, 513);
             this.MainTreeView.TabIndex = 0;
+            this.MainTreeView.BeforeExpand += new System.Windows.Forms.TreeViewCancelEventHandler(this.MainTreeView_BeforeExpand);
             this.MainTreeView.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(this.MainTreeView_AfterSelect);
             this.MainTreeView.MouseUp += new System.Windows.Forms.MouseEventHandler(this.MainTreeView_MouseUp);
             // 
@@ -1503,6 +1520,8 @@
         private System.Windows.Forms.ToolStripSeparator ListContextDefragmentSeparator;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator11;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeMenu;
+        private System.Windows.Forms.ToolStripSeparator ViewConsoleSeparator;
+        private System.Windows.Forms.ToolStripMenuItem ViewConsoleMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeBlueMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeLightMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeDarkMenu;

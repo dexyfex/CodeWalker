@@ -37,7 +37,7 @@ namespace CodeWalker.Tools
             this.DetailsTabPage = new System.Windows.Forms.TabPage();
             this.DetailsPropertyGrid = new CodeWalker.WinForms.PropertyGridFix();
             this.XmlTabPage = new System.Windows.Forms.TabPage();
-            this.XmlTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.XmlTextBox = new CodeWalker.Utils.CodeTextBox();
             this.NameComboBox = new System.Windows.Forms.ComboBox();
             this.TypeComboBox = new System.Windows.Forms.ComboBox();
             ((System.ComponentModel.ISupportInitialize)(this.MainSplitContainer)).BeginInit();
@@ -47,7 +47,6 @@ namespace CodeWalker.Tools
             this.PropertiesTabControl.SuspendLayout();
             this.DetailsTabPage.SuspendLayout();
             this.XmlTabPage.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).BeginInit();
             this.SuspendLayout();
             // 
             // MainSplitContainer
@@ -125,43 +124,12 @@ namespace CodeWalker.Tools
             // 
             // XmlTextBox
             // 
-            this.XmlTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.XmlTextBox.AutoIndentChars = false;
-            this.XmlTextBox.AutoIndentCharsPatterns = "";
-            this.XmlTextBox.AutoIndentExistingLines = false;
-            this.XmlTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.XmlTextBox.BackBrush = null;
-            this.XmlTextBox.CharHeight = 14;
-            this.XmlTextBox.CharWidth = 8;
-            this.XmlTextBox.CommentPrefix = null;
-            this.XmlTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.XmlTextBox.DelayedEventsInterval = 1;
-            this.XmlTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
             this.XmlTextBox.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.XmlTextBox.IsReplaceMode = false;
-            this.XmlTextBox.Language = FastColoredTextBoxNS.Language.XML;
-            this.XmlTextBox.LeftBracket = '<';
-            this.XmlTextBox.LeftBracket2 = '(';
+            this.XmlTextBox.Xml = true;
             this.XmlTextBox.Location = new System.Drawing.Point(0, 0);
             this.XmlTextBox.Name = "XmlTextBox";
-            this.XmlTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.XmlTextBox.RightBracket = '>';
-            this.XmlTextBox.RightBracket2 = ')';
-            this.XmlTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.XmlTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("XmlTextBox.ServiceColors")));
             this.XmlTextBox.Size = new System.Drawing.Size(445, 501);
             this.XmlTextBox.TabIndex = 1;
-            this.XmlTextBox.Zoom = 100;
             // 
             // NameComboBox
             // 
@@ -206,7 +174,6 @@ namespace CodeWalker.Tools
             this.PropertiesTabControl.ResumeLayout(false);
             this.DetailsTabPage.ResumeLayout(false);
             this.XmlTabPage.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).EndInit();
             this.ResumeLayout(false);
 
         }
@@ -220,7 +187,7 @@ namespace CodeWalker.Tools
         private System.Windows.Forms.TabPage DetailsTabPage;
         private WinForms.PropertyGridFix DetailsPropertyGrid;
         private System.Windows.Forms.TabPage XmlTabPage;
-        private FastColoredTextBoxNS.FastColoredTextBox XmlTextBox;
+        private CodeWalker.Utils.CodeTextBox XmlTextBox;
         private System.Windows.Forms.ComboBox TypeComboBox;
     }
 }

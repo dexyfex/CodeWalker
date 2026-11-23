@@ -25,8 +25,8 @@ public static class BoundsEquivalence
 
         if (expected is BoundComposite ec && actual is BoundComposite ac)
         {
-            var echildren = ec.Children?.data_items ?? [];
-            var achildren = ac.Children?.data_items ?? [];
+            var echildren = ec.Children?.DataItems ?? [];
+            var achildren = ac.Children?.DataItems ?? [];
             if (echildren.Length != achildren.Length)
             {
                 return $"{path}: {echildren.Length} children became {achildren.Length}";

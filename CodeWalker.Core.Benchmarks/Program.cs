@@ -9,8 +9,11 @@ using CodeWalker.Core.Tests;
 
 // Usage:
 //   startup [--runs N] [--out results.json] [--append]   time CodeWalker's startup, one fresh process per run
+//   explorer --exe <RPF Explorer exe> [--runs N] [--out results.json] [--append]   time RPF Explorer startup and refresh
 //   files [--out results.json] [BenchmarkDotNet args, e.g. --filter *ytyp*]
 //   compare <baseline.json> <current.json>    print a comparison of two result files
+//   lowercase [BenchmarkDotNet args]           EnsureLower lowercasing vs ToLowerOrdinal
+//   blocktype [BenchmarkDotNet args]           ReadBlock typed-block resolution, old throwaway new T() vs static GetType
 var mode = args.FirstOrDefault() ?? "";
 var rest = args.Skip(1).ToList();
 string? Option(string name)
@@ -46,6 +49,23 @@ switch (mode)
         return 0;
     }
 
+    case "explorer":
+    {
+        var exe = Option("--exe") ?? throw new ArgumentException("explorer needs --exe <path to CodeWalker RPF Explorer.exe>");
+        var runs = int.Parse(Option("--runs") ?? "3");
+        var output = Option("--out");
+        var append = rest.Remove("--append");
+        var results = new Results("startup", ExplorerBenchmark.Run(exe, runs), null);
+        if (append && output != null && File.Exists(output))
+        {
+            var earlier = JsonSerializer.Deserialize<Results>(File.ReadAllText(output))!;
+            results = results with { Runs = [.. earlier.Runs ?? [], .. results.Runs!] };
+        }
+        Report.PrintStartup(results, "Total = until the tree is shown and the start folder is open");
+        if (output != null) File.WriteAllText(output, JsonSerializer.Serialize(results, json));
+        return 0;
+    }
+
     case "files":
     {
         var output = Option("--out");
@@ -66,6 +86,16 @@ switch (mode)
         if (output != null) File.WriteAllText(output, JsonSerializer.Serialize(new Results("files", null, files), json));
         return 0;
     }
+
+    case "lowercase":
+        BenchmarkSwitcher.FromTypes([typeof(LowercaseBenchmarks)]).Run([.. rest, "--filter", "*"],
+            DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
+        return 0;
+
+    case "blocktype":
+        BenchmarkSwitcher.FromTypes([typeof(BlockTypeBenchmarks)]).Run([.. rest, "--filter", "*"],
+            DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
+        return 0;
 
     case "compare" when rest.Count == 2:
     {

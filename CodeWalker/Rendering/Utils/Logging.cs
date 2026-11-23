@@ -14,15 +14,10 @@ namespace CodeWalker.Rendering.Utils
         [ModuleInitializer]
         public static void InitLogger()
         {
-            var logFile = Path.Combine(AppContext.BaseDirectory, "CodeWalker.log");
-            // Create StreamWriter manually to override the file
-            var listener = new TextWriterTraceListener(new StreamWriter(logFile));
-            listener.TraceOutputOptions |= TraceOptions.DateTime;
-            System.Diagnostics.Trace.Listeners.Add(listener);
-            Trace.AutoFlush = true;
-
+            // CodeWalker.log and the console are both written by LogConsole's logging thread,
+            // so Trace calls only queue their message instead of writing and flushing the file themselves
+            CodeWalker.Utils.LogConsole.Install();
             Trace.TraceInformation("Starting CodeWalker");
-            Trace.Flush();
         }
     }
 }

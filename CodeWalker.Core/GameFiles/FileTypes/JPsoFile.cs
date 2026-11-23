@@ -5,44 +5,43 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace CodeWalker.GameFiles
+namespace CodeWalker.GameFiles;
+
+public sealed class JPsoFile : PackedFile
 {
-    public sealed class JPsoFile : PackedFile
+    public RpfFileEntry FileEntry { get; set; }
+    public PsoFile Pso { get; set; }
+
+
+    public void Load(byte[] data, RpfFileEntry entry)
     {
-        public RpfFileEntry FileEntry { get; set; }
-        public PsoFile Pso { get; set; }
+        //MemoryStream ms = new MemoryStream(data);
 
+        FileEntry = entry;
 
-        public void Load(byte[] data, RpfFileEntry entry)
+        MemoryStream ms = new MemoryStream(data);
+
+        if (PsoFile.IsPSO(ms))
         {
-            //MemoryStream ms = new MemoryStream(data);
+            Pso = new PsoFile();
+            Pso.Load(ms);
 
-            FileEntry = entry;
+            //PsoTypes.EnsurePsoTypes(Pso);
 
-            MemoryStream ms = new MemoryStream(data);
-
-            if (PsoFile.IsPSO(ms))
+            var root = PsoTypes.GetRootEntry(Pso);
+            if (root != null)
             {
-                Pso = new PsoFile();
-                Pso.Load(ms);
-
-                //PsoTypes.EnsurePsoTypes(Pso);
-
-                var root = PsoTypes.GetRootEntry(Pso);
-                if (root != null)
-                {
-                }
-                return;
             }
-            else
-            {
-
-            }
-
-
-
+            return;
+        }
+        else
+        {
 
         }
 
+
+
+
     }
+
 }

@@ -609,8 +609,8 @@ namespace CodeWalker.Tools
             }
 
 
-            if ((td.Textures == null) || (td.Textures.data_items == null)) return;
-            var texs = td.Textures.data_items;
+            if ((td.Textures == null) || (td.Textures.DataItems == null)) return;
+            var texs = td.Textures.DataItems;
 
             for (int i = 0; i < texs.Length; i++)
             {

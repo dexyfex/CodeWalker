@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -18,6 +19,37 @@ namespace CodeWalker.Utils
             }
 
             action();
+        }
+
+        public static async Task InvokeIfRequiredAsync(this Control control, Action action, CancellationToken ct = default)
+        {
+            if (control.InvokeRequired)
+            {
+                await control.InvokeAsync(action);
+                return;
+            }
+
+            action();
+        }
+
+        public static async Task<T> InvokeIfRequiredAsync<T>(this Control control, Func<T> func, CancellationToken ct = default)
+        {
+            if (control.InvokeRequired)
+            {
+                return await control.InvokeAsync(func, ct);
+            }
+
+            return func();
+        }
+        
+        public static async Task<T> InvokeIfRequiredAsync<T>(this Control control, Func<CancellationToken, ValueTask<T>> func, CancellationToken ct = default)
+        {
+            if (control.InvokeRequired)
+            {
+                return await control.InvokeAsync(func, ct);
+            }
+
+            return await func(ct);
         }
     }
 }

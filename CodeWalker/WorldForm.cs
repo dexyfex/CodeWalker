@@ -4614,17 +4614,16 @@ namespace CodeWalker
 
         private void LogError(string text)
         {
+            Trace.TraceError(text); // for the console this only queues the line; its logging thread does the rest
             try
             {
                 if (InvokeRequired)
                 {
-                    Invoke(LogError, text);
+                    BeginInvoke(new Action(() => ConsoleTextBox.AppendText(text + "\r\n")));
                 }
                 else
                 {
-                    Trace.TraceError(text);
                     ConsoleTextBox.AppendText(text + "\r\n");
-                    //MessageBox.Show(text);
                 }
             }
             catch { }
@@ -7148,6 +7147,11 @@ namespace CodeWalker
         {
             ExtractShadersForm f = new ExtractShadersForm();
             f.Show(this);
+        }
+
+        private void ToolsMenuConsole_Click(object sender, EventArgs e)
+        {
+            Utils.ConsoleForm.ShowConsole();
         }
 
         private void ToolsMenuOptions_Click(object sender, EventArgs e)

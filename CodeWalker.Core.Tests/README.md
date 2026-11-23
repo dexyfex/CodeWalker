@@ -5,6 +5,9 @@ Tests that file loading, saving, and XML export/import keep working through refa
 ## Tiers
 
 - **Fixture tests** (`FixtureTests.cs`) use small hand-written files in `Fixtures/` and always run.
+- **Conversion tests** (`MetaConversion/`) cover the low-level MetaTypes/PsoTypes helpers on in-memory
+  data, and always run. `ConversionEquivalenceTests` compares them byte for byte against a frozen copy
+  in `ReferenceConversions.cs`, so optimize them freely; don't edit the copy to get a test passing.
 - **Game-data tests** (`GameFileTests.cs`, trait `Category=GameData`) read real files from a GTA V
   install. They're skipped unless a GTA path is configured, because game files can't be committed.
 

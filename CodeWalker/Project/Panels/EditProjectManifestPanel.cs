@@ -30,23 +30,6 @@ namespace CodeWalker.Project.Panels
             Tag = "_manifest.ymf";
         }
 
-        public override void SetTheme(ThemeBase theme)
-        {
-            base.SetTheme(theme);
-
-            var txtback = SystemColors.Window;
-            var indback = Color.WhiteSmoke;
-
-            if (theme is VS2015DarkTheme)
-            {
-                txtback = theme.ColorPalette.MainWindowActive.Background;
-                indback = theme.ColorPalette.MainWindowActive.Background;
-            }
-
-            ProjectManifestTextBox.BackColor = txtback;
-            ProjectManifestTextBox.IndentBackColor = indback;
-
-        }
 
 
         public void SetProject(ProjectFile project)

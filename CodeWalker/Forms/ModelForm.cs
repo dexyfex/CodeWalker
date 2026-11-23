@@ -1169,9 +1169,9 @@ namespace CodeWalker.Forms
                 if (fdrawable != null)
                 {
                     var plod1 = fdrawable.OwnerFragment?.PhysicsLODGroup?.PhysicsLOD1;
-                    if ((plod1 != null) && (plod1.Children?.data_items != null))
+                    if ((plod1 != null) && (plod1.Children?.DataItems != null))
                     {
-                        foreach (var child in plod1.Children.data_items)
+                        foreach (var child in plod1.Children.DataItems)
                         {
                             var cdrwbl = child.Drawable1;
                             if ((cdrwbl != null) && (cdrwbl.AllModels?.Length > 0))
@@ -1187,10 +1187,10 @@ namespace CodeWalker.Forms
                         }
                     }
 
-                    var fdarr = fdrawable.OwnerFragment?.DrawableArray?.data_items;
+                    var fdarr = fdrawable.OwnerFragment?.DrawableArray?.DataItems;
                     if (fdarr != null)
                     {
-                        var fdnames = fdrawable.OwnerFragment?.DrawableArrayNames?.data_items;
+                        var fdnames = fdrawable.OwnerFragment?.DrawableArrayNames?.DataItems;
                         for (int i = 0; i < fdarr.Length; i++)
                         {
                             var arrd = fdarr[i];
@@ -1420,7 +1420,7 @@ namespace CodeWalker.Forms
 
             var sg = dwbl.ShaderGroup;
             var td = sg?.TextureDictionary;
-            var sd = sg?.Shaders?.data_items;
+            var sd = sg?.Shaders?.DataItems;
 
             if (td == null) return;
             if (sd == null) return;
@@ -1494,15 +1494,15 @@ namespace CodeWalker.Forms
                         UpdateEmbeddedTextures(f.Drawable);
                         UpdateEmbeddedTextures(f.DrawableCloth);
 
-                        if (f.DrawableArray?.data_items != null)
+                        if (f.DrawableArray?.DataItems != null)
                         {
-                            foreach (var d in f.DrawableArray.data_items)
+                            foreach (var d in f.DrawableArray.DataItems)
                             {
                                 UpdateEmbeddedTextures(d);
                             }
                         }
 
-                        var c = f.PhysicsLODGroup?.PhysicsLOD1?.Children?.data_items;
+                        var c = f.PhysicsLODGroup?.PhysicsLOD1?.Children?.DataItems;
                         if (c != null)
                         {
                             foreach (var child in c)
@@ -1882,16 +1882,16 @@ namespace CodeWalker.Forms
             {
                 if (includeEmbedded)
                 {
-                    if (d?.ShaderGroup?.TextureDictionary?.Textures?.data_items != null)
+                    if (d?.ShaderGroup?.TextureDictionary?.Textures?.DataItems != null)
                     {
-                        foreach (var tex in d.ShaderGroup.TextureDictionary.Textures.data_items)
+                        foreach (var tex in d.ShaderGroup.TextureDictionary.Textures.DataItems)
                         {
                             textures.Add(tex);
                         }
                     }
-                    if ((d?.Owner is YptFile ypt) && (ypt.PtfxList?.TextureDictionary?.Textures?.data_items != null))
+                    if ((d?.Owner is YptFile ypt) && (ypt.PtfxList?.TextureDictionary?.Textures?.DataItems != null))
                     {
-                        foreach (var tex in ypt.PtfxList.TextureDictionary.Textures.data_items)
+                        foreach (var tex in ypt.PtfxList.TextureDictionary.Textures.DataItems)
                         {
                             textures.Add(tex);
                         }
@@ -1899,7 +1899,7 @@ namespace CodeWalker.Forms
                     }
                 }
 
-                if (d?.ShaderGroup?.Shaders?.data_items == null) return;
+                if (d?.ShaderGroup?.Shaders?.DataItems == null) return;
 
                 var archhash = 0u;
                 if (d is Drawable dwbl)
@@ -1924,7 +1924,7 @@ namespace CodeWalker.Forms
                 if ((txdHash == 0) && (archhash == 0))
                 { }
 
-                foreach (var s in d.ShaderGroup.Shaders.data_items)
+                foreach (var s in d.ShaderGroup.Shaders.DataItems)
                 {
                     if (s?.ParametersList?.Parameters == null) continue;
                     foreach (var p in s.ParametersList.Parameters)
@@ -1989,21 +1989,21 @@ namespace CodeWalker.Forms
                 var f = Yft.Fragment;
                 collectTextures(f.Drawable);
                 collectTextures(f.DrawableCloth);
-                if (f.DrawableArray?.data_items != null)
+                if (f.DrawableArray?.DataItems != null)
                 {
-                    foreach (var d in f.DrawableArray.data_items)
+                    foreach (var d in f.DrawableArray.DataItems)
                     {
                         collectTextures(d);
                     }
                 }
-                if (f.Cloths?.data_items != null)
+                if (f.Cloths?.DataItems != null)
                 {
-                    foreach (var c in f.Cloths.data_items)
+                    foreach (var c in f.Cloths.DataItems)
                     {
                         collectTextures(c.Drawable);
                     }
                 }
-                var fc = f.PhysicsLODGroup?.PhysicsLOD1?.Children?.data_items;
+                var fc = f.PhysicsLODGroup?.PhysicsLOD1?.Children?.DataItems;
                 if (fc != null)
                 {
                     foreach (var fcc in fc)

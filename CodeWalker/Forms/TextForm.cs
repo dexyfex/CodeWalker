@@ -1,6 +1,5 @@
 ﻿using CodeWalker.GameFiles;
 using CodeWalker.Properties;
-using FastColoredTextBoxNS;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -120,7 +119,7 @@ namespace CodeWalker.Forms
 
             MainTextBox.Text = textValue;
             //MainTextBox.IsChanged = false;
-            MainTextBox.ClearUndo();
+            MainTextBox.EmptyUndoBuffer();
 
             Cursor = Cursors.Default;
         }
@@ -322,7 +321,7 @@ namespace CodeWalker.Forms
 
 
 
-        private void MainTextBox_TextChanged(object sender, TextChangedEventArgs e)
+        private void MainTextBox_TextChanged(object sender, EventArgs e)
         {
             textValue = MainTextBox.Text;
             modified = true;

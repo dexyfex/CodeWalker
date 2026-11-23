@@ -1,0 +1,21 @@
+<Project>
+  <!--
+    Rider's publish requests "<Project>:Restore" from the solution, but MSBuild never generates
+    project-scoped Restore targets in the solution metaproj (error MSB4057). Define them here.
+  -->
+  <PropertyGroup>
+    <_ProjectRestoreProperties>Configuration=$(Configuration);Platform=$(Platform);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())</_ProjectRestoreProperties>
+  </PropertyGroup>
+
+  <Target Name="CodeWalker:Restore"><MSBuild Projects="CodeWalker/CodeWalker.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_Core:Restore"><MSBuild Projects="CodeWalker.Core/CodeWalker.Core.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_Core_Benchmarks:Restore"><MSBuild Projects="CodeWalker.Core.Benchmarks/CodeWalker.Core.Benchmarks.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_Core_Tests:Restore"><MSBuild Projects="CodeWalker.Core.Tests/CodeWalker.Core.Tests.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_ErrorReport:Restore"><MSBuild Projects="CodeWalker.ErrorReport/CodeWalker.ErrorReport.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_Gen9Converter:Restore"><MSBuild Projects="CodeWalker.Gen9Converter/CodeWalker.Gen9Converter.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_ModManager:Restore"><MSBuild Projects="CodeWalker.ModManager/CodeWalker.ModManager.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_Peds:Restore"><MSBuild Projects="CodeWalker.Peds/CodeWalker.Peds.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_RPFExplorer:Restore"><MSBuild Projects="CodeWalker.RPFExplorer/CodeWalker.RPFExplorer.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_Vehicles:Restore"><MSBuild Projects="CodeWalker.Vehicles/CodeWalker.Vehicles.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_WinForms:Restore"><MSBuild Projects="CodeWalker.WinForms/CodeWalker.WinForms.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+</Project>

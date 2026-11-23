@@ -1,0 +1,18 @@
+﻿{
+  "solution": {
+    "path": "CodeWalker.slnx",
+    "projects": [
+      "CodeWalker.Core.Benchmarks\\CodeWalker.Core.Benchmarks.csproj",
+      "CodeWalker.Core.Tests\\CodeWalker.Core.Tests.csproj",
+      "CodeWalker.Core\\CodeWalker.Core.csproj",
+      "CodeWalker.ErrorReport\\CodeWalker.ErrorReport.csproj",
+      "CodeWalker.Gen9Converter\\CodeWalker.Gen9Converter.csproj",
+      "CodeWalker.ModManager\\CodeWalker.ModManager.csproj",
+      "CodeWalker.Peds\\CodeWalker.Peds.csproj",
+      "CodeWalker.RPFExplorer\\CodeWalker.RPFExplorer.csproj",
+      "CodeWalker.Vehicles\\CodeWalker.Vehicles.csproj",
+      "CodeWalker.WinForms\\CodeWalker.WinForms.csproj",
+      "CodeWalker\\CodeWalker.csproj"
+    ]
+  }
+}

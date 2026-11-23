@@ -85,7 +85,7 @@ namespace CodeWalker.Utils
             Close();
         }
 
-        private void MainTextBox_TextChanged(object sender, FastColoredTextBoxNS.TextChangedEventArgs e)
+        private void MainTextBox_TextChanged(object sender, EventArgs e)
         {
             _MainText = MainTextBox.Text;
         }

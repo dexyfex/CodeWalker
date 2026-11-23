@@ -20,9 +20,7 @@ namespace CodeWalker.RPFExplorer
         {
             //Process.Start("CodeWalker.exe", "explorer");
 
-            var listener = new TextWriterTraceListener(Path.Combine(AppContext.BaseDirectory, "CodeWalker.log"));
-            listener.TraceOutputOptions |= TraceOptions.DateTime;
-            System.Diagnostics.Trace.Listeners.Add(listener);
+            // logging (CodeWalker.log and View > Console) is set up by CodeWalker's module initializer
 
             Application.SetColorMode(SystemColorMode.System);
             Application.EnableVisualStyles();

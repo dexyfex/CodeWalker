@@ -175,6 +175,7 @@ namespace CodeWalker.Project
         }
         private void UpdateError(string text)
         {
+            Trace.TraceError(text);
             try
             {
                 if (InvokeRequired)
@@ -3458,9 +3459,9 @@ namespace CodeWalker.Project
                 copy = CurrentArchetype;
                 archetype.BaseArchetypeDef.name = JenkHash.GenHash("prop_alien_egg_01");
             }
-            if (copy != null)
+            if (copy is not null)
             {
-                archetype.Init(CurrentYtypFile, ref copy.BaseArchetypeDef);
+                archetype.Init(CurrentYtypFile, in copy.BaseArchetypeDef);
             }
             archetype.BaseArchetypeDef = archetypeDef;
 

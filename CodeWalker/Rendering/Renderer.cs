@@ -333,6 +333,12 @@ namespace CodeWalker.Rendering
             renderableCache.RenderThreadSync();
         }
 
+        public void UnloadGraphicsMemory()
+        {
+            ClearRenderCache();
+            renderableCache.UnloadAll();
+        }
+
         public EventWaitHandle[] waitHandles => renderableCache.waitHandles;
         public bool ContentThreadProc()
         {
@@ -1915,7 +1921,7 @@ namespace CodeWalker.Rendering
                     }
 
                     var pent = ent.Parent;
-                    if (waitforchildrentoload && (pent != null))
+                    if (waitforchildrentoload && pent is not null)
                     {
                         if (!RequiredParents.ContainsKey(pent))
                         {
@@ -2505,7 +2511,7 @@ namespace CodeWalker.Rendering
 
 
 
-        private Renderable GetArchetypeRenderable(BaseArchetype arch)
+        private Renderable? GetArchetypeRenderable(BaseArchetype arch)
         {
             if (arch == null) return null;
 
@@ -2819,16 +2825,16 @@ namespace CodeWalker.Rendering
             {
                 var pl1 = f.PhysicsLODGroup.PhysicsLOD1;
                 //var groupnames = pl1?.GroupNames?.data_items;
-                var groups = pl1?.Groups?.data_items;
+                var groups = pl1?.Groups?.DataItems;
 
                 FragDrawable wheel_f = null;
                 FragDrawable wheel_r = null;
 
-                if (pl1.Children?.data_items != null)
+                if (pl1.Children?.DataItems != null)
                 {
-                    for (int i = 0; i < pl1.Children.data_items.Length; i++)
+                    for (int i = 0; i < pl1.Children.DataItems.Length; i++)
                     {
-                        var pch = pl1.Children.data_items[i];
+                        var pch = pl1.Children.DataItems[i];
 
                         //var groupname = pch.GroupNameHash;
                         //if ((pl1.Groups?.data_items != null) && (i < pl1.Groups.data_items.Length))
@@ -2875,9 +2881,9 @@ namespace CodeWalker.Rendering
 
                     if ((wheel_f != null) || (wheel_r != null))
                     {
-                        for (int i = 0; i < pl1.Children.data_items.Length; i++)
+                        for (int i = 0; i < pl1.Children.DataItems.Length; i++)
                         {
-                            var pch = pl1.Children.data_items[i];
+                            var pch = pl1.Children.DataItems[i];
                             FragDrawable dwbl = pch.Drawable1;
                             FragDrawable dwblcopy = null;
                             switch (pch.BoneTag)
@@ -2952,7 +2958,7 @@ namespace CodeWalker.Rendering
             bool isselected = SelectionFlagsTestAll || (f.Drawable == SelectedDrawable);
             if (isselected)
             {
-                var darr = f.DrawableArray?.data_items;
+                var darr = f.DrawableArray?.DataItems;
                 if (darr != null)
                 {
                     for (int i = 0; i < darr.Length; i++)
@@ -2976,11 +2982,11 @@ namespace CodeWalker.Rendering
                     epos = ent.Position;
                 }
 
-                if (f.GlassWindows?.data_items != null)
+                if (f.GlassWindows?.DataItems != null)
                 {
-                    for (int i = 0; i < f.GlassWindows.data_items.Length; i++)
+                    for (int i = 0; i < f.GlassWindows.DataItems.Length; i++)
                     {
-                        var gw = f.GlassWindows.data_items[i];
+                        var gw = f.GlassWindows.DataItems[i];
                         var projt = gw.ProjectionRow1;//row0? or row3? maybe investigate more
                         var proju = gw.ProjectionRow2;//row1 of XYZ>UV projection
                         var projv = gw.ProjectionRow3;//row2 of XYZ>UV projection
@@ -3285,19 +3291,19 @@ namespace CodeWalker.Rendering
                 if ((entity == null) || ((entity._CEntityDef.flags & 4) == 0)) //skip if entity embedded collisions disabled
                 {
                     Drawable sdrawable = rndbl.Key as Drawable;
-                    if ((sdrawable != null) && (sdrawable.Bound != null))
+                    if (sdrawable?.Bound != null)
                     {
                         RenderCollisionMesh(sdrawable.Bound, entity);
                     }
                     FragDrawable fdrawable = rndbl.Key as FragDrawable;
                     if (fdrawable != null)
                     {
-                        if (fdrawable.Bound != null)
+                        if (fdrawable.Bound is not null)
                         {
                             RenderCollisionMesh(fdrawable.Bound, entity);
                         }
                         var fbound = fdrawable.OwnerFragment?.PhysicsLODGroup?.PhysicsLOD1?.Bound;
-                        if (fbound != null)
+                        if (fbound is not null)
                         {
                             RenderCollisionMesh(fbound, entity);//TODO: these probably have extra transforms..!
                         }
@@ -3309,11 +3315,9 @@ namespace CodeWalker.Rendering
                 RenderSkeleton(rndbl, entity);
             }
 
-            if (renderlights && shaders.deferred && (rndbl.Lights != null))
+            if (renderlights && shaders.deferred && rndbl.Lights != null)
             {
                 entity?.EnsureLights(rndbl.Key);
-
-
 
                 //reinit lights when added/removed from editor
                 var dd = rndbl.Key as Drawable;
@@ -3369,10 +3373,8 @@ namespace CodeWalker.Rendering
 
                 RenderableModel[] models = isselected ? rndbl.AllModels : rndbl.HDModels;
 
-                for (int mi = 0; mi < models.Length; mi++)
+                foreach(var model in models)
                 {
-                    var model = models[mi];
-
                     if (isselected)
                     {
                         if (SelectionModelDrawFlags.ContainsKey(model.DrawableModel))
@@ -3382,9 +3384,8 @@ namespace CodeWalker.Rendering
                     if (!RenderIsModelFinalRender(model) && !renderproxies)
                     { continue; } //filter out reflection proxy models...
 
-                    for (int gi = 0; gi < model.Geometries.Length; gi++)
+                    foreach(var geom in model.Geometries)
                     {
-                        var geom = model.Geometries[gi];
                         var dgeom = geom.DrawableGeom;
 
                         if (dgeom.UpdateRenderableParameters) //when edited by material editor
@@ -3459,7 +3460,7 @@ namespace CodeWalker.Rendering
         {
 
             YftFile yft = vehicle.Yft;
-            if ((yft != null) && (yft.Loaded) && (yft.Fragment != null))
+            if ((yft is not null) && (yft.Loaded) && (yft.Fragment is not null))
             {
                 var f = yft.Fragment;
                 var txdhash = vehicle.NameHash;

@@ -26,19 +26,19 @@ namespace CodeWalker
     {
         private volatile bool Ready = false;
 
-        private Dictionary<string, FileTypeInfo> FileTypes;
-        private readonly char[] InvalidFileNameChars = Path.GetInvalidFileNameChars();
+        private Dictionary<string, FileTypeInfo>? FileTypes;
+        private readonly char[]? InvalidFileNameChars = Path.GetInvalidFileNameChars();
 
-        private MainTreeFolder RootFolder;
+        private MainTreeFolder? RootFolder;
         private List<MainTreeFolder> ExtraRootFolders = new List<MainTreeFolder>();
-        private MainTreeFolder CurrentFolder;
-        private List<MainListItem> CurrentFiles;
+        private MainTreeFolder? CurrentFolder;
+        private List<MainListItem>? CurrentFiles;
         private bool FirstRefreshed = false;
-        private List<MainListItem> CopiedFiles = new List<MainListItem>();
+        private List<MainListItem>? CopiedFiles = new List<MainListItem>();
         private bool DropFolderCreated;
 
-        private Stack<MainTreeFolder> BackSteps = new Stack<MainTreeFolder>();
-        private Stack<MainTreeFolder> ForwardSteps = new Stack<MainTreeFolder>();
+        private Stack<MainTreeFolder>? BackSteps = new Stack<MainTreeFolder>();
+        private Stack<MainTreeFolder>? ForwardSteps = new Stack<MainTreeFolder>();
         private bool HistoryNavigating = false;
 
         private int SortColumnIndex = 0;
@@ -46,11 +46,11 @@ namespace CodeWalker
         private int PreviousPathColumnWidth = 0;
 
         public volatile bool Searching = false;
-        private MainTreeFolder SearchResults;
+        private MainTreeFolder? SearchResults;
 
-        private List<RpfFile> AllRpfs { get; set; }
+        private List<RpfFile>? AllRpfs { get; set; }
         private GameFileCache FileCache { get; set; } = GameFileCacheFactory.Create();
-        private object FileCacheSyncRoot = new object();
+        private object? FileCacheSyncRoot = new object();
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool EditMode { get; private set; } = false;
@@ -162,7 +162,7 @@ namespace CodeWalker
             OptionsStartInFolderValueMenu.Text = string.IsNullOrEmpty(s.RPFExplorerStartFolder) ? "(Default)" : s.RPFExplorerStartFolder;
 
             var folders = s.RPFExplorerExtraFolders?.Split('\n');
-            if (folders != null)
+            if (folders is not null)
             {
                 foreach (var folder in folders)
                 {
@@ -184,7 +184,8 @@ namespace CodeWalker
             var extrafolders = new StringBuilder();
             foreach (var folder in ExtraRootFolders)
             {
-                if (extrafolders.Length > 0) extrafolders.Append("\n");
+                if (extrafolders.Length > 0)
+                    extrafolders.Append('\n');
                 extrafolders.Append(folder.FullPath);
             }
             Settings.Default.RPFExplorerExtraFolders = extrafolders.ToString();
@@ -211,6 +212,7 @@ namespace CodeWalker
             {
                 try
                 {
+                    using var _ = ExplorerBenchmark.Time("Keys");
                     GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
                 }
                 catch
@@ -219,11 +221,16 @@ namespace CodeWalker
                     return;
                 }
 
-                RefreshMainTreeView();
+                await RefreshMainTreeViewAsync();
 
                 UpdateStatus("Scan complete.");
 
                 InitFileCache();
+
+                if (ExplorerBenchmark.Enabled)
+                {
+                    _ = RunBenchmarkAsync();
+                }
 
                 while (!IsDisposed) //run the file cache content thread until the form exits.
                 {
@@ -237,12 +244,6 @@ namespace CodeWalker
                         {
                             FileCache.waitHandle.WaitOne(-1, true);
                         }
-                        
-
-                        //if (!)
-                        //{
-                        //    await Task.Delay(10);
-                        //}
                     }
                     else
                     {
@@ -261,6 +262,7 @@ namespace CodeWalker
                     if (!FileCache.IsInited)
                     {
                         UpdateStatus("Loading file cache...");
+                        using var _ = ExplorerBenchmark.Time("File cache (background)");
                         var allRpfs = AllRpfs;
                         FileCache.Init(UpdateStatus, UpdateErrorLog, allRpfs); //inits main dicts and archetypes only...
 
@@ -275,6 +277,16 @@ namespace CodeWalker
                 }
             });
         }
+        private async Task RunBenchmarkAsync()
+        {
+            // Let the file cache finish so the refresh isn't timed against it.
+            while (!FileCache.IsInited) await Task.Delay(20);
+            lock (FileCacheSyncRoot) { } //materials and scenario types load after IsInited is set
+            await RefreshMainTreeViewAsync();
+            ExplorerBenchmark.Write();
+            BeginInvoke(Close);
+        }
+
         public GameFileCache GetFileCache()
         {
             lock (FileCacheSyncRoot)
@@ -732,6 +744,7 @@ namespace CodeWalker
 
         private TreeNode FindTreeNode(MainTreeFolder f, TreeNode parent)
         {
+            EnsureChildTreeNodes(parent);
             var tnc = (parent != null) ? parent.Nodes : MainTreeView.Nodes;
             foreach (TreeNode node in tnc)
             {
@@ -744,6 +757,7 @@ namespace CodeWalker
         }
         private TreeNode FindTreeNode(string text, TreeNode parent)
         {
+            EnsureChildTreeNodes(parent);
             var tnc = (parent != null) ? parent.Nodes : MainTreeView.Nodes;
             foreach (TreeNode node in tnc)
             {
@@ -763,21 +777,15 @@ namespace CodeWalker
                 return;
             }
             AddMainTreeViewRoot(f);
-            if (f.Children != null)
-            {
-                f.Children.Sort((n1, n2) => string.Compare(n1.Name, n2.Name, StringComparison.OrdinalIgnoreCase));
-
-                foreach (var node in f.Children)
-                {
-                    AddMainTreeViewNode(node);
-                }
-            }
+            EnsureChildTreeNodes(f.TreeNode);
         }
 
-        private void RefreshMainTreeView()
+        private async Task RefreshMainTreeViewAsync()
         {
+            var stage = FirstRefreshed ? "Refresh" : "Startup";
+            var total = ExplorerBenchmark.Time($"{stage}: total");
             try {
-                this.InvokeIfRequired(() =>
+                await this.InvokeIfRequiredAsync(() =>
                 {
                     UseWaitCursor = true;
                     Cursor = Cursors.WaitCursor;
@@ -796,6 +804,7 @@ namespace CodeWalker
                 RootFolder = root;
 
 
+                var scan = ExplorerBenchmark.Time($"{stage}: scan");
                 RefreshMainTreeViewRoot(root);
                 foreach(var extraroot in ExtraRootFolders)
                 {
@@ -814,8 +823,11 @@ namespace CodeWalker
                     }
                 }
 
-                this.InvokeIfRequired(() =>
+                scan.Dispose();
+
+                await this.InvokeIfRequiredAsync(() =>
                 {
+                    using var _ = ExplorerBenchmark.Time($"{stage}: tree view");
                     MainListView.BeginUpdate();
                     MainTreeView.BeginUpdate();
                     try
@@ -851,7 +863,12 @@ namespace CodeWalker
 
             Ready = true;
 
-            MainTreeViewRefreshComplete();
+            using (ExplorerBenchmark.Time($"{stage}: navigate"))
+            {
+                MainTreeViewRefreshComplete();
+            }
+            total.Dispose();
+            ExplorerBenchmark.MarkUsable();
         }
 
         private void RefreshMainTreeViewRoot(MainTreeFolder f, bool extra = false)
@@ -861,18 +878,30 @@ namespace CodeWalker
             var subPath = f.Path;
             
             var directory = new DirectoryInfo(fullPath);
-            var allpaths = directory.EnumerateFileSystemInfos("*", SearchOption.AllDirectories);
-            //var allpaths = Directory.EnumerateFileSystemEntries(fullPath, "*", SearchOption.AllDirectories);
+            var allpaths = directory.EnumerateFileSystemInfos("*", SearchOption.AllDirectories).ToArray();
             var nodes = new Dictionary<string, MainTreeFolder>();
 
-            foreach (var info in allpaths)
+            //reading and decrypting the RPF headers is most of the scan, and each RPF is independent
+            var scannedRpfs = new RpfFile[allpaths.Length];
+            Parallel.For(0, allpaths.Length, i =>
             {
+                var path = allpaths[i].FullName;
+                if ((allpaths[i] is FileInfo) && path.EndsWith(".rpf", StringComparison.InvariantCultureIgnoreCase))
+                {
+                    var rpf = new RpfFile(path, path.Replace(fullPath, ""));
+                    UpdateStatus($"Scanning {rpf.Path}...");
+                    rpf.ScanStructure(UpdateStatus, UpdateErrorLog);
+                    scannedRpfs[i] = rpf;
+                }
+            });
+
+            for (int i = 0; i < allpaths.Length; i++)
+            {
+                var info = allpaths[i];
                 var path = info.FullName;
                 var relpath = path.Replace(fullPath, "");
 
                 var isFile = info is FileInfo; //could be a folder
-
-                UpdateStatus($"Scanning {relpath}...");
 
                 MainTreeFolder parentnode = null, prevnode = null, node = null;
                 var prevnodepath = "";
@@ -907,11 +936,9 @@ namespace CodeWalker
                 {
                     if (path.EndsWith(".rpf", StringComparison.InvariantCultureIgnoreCase)) //add RPF nodes
                     {
-                        RpfFile rpf = new RpfFile(path, relpath);
+                        var rpf = scannedRpfs[i];
 
-                        rpf.ScanStructure(UpdateStatus, UpdateErrorLog);
-
-                        if (rpf.LastException != null) //incase of corrupted rpf (or renamed NG encrypted RPF)
+                        if (rpf.LastException is not null) //incase of corrupted rpf (or renamed NG encrypted RPF)
                         {
                             continue;
                         }
@@ -1019,11 +1046,11 @@ namespace CodeWalker
                 }
             }
         }
-        private void ClearMainTreeView()
+        private async ValueTask ClearMainTreeView(CancellationToken ct = default)
         {
             if (InvokeRequired)
             {
-                Invoke(ClearMainTreeView);
+                await InvokeAsync(ClearMainTreeView, ct);
                 return;
             }
             try
@@ -1038,7 +1065,8 @@ namespace CodeWalker
                 MainTreeView.Nodes.Clear();
                 MainListView.VirtualListSize = 0; //also clear the list view...
             }
-            catch(Exception ex) {
+            catch(Exception ex)
+            {
                 Trace.TraceError(ex.ToString());
             }
         }
@@ -1060,7 +1088,10 @@ namespace CodeWalker
                     ToolTipText = f.FullPath,
                     Tag = f,
                 };
-                rn.Collapse();
+                if (f.Children?.Count > 0)
+                {
+                    rn.Nodes.Add(new TreeNode { Tag = PendingChildNodes });
+                }
 
                 MainTreeView.Nodes.Add(rn);
                 f.TreeNode = rn;
@@ -1069,52 +1100,88 @@ namespace CodeWalker
                 Trace.TraceError(ex.ToString());
             }
         }
-        private void AddMainTreeViewNode(MainTreeFolder f)
-        {
-            if (InvokeRequired)
-            {
-                Invoke(AddMainTreeViewNode, f);
-                return;
-            }
-            try
-            {
-                string n = f.Name;
-                var root = f.Parent?.TreeNode;
+        /// <summary>
+        /// Tag of the placeholder child of a tree node whose child nodes haven't been created yet.
+        /// Nodes are created a level at a time as folders are expanded or navigated into, since
+        /// creating a node for every folder in every RPF upfront takes seconds.
+        /// </summary>
+        private static readonly object PendingChildNodes = new object();
 
-                RecurseAddMainTreeViewNodes(f, root);
-            }
-            catch(Exception ex) {
-                Trace.TraceError(ex.ToString());
-            }
-        }
-        private void RecurseAddMainTreeViewNodes(MainTreeFolder f, TreeNode parent)
+        private static TreeNode CreateTreeNode(MainTreeFolder f)
         {
             int imgIndex = 1; //FOLDER imageIndex
             if (f.RpfFile != null) imgIndex = 3; //RPF FILE imageIndex
 
-            var nc = (parent != null) ? parent.Nodes : MainTreeView.Nodes;
-
-            TreeNode tn = new TreeNode(f.Name, imgIndex, imgIndex)
+            var tn = new TreeNode(f.Name, imgIndex, imgIndex)
             {
                 Name = f.Path,
                 ToolTipText = f.Path,
                 Tag = f,
             };
-            tn.Collapse();
-
-            if (f.Children != null)
+            if (f.Children?.Count > 0)
             {
-                f.Children.Sort((n1, n2) => string.Compare(n1.Name, n2.Name, StringComparison.OrdinalIgnoreCase));
+                tn.Nodes.Add(new TreeNode { Tag = PendingChildNodes }); //shows the expand button until the real nodes are created
+            }
+            f.TreeNode = tn;
+            return tn;
+        }
 
-                foreach (var child in f.Children.AsSpan())
+        private static bool HasPendingChildNodes(TreeNode tn)
+        {
+            return (tn.Nodes.Count == 1) && (tn.Nodes[0].Tag == PendingChildNodes);
+        }
+
+        private void EnsureChildTreeNodes(TreeNode tn)
+        {
+            if ((tn == null) || !HasPendingChildNodes(tn)) return;
+
+            var children = (tn.Tag as MainTreeFolder)?.Children;
+            var nodes = new TreeNode[children?.Count ?? 0];
+            if (children != null)
+            {
+                children.Sort((n1, n2) => string.Compare(n1.Name, n2.Name, StringComparison.OrdinalIgnoreCase));
+                for (int i = 0; i < nodes.Length; i++)
                 {
-                    RecurseAddMainTreeViewNodes(child, tn);
+                    nodes[i] = CreateTreeNode(children[i]);
                 }
             }
 
-            nc.Add(tn);
-            f.TreeNode = tn;
+            MainTreeView.BeginUpdate();
+            try
+            {
+                tn.Nodes.Clear();
+                tn.Nodes.AddRange(nodes);
+            }
+            finally
+            {
+                MainTreeView.EndUpdate();
+            }
         }
+
+        /// <summary>
+        /// Adds the tree node for a folder that was added to its parent's children after the tree was built.
+        /// </summary>
+        private void AddTreeNode(MainTreeFolder f)
+        {
+            var parent = f.Parent?.TreeNode;
+            if (parent == null)
+            {
+                if (f.Parent == null)
+                {
+                    MainTreeView.Nodes.Add(CreateTreeNode(f));
+                }
+                return; //the parent's node doesn't exist yet, this one gets created along with its siblings
+            }
+            if (HasPendingChildNodes(parent)) return; //created with its siblings when the parent is expanded
+
+            parent.Nodes.Add(CreateTreeNode(f));
+        }
+
+        private void MainTreeView_BeforeExpand(object sender, TreeViewCancelEventArgs e)
+        {
+            EnsureChildTreeNodes(e.Node);
+        }
+
         private void MainTreeViewRefreshComplete()
         {
             if (InvokeRequired)
@@ -1162,9 +1229,9 @@ namespace CodeWalker
         {
             if (CurrentFolder == null) return;
 
-            RecurseAddMainTreeViewNodes(f, CurrentFolder.TreeNode);
-
             CurrentFolder.AddChild(f);
+
+            AddTreeNode(f);
 
             RefreshMainListView();
         }
@@ -1202,14 +1269,7 @@ namespace CodeWalker
 
             tf.AddChild(f);
 
-            if (createdroot != null)
-            {
-                RecurseAddMainTreeViewNodes(createdroot, createdroot.Parent.TreeNode);
-            }
-            else
-            {
-                RecurseAddMainTreeViewNodes(f, tf.TreeNode);
-            }
+            AddTreeNode(createdroot ?? f);
 
         }
         private MainTreeFolder CreateRpfTreeFolder(RpfFile rpf, string relpath, string fullpath)
@@ -1328,13 +1388,13 @@ namespace CodeWalker
                     if ((child != tnf) && (child.Path == tnf.Path))
                     {
                         pfolder.Children.Remove(child);
-                        child.TreeNode.Remove();
+                        child.TreeNode?.Remove();
                         break;
                     }
                 }
             }
             RecurseMainTreeViewRPF(tnf, AllRpfs);
-            RecurseAddMainTreeViewNodes(tnf, pfolder.TreeNode);
+            AddTreeNode(tnf);
         }
         private void EnsureImportedFolder(RpfDirectoryEntry entry, RpfDirectoryEntry parentrpffldr)
         {
@@ -1344,10 +1404,7 @@ namespace CodeWalker
             var tnf = CreateRpfDirTreeFolder(entry, entry.Path, rootpath + entry.Path);
             CurrentFolder.AddChildToHierarchy(tnf);
 
-            if (tnf.Parent.TreeNode != null)
-            {
-                RecurseAddMainTreeViewNodes(tnf, tnf.Parent.TreeNode);
-            }
+            AddTreeNode(tnf);
 
             foreach (var subdir in entry.Directories)
             {
@@ -1443,8 +1500,9 @@ namespace CodeWalker
             if (string.IsNullOrEmpty(text)) return;
 
             var term = text.ToLowerInvariant();
-            var terms = term.Split(new[] { '*' }, StringSplitOptions.RemoveEmptyEntries);
-            if (terms.Length == 0) return;
+            var terms = term.Split('*', StringSplitOptions.RemoveEmptyEntries);
+            if (terms.Length == 0)
+                return;
 
             SearchTextBox.Text = text;
             SearchButton.Image = SearchGlobalButton.Image;
@@ -1453,8 +1511,10 @@ namespace CodeWalker
             SearchGlobalButton.Checked = true;
             SearchFilterButton.Checked = false;
 
-            SearchResults = new MainTreeFolder();
-            SearchResults.Name = "Search Results: " + text;
+            SearchResults = new MainTreeFolder
+            {
+                Name = $"Search Results: {text}"
+            };
             SearchResults.Path = SearchResults.Name;
             SearchResults.IsSearchResults = true;
             SearchResults.SearchTerm = text;
@@ -1465,7 +1525,7 @@ namespace CodeWalker
             MainListView.SetSortIcon(SortColumnIndex, SortDirection);
             MainListView.VirtualListSize = 0;
 
-            CurrentFiles.Clear();
+            CurrentFiles?.Clear();
 
             UpdateStatus("Searching...");
 
@@ -1694,9 +1754,9 @@ namespace CodeWalker
                     return;
                 }
 
-                byte[] data = null;
-                string name = "";
-                string path = "";
+                byte[]? data = null;
+                var name = "";
+                var path = "";
                 if (item.File != null)
                 {
                     //load file from RPF
@@ -3734,10 +3794,42 @@ namespace CodeWalker
 
             Task.Run(() =>
             {
-                RefreshMainTreeViewRoot(root);
-
-                Invoke(() => 
+                try
                 {
+                    RefreshMainTreeViewRoot(root, true);
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceError(ex.ToString());
+                    this.InvokeIfRequired(() => ExtraRootFolders.Remove(root));
+                    UpdateStatus($"Unable to open folder {folderPath}: {ex.Message}");
+                    return;
+                }
+
+                //only add the new root to the tree, rather than rebuilding the whole tree
+                this.InvokeIfRequired(() =>
+                {
+                    MainTreeView.BeginUpdate();
+                    try
+                    {
+                        AddToMainList(root);
+
+                        //keep extra roots sorted by name after the GTA V root, matching RefreshMainTreeView
+                        var index = 1;
+                        foreach (var f in ExtraRootFolders)
+                        {
+                            if ((f != root) && (f.TreeNode?.TreeView != null) && (string.Compare(f.Name, root.Name, StringComparison.OrdinalIgnoreCase) <= 0))
+                                index++;
+                        }
+                        index = Math.Min(index, MainTreeView.Nodes.Count - 1);
+                        root.TreeNode.Remove();
+                        MainTreeView.Nodes.Insert(index, root.TreeNode);
+                    }
+                    finally
+                    {
+                        MainTreeView.EndUpdate();
+                    }
+
                     MainTreeView.SelectedNode = root.TreeNode;
                 });
             });
@@ -3882,6 +3974,7 @@ namespace CodeWalker
 
         private void ExploreForm_Load(object sender, EventArgs e)
         {
+            ExplorerBenchmark.SinceProcessStart("Process start to form load");
             Init();
         }
 
@@ -4301,9 +4394,9 @@ namespace CodeWalker
 
         private void RefreshButton_Click(object sender, EventArgs e)
         {
-            Task.Run(() =>
+            Task.Run(async () =>
             {
-                RefreshMainTreeView();
+                await RefreshMainTreeViewAsync();
 
                 UpdateStatus("Scan complete.");
             });
@@ -4653,6 +4746,11 @@ namespace CodeWalker
             SetTheme("Dark");
         }
 
+        private void ViewConsoleMenu_Click(object sender, EventArgs e)
+        {
+            ConsoleForm.ShowConsole();
+        }
+
         private void ToolsRpfBrowserMenu_Click(object sender, EventArgs e)
         {
             BrowseForm f = new BrowseForm();
@@ -4718,28 +4816,28 @@ namespace CodeWalker
 
     public class MainTreeFolder
     {
-        public string Name { get; set; }
-        public string Path { get; set; }
-        public string FullPath { get; set; }
-        public RpfFile RpfFile { get; set; }
-        public RpfDirectoryEntry RpfFolder { get; set; }
-        public List<string> Files { get; set; }
-        public MainTreeFolder Parent { get; set; }
-        public List<MainTreeFolder> Children { get; set; }
-        public List<MainListItem> ListItems { get; set; }
-        public TreeNode TreeNode { get; set; }
+        public string? Name { get; set; }
+        public string? Path { get; set; }
+        public string? FullPath { get; set; }
+        public RpfFile? RpfFile { get; set; }
+        public RpfDirectoryEntry? RpfFolder { get; set; }
+        public List<string>? Files { get; set; }
+        public MainTreeFolder? Parent { get; set; }
+        public List<MainTreeFolder>? Children { get; set; }
+        public List<MainListItem>? ListItems { get; set; }
+        public TreeNode? TreeNode { get; set; }
         public bool IsSearchResults { get; set; }
-        public string SearchTerm { get; set; }
+        public string? SearchTerm { get; set; }
         public bool IsExtraFolder { get; set; }
 
         public void AddFile(string file)
         {
-            if (Files == null) Files = new List<string>();
+            Files ??= new List<string>();
             Files.Add(file);
         }
         public void AddChild(MainTreeFolder child)
         {
-            if (Children == null) Children = new List<MainTreeFolder>();
+            Children ??= new List<MainTreeFolder>();
             Children.Add(child);
             child.Parent = this;
         }
@@ -4949,9 +5047,9 @@ namespace CodeWalker
     public class MainListItem
     {
         public string Name { get; set; }
-        public MainTreeFolder Parent { get; set; }
-        public MainTreeFolder Folder { get; set; }
-        public RpfFileEntry File { get; set; }
+        public MainTreeFolder? Parent { get; set; }
+        public MainTreeFolder? Folder { get; set; }
+        public RpfFileEntry? File { get; set; }
         public string Path { get; set; }
         public string FullPath { get; set; }
 

@@ -50,7 +50,7 @@
             this.wIPToolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
             this.tabControl1 = new System.Windows.Forms.TabControl();
             this.tabPage1 = new System.Windows.Forms.TabPage();
-            this.XmlTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.XmlTextBox = new CodeWalker.Utils.CodeTextBox();
             this.tabPage2 = new System.Windows.Forms.TabPage();
             this.RawPropertyGrid = new CodeWalker.WinForms.PropertyGridFix();
             this.OpenFileDialog = new System.Windows.Forms.OpenFileDialog();
@@ -60,7 +60,6 @@
             this.MainMenu.SuspendLayout();
             this.tabControl1.SuspendLayout();
             this.tabPage1.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).BeginInit();
             this.tabPage2.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -243,46 +242,14 @@
             // 
             // XmlTextBox
             // 
-            this.XmlTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.XmlTextBox.AutoIndentChars = false;
-            this.XmlTextBox.AutoIndentCharsPatterns = "";
-            this.XmlTextBox.AutoIndentExistingLines = false;
-            this.XmlTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.XmlTextBox.BackBrush = null;
-            this.XmlTextBox.CharHeight = 14;
-            this.XmlTextBox.CharWidth = 8;
-            this.XmlTextBox.CommentPrefix = null;
-            this.XmlTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.XmlTextBox.DelayedEventsInterval = 1;
-            this.XmlTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
             this.XmlTextBox.Dock = System.Windows.Forms.DockStyle.Fill;
             this.XmlTextBox.Font = new System.Drawing.Font("Courier New", 9.75F);
-            this.XmlTextBox.IsReplaceMode = false;
-            this.XmlTextBox.Language = FastColoredTextBoxNS.Language.XML;
-            this.XmlTextBox.LeftBracket = '<';
-            this.XmlTextBox.LeftBracket2 = '(';
+            this.XmlTextBox.Xml = true;
             this.XmlTextBox.Location = new System.Drawing.Point(3, 3);
             this.XmlTextBox.Name = "XmlTextBox";
-            this.XmlTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.XmlTextBox.RightBracket = '>';
-            this.XmlTextBox.RightBracket2 = ')';
-            this.XmlTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.XmlTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("XmlTextBox.ServiceColors")));
             this.XmlTextBox.Size = new System.Drawing.Size(825, 454);
             this.XmlTextBox.TabIndex = 1;
-            this.XmlTextBox.Zoom = 100;
-            this.XmlTextBox.TextChanged += new System.EventHandler<FastColoredTextBoxNS.TextChangedEventArgs>(this.XmlTextBox_TextChanged);
-            this.XmlTextBox.VisibleRangeChangedDelayed += new System.EventHandler(this.XmlTextBox_VisibleRangeChangedDelayed);
+            this.XmlTextBox.TextChanged += new System.EventHandler(this.XmlTextBox_TextChanged);
             // 
             // tabPage2
             // 
@@ -333,7 +300,6 @@
             this.MainMenu.PerformLayout();
             this.tabControl1.ResumeLayout(false);
             this.tabPage1.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).EndInit();
             this.tabPage2.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();
@@ -355,7 +321,7 @@
         private System.Windows.Forms.TabControl tabControl1;
         private System.Windows.Forms.TabPage tabPage1;
         private System.Windows.Forms.TabPage tabPage2;
-        private FastColoredTextBoxNS.FastColoredTextBox XmlTextBox;
+        private CodeWalker.Utils.CodeTextBox XmlTextBox;
         private WinForms.PropertyGridFix RawPropertyGrid;
         private System.Windows.Forms.OpenFileDialog OpenFileDialog;
         private System.Windows.Forms.SaveFileDialog SaveFileDialog;

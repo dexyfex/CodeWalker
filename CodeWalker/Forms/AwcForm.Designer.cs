@@ -52,7 +52,7 @@
             this.DetailsTabPage = new System.Windows.Forms.TabPage();
             this.DetailsPropertyGrid = new CodeWalker.WinForms.PropertyGridFix();
             this.XmlTabPage = new System.Windows.Forms.TabPage();
-            this.XmlTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.XmlTextBox = new CodeWalker.Utils.CodeTextBox();
             this.Timer = new System.Windows.Forms.Timer(this.components);
             this.saveFileDialog = new System.Windows.Forms.SaveFileDialog();
             this.MainTabControl.SuspendLayout();
@@ -62,7 +62,6 @@
             ((System.ComponentModel.ISupportInitialize)(this.PositionTrackBar)).BeginInit();
             this.DetailsTabPage.SuspendLayout();
             this.XmlTabPage.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).BeginInit();
             this.SuspendLayout();
             // 
             // MainTabControl
@@ -305,45 +304,13 @@
             // 
             // XmlTextBox
             // 
-            this.XmlTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.XmlTextBox.AutoIndentChars = false;
-            this.XmlTextBox.AutoIndentCharsPatterns = "";
-            this.XmlTextBox.AutoIndentExistingLines = false;
-            this.XmlTextBox.AutoScrollMinSize = new System.Drawing.Size(2, 14);
-            this.XmlTextBox.BackBrush = null;
-            this.XmlTextBox.CharHeight = 14;
-            this.XmlTextBox.CharWidth = 8;
-            this.XmlTextBox.CommentPrefix = null;
-            this.XmlTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.XmlTextBox.DelayedEventsInterval = 1;
-            this.XmlTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
             this.XmlTextBox.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.XmlTextBox.IsReplaceMode = false;
-            this.XmlTextBox.Language = FastColoredTextBoxNS.Language.XML;
-            this.XmlTextBox.LeftBracket = '<';
-            this.XmlTextBox.LeftBracket2 = '(';
+            this.XmlTextBox.Xml = true;
             this.XmlTextBox.Location = new System.Drawing.Point(0, 0);
             this.XmlTextBox.Name = "XmlTextBox";
-            this.XmlTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.XmlTextBox.RightBracket = '>';
-            this.XmlTextBox.RightBracket2 = ')';
-            this.XmlTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.XmlTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("XmlTextBox.ServiceColors")));
             this.XmlTextBox.Size = new System.Drawing.Size(701, 422);
             this.XmlTextBox.TabIndex = 2;
-            this.XmlTextBox.Zoom = 100;
-            this.XmlTextBox.TextChanged += new System.EventHandler<FastColoredTextBoxNS.TextChangedEventArgs>(this.XmlTextBox_TextChanged);
-            this.XmlTextBox.VisibleRangeChangedDelayed += new System.EventHandler(this.XmlTextBox_VisibleRangeChangedDelayed);
+            this.XmlTextBox.TextChanged += new System.EventHandler(this.XmlTextBox_TextChanged);
             // 
             // Timer
             // 
@@ -375,7 +342,6 @@
             ((System.ComponentModel.ISupportInitialize)(this.PositionTrackBar)).EndInit();
             this.DetailsTabPage.ResumeLayout(false);
             this.XmlTabPage.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).EndInit();
             this.ResumeLayout(false);
 
         }
@@ -406,6 +372,6 @@
         private System.Windows.Forms.SaveFileDialog saveFileDialog;
         private System.Windows.Forms.ColumnHeader PlaylistSizeHeader;
         private System.Windows.Forms.TabPage XmlTabPage;
-        private FastColoredTextBoxNS.FastColoredTextBox XmlTextBox;
+        private CodeWalker.Utils.CodeTextBox XmlTextBox;
     }
 }

@@ -34,7 +34,7 @@
             this.RelPropertyGrid = new CodeWalker.WinForms.PropertyGridFix();
             this.MainTabControl = new System.Windows.Forms.TabControl();
             this.XmlTabPage = new System.Windows.Forms.TabPage();
-            this.XmlTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.XmlTextBox = new CodeWalker.Utils.CodeTextBox();
             this.DetailsTabPage = new System.Windows.Forms.TabPage();
             this.NameTableTabPage = new System.Windows.Forms.TabPage();
             this.MainTextBox = new CodeWalker.WinForms.TextBoxFix();
@@ -56,7 +56,7 @@
             this.SynthCopyXMLButton = new System.Windows.Forms.Button();
             this.label1 = new System.Windows.Forms.Label();
             this.SynthsComboBox = new System.Windows.Forms.ComboBox();
-            this.SynthTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.SynthTextBox = new CodeWalker.Utils.CodeTextBox();
             this.MainToolbar = new System.Windows.Forms.ToolStrip();
             this.NewButton = new System.Windows.Forms.ToolStripSplitButton();
             this.OpenButton = new System.Windows.Forms.ToolStripSplitButton();
@@ -79,13 +79,11 @@
             this.SaveFileDialog = new System.Windows.Forms.SaveFileDialog();
             this.MainTabControl.SuspendLayout();
             this.XmlTabPage.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).BeginInit();
             this.DetailsTabPage.SuspendLayout();
             this.NameTableTabPage.SuspendLayout();
             this.SearchTabPage.SuspendLayout();
             this.SynthsTabPage.SuspendLayout();
             this.plotView1.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.SynthTextBox)).BeginInit();
             this.MainToolbar.SuspendLayout();
             this.MainStatusStrip.SuspendLayout();
             this.MainMenu.SuspendLayout();
@@ -130,46 +128,14 @@
             // 
             // XmlTextBox
             // 
-            this.XmlTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.XmlTextBox.AutoIndentChars = false;
-            this.XmlTextBox.AutoIndentCharsPatterns = "";
-            this.XmlTextBox.AutoIndentExistingLines = false;
-            this.XmlTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.XmlTextBox.BackBrush = null;
-            this.XmlTextBox.CharHeight = 14;
-            this.XmlTextBox.CharWidth = 8;
-            this.XmlTextBox.CommentPrefix = null;
-            this.XmlTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.XmlTextBox.DelayedEventsInterval = 1;
-            this.XmlTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
             this.XmlTextBox.Dock = System.Windows.Forms.DockStyle.Fill;
             this.XmlTextBox.Font = new System.Drawing.Font("Courier New", 9.75F);
-            this.XmlTextBox.IsReplaceMode = false;
-            this.XmlTextBox.Language = FastColoredTextBoxNS.Language.XML;
-            this.XmlTextBox.LeftBracket = '<';
-            this.XmlTextBox.LeftBracket2 = '(';
+            this.XmlTextBox.Xml = true;
             this.XmlTextBox.Location = new System.Drawing.Point(3, 3);
             this.XmlTextBox.Name = "XmlTextBox";
-            this.XmlTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.XmlTextBox.RightBracket = '>';
-            this.XmlTextBox.RightBracket2 = ')';
-            this.XmlTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.XmlTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("XmlTextBox.ServiceColors")));
             this.XmlTextBox.Size = new System.Drawing.Size(825, 454);
             this.XmlTextBox.TabIndex = 2;
-            this.XmlTextBox.Zoom = 100;
-            this.XmlTextBox.TextChanged += new System.EventHandler<FastColoredTextBoxNS.TextChangedEventArgs>(this.XmlTextBox_TextChanged);
-            this.XmlTextBox.VisibleRangeChangedDelayed += new System.EventHandler(this.XmlTextBox_VisibleRangeChangedDelayed);
+            this.XmlTextBox.TextChanged += new System.EventHandler(this.XmlTextBox_TextChanged);
             // 
             // DetailsTabPage
             // 
@@ -418,44 +384,12 @@
             this.SynthTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.SynthTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.SynthTextBox.AutoIndentChars = false;
-            this.SynthTextBox.AutoIndentCharsPatterns = "";
-            this.SynthTextBox.AutoIndentExistingLines = false;
-            this.SynthTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.SynthTextBox.BackBrush = null;
-            this.SynthTextBox.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.SynthTextBox.CharHeight = 14;
-            this.SynthTextBox.CharWidth = 8;
-            this.SynthTextBox.CommentPrefix = null;
-            this.SynthTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.SynthTextBox.DelayedEventsInterval = 1;
-            this.SynthTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
-            this.SynthTextBox.IsReplaceMode = false;
-            this.SynthTextBox.Language = FastColoredTextBoxNS.Language.XML;
-            this.SynthTextBox.LeftBracket = '<';
-            this.SynthTextBox.LeftBracket2 = '(';
+            this.SynthTextBox.BorderStyle = ScintillaNET.BorderStyle.FixedSingle;
             this.SynthTextBox.Location = new System.Drawing.Point(3, 149);
             this.SynthTextBox.Name = "SynthTextBox";
-            this.SynthTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.SynthTextBox.RightBracket = '>';
-            this.SynthTextBox.RightBracket2 = ')';
-            this.SynthTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.SynthTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("SynthTextBox.ServiceColors")));
             this.SynthTextBox.Size = new System.Drawing.Size(825, 308);
             this.SynthTextBox.TabIndex = 3;
-            this.SynthTextBox.Zoom = 100;
-            this.SynthTextBox.TextChangedDelayed += new System.EventHandler<FastColoredTextBoxNS.TextChangedEventArgs>(this.SynthTextBox_TextChangedDelayed);
+            this.SynthTextBox.TextChanged += new System.EventHandler(this.SynthTextBox_TextChanged);
             // 
             // MainToolbar
             // 
@@ -634,7 +568,6 @@
             this.Text = "Audio dat.rel Editor - CodeWalker by dexyfex";
             this.MainTabControl.ResumeLayout(false);
             this.XmlTabPage.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)(this.XmlTextBox)).EndInit();
             this.DetailsTabPage.ResumeLayout(false);
             this.NameTableTabPage.ResumeLayout(false);
             this.NameTableTabPage.PerformLayout();
@@ -644,7 +577,6 @@
             this.SynthsTabPage.PerformLayout();
             this.plotView1.ResumeLayout(false);
             this.plotView1.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.SynthTextBox)).EndInit();
             this.MainToolbar.ResumeLayout(false);
             this.MainToolbar.PerformLayout();
             this.MainStatusStrip.ResumeLayout(false);
@@ -671,7 +603,7 @@
         private System.Windows.Forms.TextBox SearchTextBox;
         private System.Windows.Forms.Button SearchButton;
         private System.Windows.Forms.TabPage XmlTabPage;
-        private FastColoredTextBoxNS.FastColoredTextBox XmlTextBox;
+        private CodeWalker.Utils.CodeTextBox XmlTextBox;
         private System.Windows.Forms.ToolStrip MainToolbar;
         private System.Windows.Forms.ToolStripSplitButton NewButton;
         private System.Windows.Forms.ToolStripSplitButton OpenButton;
@@ -695,7 +627,7 @@
         private System.Windows.Forms.TabPage SynthsTabPage;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.ComboBox SynthsComboBox;
-        private FastColoredTextBoxNS.FastColoredTextBox SynthTextBox;
+        private CodeWalker.Utils.CodeTextBox SynthTextBox;
         private System.Windows.Forms.Button SynthCopyXMLButton;
         private System.Windows.Forms.Button SynthPlayButton;
         private OxyPlot.WindowsForms.PlotView plotView1;
