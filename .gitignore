@@ -247,3 +247,10 @@ CodeWalker.Core.Tests/testsettings.local.json
 .test-baselines/
 .bench-results/
 BenchmarkDotNet.Artifacts/
+
+# JetBrains Rider
+.idea/
+
+# MSBuild solution metaprojects (written when MSBUILDEMITSOLUTION is set)
+*.metaproj
+*.metaproj.tmp
