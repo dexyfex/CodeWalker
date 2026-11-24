@@ -14,6 +14,7 @@ using CodeWalker.Core.Tests;
 //   compare <baseline.json> <current.json>    print a comparison of two result files
 //   lowercase [BenchmarkDotNet args]           EnsureLower lowercasing vs ToLowerOrdinal
 //   blocktype [BenchmarkDotNet args]           ReadBlock typed-block resolution, old throwaway new T() vs static GetType
+//   vectormath [BenchmarkDotNet args]          SharpDX vs System.Numerics Vector3 min/max and Matrix multiply, by value vs ref/in
 var mode = args.FirstOrDefault() ?? "";
 var rest = args.Skip(1).ToList();
 string? Option(string name)
@@ -94,6 +95,11 @@ switch (mode)
 
     case "blocktype":
         BenchmarkSwitcher.FromTypes([typeof(BlockTypeBenchmarks)]).Run([.. rest, "--filter", "*"],
+            DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
+        return 0;
+
+    case "vectormath":
+        BenchmarkSwitcher.FromTypes([typeof(VectorMathBenchmarks)]).Run([.. rest, "--filter", "*"],
             DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
         return 0;
 
