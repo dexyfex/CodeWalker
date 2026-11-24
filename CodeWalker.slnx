@@ -16,6 +16,7 @@
     <Platform Solution="*|Any CPU" Project="Win32" />
     <Build Solution="Debug|x64" Project="false" />
   </Project>
+  <Project Path="CodeWalker.Tests/CodeWalker.Tests.csproj" />
   <Project Path="CodeWalker.Vehicles/CodeWalker.Vehicles.csproj" />
   <Project Path="CodeWalker.WinForms/CodeWalker.WinForms.csproj" />
   <Project Path="CodeWalker/CodeWalker.csproj">

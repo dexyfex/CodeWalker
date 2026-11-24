@@ -10,6 +10,7 @@
       "CodeWalker.ModManager\\CodeWalker.ModManager.csproj",
       "CodeWalker.Peds\\CodeWalker.Peds.csproj",
       "CodeWalker.RPFExplorer\\CodeWalker.RPFExplorer.csproj",
+      "CodeWalker.Tests\\CodeWalker.Tests.csproj",
       "CodeWalker.Vehicles\\CodeWalker.Vehicles.csproj",
       "CodeWalker.WinForms\\CodeWalker.WinForms.csproj",
       "CodeWalker\\CodeWalker.csproj"

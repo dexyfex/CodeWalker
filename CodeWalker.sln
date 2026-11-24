@@ -31,6 +31,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeWalker.ModManager", "Co
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeWalker.Gen9Converter", "CodeWalker.Gen9Converter\CodeWalker.Gen9Converter.csproj", "{C099F538-B5F6-4AAF-B877-B0835DE4EFA6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeWalker.Tests", "CodeWalker.Tests\CodeWalker.Tests.csproj", "{965F8D75-33FE-48E1-B034-D5325BC549DF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -184,6 +186,18 @@ Global
 		{C099F538-B5F6-4AAF-B877-B0835DE4EFA6}.Release|x64.Build.0 = Release|Any CPU
 		{C099F538-B5F6-4AAF-B877-B0835DE4EFA6}.Release|x86.ActiveCfg = Release|Any CPU
 		{C099F538-B5F6-4AAF-B877-B0835DE4EFA6}.Release|x86.Build.0 = Release|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Debug|x64.Build.0 = Debug|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Debug|x86.Build.0 = Debug|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Release|x64.ActiveCfg = Release|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Release|x64.Build.0 = Release|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Release|x86.ActiveCfg = Release|Any CPU
+		{965F8D75-33FE-48E1-B034-D5325BC549DF}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
