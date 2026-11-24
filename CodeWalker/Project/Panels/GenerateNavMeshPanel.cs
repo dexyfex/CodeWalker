@@ -1,7 +1,8 @@
 ﻿using CodeWalker.Core.GameFiles.FileTypes.Builders;
 using CodeWalker.GameFiles;
 using CodeWalker.World;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -57,7 +58,7 @@ namespace CodeWalker.Project.Panels
             Vector2 min = FloatUtil.ParseVector2String(MinTextBox.Text);
             Vector2 max = FloatUtil.ParseVector2String(MaxTextBox.Text);
 
-            if (min == max)
+            if (Vector2.NearEqual(min, max))
             {
                 MessageBox.Show("Unable to generate - No valid area was specified!\nMake sure Min and Max form a box around the area you want to generate the nav meshes for.");
                 return;
@@ -298,7 +299,7 @@ namespace CodeWalker.Project.Panels
                     if (poly.Merged) continue;
                     var p1cnt = poly.Vertices.Length;
                     if (p1cnt < 3) continue;
-                    var vplane = new Plane(poly.Vertices[0], poly.Normal);
+                    var vplane = Plane.FromPointNormal(poly.Vertices[0], poly.Normal);
 
                     var polycenter = poly.GetCenter();
 
@@ -360,7 +361,7 @@ namespace CodeWalker.Project.Panels
                                 var v0 = varr[j0];
                                 var v1 = varr[j];
                                 var v2 = varr[j2];
-                                if (v0 == v2)
+                                if (Vector3.NearEqual(v0, v2))
                                 {
                                     if (j2 > j)
                                     {
@@ -461,8 +462,8 @@ namespace CodeWalker.Project.Panels
                         var vert1 = poly.Vertices[ip];
                         var verti = poly.Vertices[i];
                         var vert2 = poly.Vertices[ip2];
-                        var dp = Vector3.Dot(Vector3.Normalize(verti - vert0), Vector3.Normalize(vert2 - verti));
-                        var dp2 = Vector3.Dot(Vector3.Normalize(verti - vert0), Vector3.Normalize(vert1 - verti));
+                        var dp = Vector3.Dot(Vector3.SafeNormalize(verti - vert0), Vector3.SafeNormalize(vert2 - verti));
+                        var dp2 = Vector3.Dot(Vector3.SafeNormalize(verti - vert0), Vector3.SafeNormalize(vert1 - verti));
 
                         var usedpthresh = ((poly0 == null) || (poly0 == poly)) ? dpthresh2 : dpthresh1;
 
@@ -547,7 +548,7 @@ namespace CodeWalker.Project.Panels
                         var v2 = poly.Vertices[i2];
                         var v3 = poly.Vertices[i3];
 
-                        if ((v0 == v2) || (v0 == v3) || (v1 == v2) || (v1 == v3)) continue; //don't test if sharing a vertex.
+                        if ((Vector3.NearEqual(v0, v2)) || (Vector3.NearEqual(v0, v3)) || (Vector3.NearEqual(v1, v2)) || (Vector3.NearEqual(v1, v3))) continue; //don't test if sharing a vertex.
 
                         //https://rosettacode.org/wiki/Find_the_intersection_of_two_lines
                         float a1 = v1.Y - v0.Y;
@@ -944,7 +945,7 @@ namespace CodeWalker.Project.Panels
                 {
                     for (int i = 0; i < Vertices.Length; i++)
                     {
-                        if (Vertices[i] == v) return i;
+                        if (Vector3.NearEqual(Vertices[i], v)) return i;
                     }
                 }
                 return -1;
@@ -957,7 +958,7 @@ namespace CodeWalker.Project.Panels
                 {
                     for (int i = 0; i < Vertices.Length; i++)
                     {
-                        if (Vertices[i] == v)
+                        if (Vector3.NearEqual(Vertices[i], v))
                         {
                             removed = true;
                         }
@@ -1134,7 +1135,7 @@ namespace CodeWalker.Project.Panels
                             //polys.Add(poly);
                             //poly.AddGenVert(i);
                             //Vertices[i].PolyID = poly.Index;
-                            Plane vplane = new Plane(Vertices[i].Position, Vertices[i].Normal);
+                            Plane vplane = Plane.FromPointNormal(Vertices[i].Position, Vertices[i].Normal);
                             float plthresh = 0.25f; //threshold for plane dist test
 
                             int dpx = FindPolyEdgeDist(ref vplane, plthresh, i, 0);

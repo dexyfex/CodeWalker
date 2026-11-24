@@ -1,13 +1,12 @@
-﻿using SharpDX;
+﻿using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
-using MapFlags = SharpDX.Direct3D11.MapFlags;
-using SharpDX.Direct3D11;
+using MapFlags = Vortice.Direct3D11.MapFlags;
+using Vortice.Direct3D11;
 using System.IO;
 using CodeWalker.GameFiles;
 using CodeWalker.World;
@@ -17,8 +16,8 @@ namespace CodeWalker.Rendering
 
     public struct SkydomeShaderVSSceneVars
     {
-        public Matrix ViewProj;
-        public Matrix ViewInv;
+        public Matrix4x4 ViewProj;
+        public Matrix4x4 ViewInv;
     }
     public struct SkydomeShaderVSEntityVars
     {
@@ -27,7 +26,7 @@ namespace CodeWalker.Rendering
     }
     public struct SkydomeShaderVSModelVars
     {
-        public Matrix Transform;
+        public Matrix4x4 Transform;
     }
     public struct SkydomeShaderPSSceneVars
     {
@@ -40,8 +39,8 @@ namespace CodeWalker.Rendering
 
     public struct SkydomeShaderVSSunMoonVars
     {
-        public Matrix ViewProj;
-        public Matrix ViewInv;
+        public Matrix4x4 ViewProj;
+        public Matrix4x4 ViewInv;
         public Vector4 CamRel;
         public Vector2 Size;
         public Vector2 Offset;
@@ -100,12 +99,12 @@ namespace CodeWalker.Rendering
     {
         bool disposed = false;
 
-        VertexShader skyvs;
-        PixelShader skyps;
-        VertexShader sunvs;
-        PixelShader sunps;
-        VertexShader moonvs;
-        PixelShader moonps;
+        ID3D11VertexShader skyvs;
+        ID3D11PixelShader skyps;
+        ID3D11VertexShader sunvs;
+        ID3D11PixelShader sunps;
+        ID3D11VertexShader moonvs;
+        ID3D11PixelShader moonps;
 
         GpuVarsBuffer<SkydomeShaderSkySystemLocals> SkyLocalVars;
         GpuVarsBuffer<SkydomeShaderVSSceneVars> VSSceneVars;
@@ -117,11 +116,11 @@ namespace CodeWalker.Rendering
         GpuVarsBuffer<SkydomeShaderPSSunMoonVars> PSSunMoonVars;
 
 
-        SamplerState texsampler;
+        ID3D11SamplerState texsampler;
 
-        InputLayout skylayout;
-        InputLayout sunlayout;
-        InputLayout moonlayout;
+        ID3D11InputLayout skylayout;
+        ID3D11InputLayout sunlayout;
+        ID3D11InputLayout moonlayout;
 
         UnitDisc sundisc;
         UnitQuad moonquad;
@@ -129,7 +128,7 @@ namespace CodeWalker.Rendering
         public bool EnableHDR { get; set; }
 
 
-        public SkydomeShader(Device device)
+        public SkydomeShader(ID3D11Device device)
         {
             byte[] skyvsbytes = PathUtil.ReadAllBytes("Shaders\\SkydomeVS.cso");
             byte[] skypsbytes = PathUtil.ReadAllBytes("Shaders\\SkydomePS.cso");
@@ -138,12 +137,12 @@ namespace CodeWalker.Rendering
             byte[] moonvsbytes = PathUtil.ReadAllBytes("Shaders\\SkyMoonVS.cso");
             byte[] moonpsbytes = PathUtil.ReadAllBytes("Shaders\\SkyMoonPS.cso");
 
-            skyvs = new VertexShader(device, skyvsbytes);
-            skyps = new PixelShader(device, skypsbytes);
-            sunvs = new VertexShader(device, sunvsbytes);
-            sunps = new PixelShader(device, sunpsbytes);
-            moonvs = new VertexShader(device, moonvsbytes);
-            moonps = new PixelShader(device, moonpsbytes);
+            skyvs = device.CreateVertexShader(skyvsbytes);
+            skyps = device.CreatePixelShader(skypsbytes);
+            sunvs = device.CreateVertexShader(sunvsbytes);
+            sunps = device.CreatePixelShader(sunpsbytes);
+            moonvs = device.CreateVertexShader(moonvsbytes);
+            moonps = device.CreatePixelShader(moonpsbytes);
 
             SkyLocalVars = new GpuVarsBuffer<SkydomeShaderSkySystemLocals>(device);
             VSSceneVars = new GpuVarsBuffer<SkydomeShaderVSSceneVars>(device);
@@ -155,43 +154,43 @@ namespace CodeWalker.Rendering
             PSSunMoonVars = new GpuVarsBuffer<SkydomeShaderPSSunMoonVars>(device);
 
             sundisc = new UnitDisc(device, 30, true);
-            sunlayout = new InputLayout(device, sunvsbytes, sundisc.GetLayout());
-            skylayout = new InputLayout(device, skyvsbytes, VertexTypeGTAV.GetLayout(VertexType.PTT));
+            sunlayout = device.CreateInputLayout(sundisc.GetLayout(), sunvsbytes);
+            skylayout = device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PTT), skyvsbytes);
 
             moonquad = new UnitQuad(device, true);
-            moonlayout = new InputLayout(device, moonvsbytes, moonquad.GetLayout());
+            moonlayout = device.CreateInputLayout(moonquad.GetLayout(), moonvsbytes);
 
-            texsampler = new SamplerState(device, new SamplerStateDescription()
+            texsampler = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
                 AddressW = TextureAddressMode.Wrap,
-                BorderColor = Color.Black,
-                ComparisonFunction = Comparison.Always,
+                BorderColor = Color.Black.ToVortice(),
+                ComparisonFunc = ComparisonFunction.Always,
                 Filter = Filter.MinMagMipLinear,
-                MaximumAnisotropy = 1,
-                MaximumLod = float.MaxValue,
-                MinimumLod = 0,
-                MipLodBias = 0,
+                MaxAnisotropy = 1,
+                MaxLOD = float.MaxValue,
+                MinLOD = 0,
+                MipLODBias = 0,
             });
 
         }
 
 
 
-        public override void SetShader(DeviceContext context)
+        public override void SetShader(ID3D11DeviceContext context)
         {
-            context.VertexShader.Set(skyvs);
-            context.PixelShader.Set(skyps);
+            context.VSSetShader(skyvs);
+            context.PSSetShader(skyps);
         }
 
-        public override bool SetInputLayout(DeviceContext context, VertexType type)
+        public override bool SetInputLayout(ID3D11DeviceContext context, VertexType type)
         {
             if (type != VertexType.PTT)
             {
                 return false;
             }
-            context.InputAssembler.InputLayout = skylayout;
+            context.IASetInputLayout(skylayout);
             return true;
         }
 
@@ -259,14 +258,14 @@ namespace CodeWalker.Rendering
             SkyLocalVars.Vars.noisePhase = Vector4.Zero;
         }
 
-        public override void SetSceneVars(DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
+        public override void SetSceneVars(ID3D11DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
         {
             SkyLocalVars.Update(context);
             SkyLocalVars.SetVSCBuffer(context, 0);
             SkyLocalVars.SetPSCBuffer(context, 0);
 
-            VSSceneVars.Vars.ViewProj = Matrix.Transpose(camera.ViewProjMatrix);
-            VSSceneVars.Vars.ViewInv = Matrix.Transpose(camera.ViewInvMatrix);
+            VSSceneVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
+            VSSceneVars.Vars.ViewInv = Matrix4x4.Transpose(camera.ViewInvMatrix);
             VSSceneVars.Update(context);
             VSSceneVars.SetVSCBuffer(context, 1);
 
@@ -276,7 +275,7 @@ namespace CodeWalker.Rendering
             PSSceneVars.SetPSCBuffer(context, 1);
         }
 
-        public override void SetEntityVars(DeviceContext context, ref RenderableInst rend)
+        public override void SetEntityVars(ID3D11DeviceContext context, ref RenderableInst rend)
         {
             VSEntityVars.Vars.CamRel = new Vector4(rend.CamRel, 0.0f);
             VSEntityVars.Vars.Orientation = rend.Orientation;
@@ -284,52 +283,52 @@ namespace CodeWalker.Rendering
             VSEntityVars.SetVSCBuffer(context, 2);
         }
 
-        public override void SetModelVars(DeviceContext context, RenderableModel model)
+        public override void SetModelVars(ID3D11DeviceContext context, RenderableModel model)
         {
             if (!model.UseTransform) return;
-            VSModelVars.Vars.Transform = Matrix.Transpose(model.Transform);
+            VSModelVars.Vars.Transform = Matrix4x4.Transpose(model.Transform);
             VSModelVars.Update(context);
             VSModelVars.SetVSCBuffer(context, 3);
         }
 
-        public override void SetGeomVars(DeviceContext context, RenderableGeometry geom)
+        public override void SetGeomVars(ID3D11DeviceContext context, RenderableGeometry geom)
         {
             //don't use this version
         }
 
-        public void SetTextures(DeviceContext context, RenderableTexture starfield)
+        public void SetTextures(ID3D11DeviceContext context, RenderableTexture starfield)
         {
             if (starfield != null)
             {
-                context.PixelShader.SetSampler(0, texsampler);
+                context.PSSetSampler(0, texsampler);
                 starfield.SetPSResource(context, 0);
             }
         }
 
-        public override void UnbindResources(DeviceContext context)
+        public override void UnbindResources(ID3D11DeviceContext context)
         {
-            context.VertexShader.SetConstantBuffer(0, null);
-            context.PixelShader.SetConstantBuffer(0, null);
-            context.VertexShader.SetConstantBuffer(1, null);
-            context.PixelShader.SetConstantBuffer(1, null);
-            context.VertexShader.SetConstantBuffer(2, null);
-            context.VertexShader.SetConstantBuffer(3, null);
-            context.PixelShader.SetSampler(0, null);
-            context.PixelShader.SetShaderResource(0, null);
-            context.VertexShader.Set(null);
-            context.PixelShader.Set(null);
+            context.VSSetConstantBuffer(0, null);
+            context.PSSetConstantBuffer(0, null);
+            context.VSSetConstantBuffer(1, null);
+            context.PSSetConstantBuffer(1, null);
+            context.VSSetConstantBuffer(2, null);
+            context.VSSetConstantBuffer(3, null);
+            context.PSSetSampler(0, null);
+            context.PSSetShaderResource(0, null);
+            context.VSSetShader(null);
+            context.PSSetShader(null);
         }
 
 
 
-        public void RenderSun(DeviceContext context, Camera camera, Weather weather, ShaderGlobalLights lights)
+        public void RenderSun(ID3D11DeviceContext context, Camera camera, Weather weather, ShaderGlobalLights lights)
         {
 
-            context.VertexShader.Set(sunvs);
-            context.PixelShader.Set(sunps);
+            context.VSSetShader(sunvs);
+            context.PSSetShader(sunps);
 
-            VSSunMoonVars.Vars.ViewProj = Matrix.Transpose(camera.ViewProjMatrix);
-            VSSunMoonVars.Vars.ViewInv = Matrix.Transpose(camera.ViewInvMatrix);
+            VSSunMoonVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
+            VSSunMoonVars.Vars.ViewInv = Matrix4x4.Transpose(camera.ViewInvMatrix);
             VSSunMoonVars.Vars.CamRel = new Vector4(lights.CurrentSunDir, 0);
             VSSunMoonVars.Vars.Size = new Vector2(weather.CurrentValues.skySunDiscSize * 0.008f);
             VSSunMoonVars.Vars.Offset = Vector2.Zero;
@@ -340,22 +339,22 @@ namespace CodeWalker.Rendering
             PSSunMoonVars.Update(context);
             PSSunMoonVars.SetPSCBuffer(context, 0);
 
-            context.InputAssembler.InputLayout = sunlayout;
+            context.IASetInputLayout(sunlayout);
             sundisc.Draw(context);
         }
 
-        public void RenderMoon(DeviceContext context, Camera camera, Weather weather, ShaderGlobalLights lights, RenderableTexture moontex)
+        public void RenderMoon(ID3D11DeviceContext context, Camera camera, Weather weather, ShaderGlobalLights lights, RenderableTexture moontex)
         {
-            context.VertexShader.Set(moonvs);
-            context.PixelShader.Set(moonps);
+            context.VSSetShader(moonvs);
+            context.PSSetShader(moonps);
 
 
             Quaternion ori = Quaternion.Invert(Quaternion.LookAtRH(Vector3.Zero, lights.CurrentMoonDir, lights.MoonAxis));
-            Matrix omat = ori.ToMatrix();
+            Matrix4x4 omat = ori.ToMatrix();
 
 
-            VSSunMoonVars.Vars.ViewProj = Matrix.Transpose(camera.ViewProjMatrix);
-            VSSunMoonVars.Vars.ViewInv = Matrix.Transpose(omat);// camera.ViewInvMatrix);
+            VSSunMoonVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
+            VSSunMoonVars.Vars.ViewInv = Matrix4x4.Transpose(omat);// camera.ViewInvMatrix);
             VSSunMoonVars.Vars.CamRel = new Vector4(lights.CurrentMoonDir, 0);
             VSSunMoonVars.Vars.Size = new Vector2(weather.CurrentValues.skyMoonDiscSize * 0.008f);
             VSSunMoonVars.Vars.Offset = Vector2.Zero;
@@ -366,10 +365,10 @@ namespace CodeWalker.Rendering
             PSSunMoonVars.Update(context);
             PSSunMoonVars.SetPSCBuffer(context, 0);
 
-            context.PixelShader.SetSampler(0, texsampler);
+            context.PSSetSampler(0, texsampler);
             moontex.SetPSResource(context, 0);
 
-            context.InputAssembler.InputLayout = moonlayout;
+            context.IASetInputLayout(moonlayout);
             moonquad.Draw(context);
         }
 

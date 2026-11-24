@@ -1,6 +1,6 @@
 ﻿using CodeWalker.GameFiles;
-using SharpDX.Multimedia;
-using SharpDX.XAudio2;
+using Vortice.Multimedia;
+using Vortice.XAudio2;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -16,15 +16,15 @@ namespace CodeWalker.Utils
 
     public class AudioPlayer
     {
-        private XAudio2 xAudio2;
-        private MasteringVoice masteringVoice;
+        private IXAudio2 xAudio2;
+        private IXAudio2MasteringVoice masteringVoice;
 
         public class AudioVoice
         {
             public AwcStream audio;
             public SoundStream soundStream;
             public AudioBuffer audioBuffer;
-            public SourceVoice sourceVoice;
+            public IXAudio2SourceVoice sourceVoice;
             public float[] outputMatrix = new[] { 1.0f, 1.0f }; //left/right channel output levels
             public float trackLength;
         }
@@ -60,8 +60,8 @@ namespace CodeWalker.Utils
         {
             if (xAudio2 == null)
             {
-                xAudio2 = new XAudio2();
-                masteringVoice = new MasteringVoice(xAudio2);
+                xAudio2 = XAudio2.XAudio2Create();
+                masteringVoice = xAudio2.CreateMasteringVoice();
             }
 
             if ((voices == null) || (voices.Length != audios.Length))
@@ -86,12 +86,10 @@ namespace CodeWalker.Utils
                     var wavStream = audio.GetWavStream();
                     var soundStream = new SoundStream(wavStream);
                     voice.soundStream = soundStream;
-                    voice.audioBuffer = new AudioBuffer
-                    {
-                        Stream = soundStream.ToDataStream(),
-                        AudioBytes = (int)soundStream.Length,
-                        Flags = BufferFlags.EndOfStream
-                    };
+                    var samples = new byte[soundStream.Length];
+                    soundStream.ReadExactly(samples);
+                    voice.audioBuffer?.Dispose();
+                    voice.audioBuffer = new AudioBuffer(samples, BufferFlags.EndOfStream); // copies into native memory
                     soundStream.Close();
                     wavStream.Close();
                 }
@@ -105,7 +103,7 @@ namespace CodeWalker.Utils
             {
                 foreach (var voice in voices)
                 {
-                    voice.audioBuffer.PlayBegin = (int)(voice.soundStream.Format.SampleRate * playBegin) / 128 * 128;
+                    voice.audioBuffer.PlayBegin = (uint)((int)(voice.soundStream.Format.SampleRate * playBegin) / 128 * 128);
                 }
                 if (playtimer.IsRunning)
                 {
@@ -125,7 +123,7 @@ namespace CodeWalker.Utils
             trackFinished = false;
             foreach (var voice in voices)
             {
-                var sourceVoice = new SourceVoice(xAudio2, voice.soundStream.Format, true);
+                var sourceVoice = xAudio2.CreateSourceVoice(voice.soundStream.Format, true);
                 sourceVoice.SubmitSourceBuffer(voice.audioBuffer, voice.soundStream.DecodedPacketsInfo);
                 sourceVoice.BufferEnd += (context) => trackFinished = true;
                 sourceVoice.SetVolume(volume);
@@ -191,7 +189,7 @@ namespace CodeWalker.Utils
             }
             foreach (var voice in voices)
             {
-                voice?.audioBuffer?.Stream?.Dispose();
+                voice?.audioBuffer?.Dispose();
             }
         }
 

@@ -1,9 +1,10 @@
 ﻿using CodeWalker.GameFiles;
 using CodeWalker.Rendering;
 using CodeWalker.Utils;
-using SharpDX;
-using SharpDX.Direct3D11;
-using SharpDX.DXGI;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

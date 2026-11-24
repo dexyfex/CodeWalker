@@ -1,15 +1,14 @@
 ﻿using CodeWalker.GameFiles;
-using SharpDX.Direct3D11;
+using Vortice.Direct3D11;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
 using CodeWalker.World;
-using SharpDX.Direct3D;
-using SharpDX;
+using Vortice.Direct3D;
+using CodeWalker.Mathematics;
+using System.Numerics;
 
 namespace CodeWalker.Rendering
 {
@@ -168,8 +167,8 @@ namespace CodeWalker.Rendering
             bool hastransforms = false;
             bool hasbones = false;
             Skeleton skeleton = drawable.Skeleton;
-            Matrix[] modeltransforms = null;
-            Matrix[] fragtransforms = null;
+            Matrix4x4[] modeltransforms = null;
+            Matrix4x4[] fragtransforms = null;
             Vector4 fragoffset = Vector4.Zero;
             int fragtransformid = 0;
             Bone[] bones = null;
@@ -189,7 +188,7 @@ namespace CodeWalker.Rendering
                         var posebonecount = pose.Items.Length;
                         if ((modeltransforms == null))// || (modeltransforms.Length != posebonecount))
                         {
-                            modeltransforms = new Matrix[posebonecount];
+                            modeltransforms = new Matrix4x4[posebonecount];
                         }
                         var modelbonecount = modeltransforms.Length;
                         var maxbonecount = Math.Min(posebonecount, modelbonecount);
@@ -199,7 +198,7 @@ namespace CodeWalker.Rendering
                             Vector4 r1 = p.Row1;
                             Vector4 r2 = p.Row2;
                             Vector4 r3 = p.Row3;
-                            modeltransforms[i] = new Matrix(r1.X, r2.X, r3.X, 0.0f, r1.Y, r2.Y, r3.Y, 0.0f, r1.Z, r2.Z, r3.Z, 0.0f, r1.W, r2.W, r3.W, 1.0f);
+                            modeltransforms[i] = new Matrix4x4(r1.X, r2.X, r3.X, 0.0f, r1.Y, r2.Y, r3.Y, 0.0f, r1.Z, r2.Z, r3.Z, 0.0f, r1.W, r2.W, r3.W, 1.0f);
                         }
                         usepose = true;
                     }
@@ -269,7 +268,7 @@ namespace CodeWalker.Rendering
 
                     int boneidx = model.BoneIndex;
 
-                    Matrix trans = (boneidx < modeltransforms.Length) ? modeltransforms[boneidx] : Matrix.Identity;
+                    Matrix4x4 trans = (boneidx < modeltransforms.Length) ? modeltransforms[boneidx] : Matrix4x4.Identity;
                     Bone bone = (hasbones && (boneidx < bones.Length)) ? bones[boneidx] : null;
 
                     if (mi < HDModels.Length) //populate bone links map for hd models
@@ -288,7 +287,7 @@ namespace CodeWalker.Rendering
                         if (fragtransformid < fragtransforms.Length)
                         {
                             trans = fragtransforms[fragtransformid];
-                            trans.Row4 += fragoffset;
+                            trans.W += fragoffset;
                         }
                         else
                         { }
@@ -300,16 +299,16 @@ namespace CodeWalker.Rendering
                         short parentind = ((pinds != null) && (boneidx < pinds.Length)) ? pinds[boneidx] : (short)-1;
                         while ((parentind >= 0) && (parentind < pinds.Length))
                         {
-                            Matrix ptrans = (parentind < modeltransforms.Length) ? modeltransforms[parentind] : Matrix.Identity;
+                            Matrix4x4 ptrans = (parentind < modeltransforms.Length) ? modeltransforms[parentind] : Matrix4x4.Identity;
                             ptrans.Column4 = Vector4.UnitW;
-                            trans = Matrix.Multiply(trans, ptrans);
+                            trans = Matrix4x4.Multiply(trans, ptrans);
                             parentind = ((pinds != null) && (parentind < pinds.Length)) ? pinds[parentind] : (short)-1;
                         }
                     }
 
                     if (model.IsSkinMesh)
                     {
-                        model.Transform = Matrix.Identity;
+                        model.Transform = Matrix4x4.Identity;
                     }
                     else
                     {
@@ -357,7 +356,7 @@ namespace CodeWalker.Rendering
             return rmodel;
         }
 
-        public override void Load(Device device)
+        public override void Load(ID3D11Device device)
         {
             if (AllModels != null)
             {
@@ -762,7 +761,7 @@ namespace CodeWalker.Rendering
         public uint RenderMaskFlags; //flags.......
 
         public bool UseTransform;
-        public Matrix Transform;
+        public Matrix4x4 Transform;
 
         public int BoneIndex = 0;
         public bool IsSkinMesh = false;
@@ -813,8 +812,8 @@ namespace CodeWalker.Rendering
     public class RenderableGeometry
     {
         public RenderableModel Owner;
-        public Buffer VertexBuffer { get; set; }
-        public Buffer IndexBuffer { get; set; }
+        public ID3D11Buffer VertexBuffer { get; set; }
+        public ID3D11Buffer IndexBuffer { get; set; }
         public VertexBufferBinding VBBinding;
         public DrawableGeometry DrawableGeom;
         public VertexType VertexType { get; set; }
@@ -1085,79 +1084,79 @@ namespace CodeWalker.Rendering
 
         }
 
-        public void Load(Device device)
+        public void Load(ID3D11Device device)
         {
 
-            VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, DrawableGeom.VertexData.VertexBytes);
+            VertexBuffer = device.CreateBuffer(DrawableGeom.VertexData.VertexBytes, BindFlags.VertexBuffer);
 
             //object v = DrawableGeom.VertexData.Vertices;
             //switch (VertexType)
             //{
             //    case VertexType.Default:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypeDefault[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypeDefault[], BindFlags.VertexBuffer);
             //        break; //P,N,C,T
             //    case VertexType.DefaultEx:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypeDefaultEx[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypeDefaultEx[], BindFlags.VertexBuffer);
             //        break; //P,N,C,T,Ext
             //    case VertexType.PNCCT:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCCT[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCT[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCCTTTT:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCCTTTT[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTTTT[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PCCNCCTTX:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePCCNCCTTX[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCCTTX[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PCCNCCT:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePCCNCCT[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCCT[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCTTTX:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCTTTX[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCTTTX[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCTTTX_2:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCTTTX_2[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCTTTX_2[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCTTTX_3:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCTTTX_3[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCTTTX_3[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCTTX:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCTTX[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCTTX[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCCTTX:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCCTTX[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTTX[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCCTTX_2:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCCTTX_2[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTTX_2[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCCTTTX:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCCTTTX[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTTTX[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PCCNCCTX:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePCCNCCTX[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCCTX[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PCCNCTX:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePCCNCTX[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCTX[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PCCNCT:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePCCNCT[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCT[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCCTT:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCCTT[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTT[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNCCTX:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNCCTX[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTX[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PTT:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePTT[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePTT[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PNC:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePNC[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNC[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PCT:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePCT[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCT[], BindFlags.VertexBuffer);
             //        break;
             //    case VertexType.PT:
-            //        VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, v as VertexTypePT[]);
+            //        VertexBuffer = device.CreateBuffer(v as VertexTypePT[], BindFlags.VertexBuffer);
             //        break;
             //    default:
             //        break;
@@ -1169,7 +1168,7 @@ namespace CodeWalker.Rendering
 
             if (DrawableGeom.IndexBuffer != null)
             {
-                IndexBuffer = Buffer.Create(device, BindFlags.IndexBuffer, DrawableGeom.IndexBuffer.Indices);
+                IndexBuffer = device.CreateBuffer(DrawableGeom.IndexBuffer.Indices, BindFlags.IndexBuffer);
             }
 
         }
@@ -1208,32 +1207,32 @@ namespace CodeWalker.Rendering
 
         }
 
-        public void Render(DeviceContext context)
+        public void Render(ID3D11DeviceContext context)
         {
             if ((VertexBuffer == null) || (IndexBuffer == null))
             {
                 return;
             }
 
-            context.InputAssembler.PrimitiveTopology = Topology;
-            context.InputAssembler.SetVertexBuffers(0, VBBinding);
-            context.InputAssembler.SetIndexBuffer(IndexBuffer, SharpDX.DXGI.Format.R16_UInt, 0);
+            context.IASetPrimitiveTopology(Topology);
+            context.IASetVertexBuffer(0, VBBinding);
+            context.IASetIndexBuffer(IndexBuffer, Vortice.DXGI.Format.R16_UInt, 0);
 
-            context.DrawIndexed(IndexCount, 0, 0);
+            context.DrawIndexed((uint)IndexCount, 0, 0);
         }
 
-        public void RenderInstanced(DeviceContext context, int instCount)
+        public void RenderInstanced(ID3D11DeviceContext context, int instCount)
         {
             if ((VertexBuffer == null) || (IndexBuffer == null))
             {
                 return;
             }
 
-            context.InputAssembler.PrimitiveTopology = Topology;
-            context.InputAssembler.SetVertexBuffers(0, VBBinding);
-            context.InputAssembler.SetIndexBuffer(IndexBuffer, SharpDX.DXGI.Format.R16_UInt, 0);
+            context.IASetPrimitiveTopology(Topology);
+            context.IASetVertexBuffer(0, VBBinding);
+            context.IASetIndexBuffer(IndexBuffer, Vortice.DXGI.Format.R16_UInt, 0);
 
-            context.DrawIndexedInstanced(IndexCount, instCount, 0, 0, 0);
+            context.DrawIndexedInstanced((uint)IndexCount, (uint)instCount, 0, 0, 0);
         }
 
     }
@@ -1242,8 +1241,8 @@ namespace CodeWalker.Rendering
     {
         public uint Hash { get; private set; }
         public string Name { get; private set; }
-        public Texture2D Texture2D { get; set; }
-        public ShaderResourceView ShaderResourceView { get; set; }
+        public ID3D11Texture2D Texture2D { get; set; }
+        public ID3D11ShaderResourceView ShaderResourceView { get; set; }
 
 
         public override void Init(Texture tex)
@@ -1257,12 +1256,14 @@ namespace CodeWalker.Rendering
 
         }
 
-        public override void Load(Device device)
+        public override void Load(ID3D11Device device)
         {
             if ((Key != null) && (Key.Data != null) && (Key.Data.FullData != null))
             {
-                using (var stream = DataStream.Create(Key.Data.FullData, true, false))
+                var handle = System.Runtime.InteropServices.GCHandle.Alloc(Key.Data.FullData, System.Runtime.InteropServices.GCHandleType.Pinned);
+                try
                 {
+                    var data = handle.AddrOfPinnedObject();
 
                     var format = TextureFormats.GetDXGIFormat(Key.Format);
                     var width = Key.Width;
@@ -1270,12 +1271,12 @@ namespace CodeWalker.Rendering
                     int mips = Key.Levels;
                     int rowpitch, slicepitch;
                     var totlength = Key.Data.FullData.Length;
-                    int pxsize = TextureFormats.ByteSize(Key.Format); // SharpDX.DXGI.FormatHelper.SizeOfInBytes(desc.Format);
+                    int pxsize = TextureFormats.ByteSize(Key.Format); // (int)(FormatHelper.GetBitsPerPixel(format) / 8);
 
                     //get databoxes for mips
                     int offset = 0;
                     int level = 1;
-                    List<DataBox> boxes = new List<DataBox>();
+                    List<SubresourceData> boxes = new List<SubresourceData>();
                     for (int i = 0; i < mips; i++)
                     {
                         if (offset >= totlength) break; //only load as many mips as there are..
@@ -1284,7 +1285,7 @@ namespace CodeWalker.Rendering
                         var miph = height / level;
 
                         TextureFormats.ComputePitch(format, mipw, miph, out rowpitch, out slicepitch, 0);
-                        var mipbox = new DataBox(stream.DataPointer + offset, rowpitch, slicepitch);
+                        var mipbox = new SubresourceData(data + offset, (uint)rowpitch, (uint)slicepitch);
                         boxes.Add(mipbox);
 
                         offset += slicepitch;
@@ -1302,12 +1303,12 @@ namespace CodeWalker.Rendering
                     {
                         ArraySize = 1,
                         BindFlags = BindFlags.ShaderResource,
-                        CpuAccessFlags = CpuAccessFlags.None,
+                        CPUAccessFlags = CpuAccessFlags.None,
                         Format = format,
                         Height = Key.Height,
-                        MipLevels = mips,//Texture.Levels,
-                        OptionFlags = ResourceOptionFlags.None,
-                        SampleDescription = new SharpDX.DXGI.SampleDescription(1, 0),
+                        MipLevels = (uint)mips,//Texture.Levels,
+                        MiscFlags = ResourceOptionFlags.None,
+                        SampleDescription = new Vortice.DXGI.SampleDescription(1, 0),
                         Usage = ResourceUsage.Default,
                         Width = Key.Width
                     };
@@ -1315,14 +1316,18 @@ namespace CodeWalker.Rendering
 
                     try
                     {
-                        //Texture2D = new Texture2D(device, desc, new[] { box }); //single mip
-                        Texture2D = new Texture2D(device, desc, boxes.ToArray()); //multiple mips
-                        ShaderResourceView = new ShaderResourceView(device, Texture2D);
+                        //Texture2D = device.CreateTexture2D(desc, new[] { box }); //single mip
+                        Texture2D = device.CreateTexture2D(desc, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(boxes)); //multiple mips
+                        ShaderResourceView = device.CreateShaderResourceView(Texture2D);
                     }
                     catch //(Exception ex)
                     {
                         //string str = ex.ToString(); //todo: don't fail silently..
                     }
+                }
+                finally
+                {
+                    handle.Free();
                 }
             }
 
@@ -1331,14 +1336,14 @@ namespace CodeWalker.Rendering
             IsLoaded = true;
         }
 
-        public void SetVSResource(DeviceContext context, int slot)
+        public void SetVSResource(ID3D11DeviceContext context, int slot)
         {
-            context.VertexShader.SetShaderResource(slot, ShaderResourceView);
+            context.VSSetShaderResource((uint)slot, ShaderResourceView);
             //LastUseTime = DateTime.Now;
         }
-        public void SetPSResource(DeviceContext context, int slot)
+        public void SetPSResource(ID3D11DeviceContext context, int slot)
         {
-            context.PixelShader.SetShaderResource(slot, ShaderResourceView);
+            context.PSSetShaderResource((uint)slot, ShaderResourceView);
             //LastUseTime = DateTime.Now;
         }
 
@@ -1399,7 +1404,7 @@ namespace CodeWalker.Rendering
             Colour = new Vector3(l.ColorR, l.ColorG, l.ColorB) * (2.0f * l.Intensity  / 255.0f);
             Direction = dir;
             TangentX = tan;
-            TangentY = Vector3.Normalize(Vector3.Cross(l.Direction, TangentX));
+            TangentY = Vector3.SafeNormalize(Vector3.Cross(l.Direction, TangentX));
             Type = l.Type;
             Intensity = l.Intensity;
             Falloff = l.Falloff;
@@ -1442,7 +1447,7 @@ namespace CodeWalker.Rendering
 
         }
 
-        public override void Load(Device device)
+        public override void Load(ID3D11Device device)
         {
             if (Key != null)
             {
@@ -1559,7 +1564,7 @@ namespace CodeWalker.Rendering
 
         }
 
-        public override void Load(Device device)
+        public override void Load(ID3D11Device device)
         {
             if ((Points != null) && (Points.Length > 0))
             {
@@ -1638,7 +1643,7 @@ namespace CodeWalker.Rendering
 
         }
 
-        public override void Load(Device device)
+        public override void Load(ID3D11Device device)
         {
             if ((InstanceData != null) && (InstanceData.Length > 0))
             {
@@ -1667,12 +1672,12 @@ namespace CodeWalker.Rendering
 
         public EditorVertex[] PathVertices;
         public int PathVertexCount { get; set; }
-        public Buffer PathVertexBuffer { get; set; }
+        public ID3D11Buffer PathVertexBuffer { get; set; }
         public VertexBufferBinding PathVBBinding;
 
         public EditorVertex[] TriangleVertices;
         public int TriangleVertexCount { get; set; }
-        public Buffer TriangleVertexBuffer { get; set; }
+        public ID3D11Buffer TriangleVertexBuffer { get; set; }
         public VertexBufferBinding TriangleVBBinding;
 
         public Vector4[] Nodes;
@@ -1705,11 +1710,11 @@ namespace CodeWalker.Rendering
 
         }
 
-        public override void Load(Device device)
+        public override void Load(ID3D11Device device)
         {
             if ((PathVertices != null) && (PathVertices.Length > 0))
             {
-                PathVertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, PathVertices);
+                PathVertexBuffer = device.CreateBuffer(PathVertices, BindFlags.VertexBuffer);
                 if (PathVertexBuffer != null)
                 {
                     PathVBBinding = new VertexBufferBinding(PathVertexBuffer, VertexStride, 0);
@@ -1718,7 +1723,7 @@ namespace CodeWalker.Rendering
 
             if ((TriangleVertices != null) && (TriangleVertices.Length > 0))
             {
-                TriangleVertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, TriangleVertices);
+                TriangleVertexBuffer = device.CreateBuffer(TriangleVertices, BindFlags.VertexBuffer);
                 if (TriangleVertexBuffer != null)
                 {
                     TriangleVBBinding = new VertexBufferBinding(TriangleVertexBuffer, VertexStride, 0);
@@ -1765,8 +1770,8 @@ namespace CodeWalker.Rendering
         public int IndexCount { get; set; }
         public int VertexCount { get; set; }
         public int VertexStride { get; set; } = 24;
-        public Buffer VertexBuffer { get; set; }
-        public Buffer IndexBuffer { get; set; }
+        public ID3D11Buffer VertexBuffer { get; set; }
+        public ID3D11Buffer IndexBuffer { get; set; }
         public VertexBufferBinding VBBinding;
         public Vector3 CamRel { get; set; } //verts are in world space, so camrel should just be -campos
 
@@ -1837,11 +1842,11 @@ namespace CodeWalker.Rendering
             DataSize = VertexCount * VertexStride + IndexCount * 4;
         }
 
-        public override void Load(Device device)
+        public override void Load(ID3D11Device device)
         {
             if ((Vertices != null) && (Vertices.Length > 0))
             {
-                VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, Vertices);
+                VertexBuffer = device.CreateBuffer(Vertices, BindFlags.VertexBuffer);
                 if (VertexBuffer != null)
                 {
                     VBBinding = new VertexBufferBinding(VertexBuffer, VertexStride, 0);
@@ -1849,7 +1854,7 @@ namespace CodeWalker.Rendering
             }
             if ((Indices != null) && (Indices.Length > 0))
             {
-                IndexBuffer = Buffer.Create(device, BindFlags.IndexBuffer, Indices);
+                IndexBuffer = device.CreateBuffer(Indices, BindFlags.IndexBuffer);
             }
             //LastUseTime = DateTime.Now; //reset usage timer
             IsLoaded = true;
@@ -1872,18 +1877,18 @@ namespace CodeWalker.Rendering
             LoadQueued = false;
         }
 
-        public void Render(DeviceContext context)
+        public void Render(ID3D11DeviceContext context)
         {
             if ((VertexBuffer == null) || (IndexBuffer == null))
             {
                 return;
             }
 
-            context.InputAssembler.PrimitiveTopology = PrimitiveTopology.TriangleList;
-            context.InputAssembler.SetVertexBuffers(0, VBBinding);
-            context.InputAssembler.SetIndexBuffer(IndexBuffer, SharpDX.DXGI.Format.R32_UInt, 0);
+            context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+            context.IASetVertexBuffer(0, VBBinding);
+            context.IASetIndexBuffer(IndexBuffer, Vortice.DXGI.Format.R32_UInt, 0);
 
-            context.DrawIndexed(IndexCount, 0, 0);
+            context.DrawIndexed((uint)IndexCount, 0, 0);
         }
 
     }
@@ -1905,7 +1910,7 @@ namespace CodeWalker.Rendering
             else
             {
                 var rgeom = new RenderableBoundGeometry(this);
-                var xform = Matrix.Identity;
+                var xform = Matrix4x4.Identity;
                 if (bound is BoundGeometry bgeom)
                 {
                     rgeom.Init(bgeom);
@@ -1951,7 +1956,7 @@ namespace CodeWalker.Rendering
             {
                 var rgeom = new RenderableBoundGeometry(this);
                 var child = bound.Children.DataItems[i];
-                var xform = (child != null) ? child.Transform : Matrix.Identity;
+                var xform = (child != null) ? child.Transform : Matrix4x4.Identity;
                 if (child is BoundGeometry bgeom)
                 {
                     rgeom.Init(bgeom);
@@ -1991,7 +1996,7 @@ namespace CodeWalker.Rendering
 
         }
 
-        public override void Load(Device device)
+        public override void Load(ID3D11Device device)
         {
             if (Geometries != null)
             {
@@ -2028,8 +2033,8 @@ namespace CodeWalker.Rendering
     public class RenderableBoundGeometry
     {
         public RenderableBoundComposite Owner;
-        public Buffer VertexBuffer { get; set; }
-        //public Buffer IndexBuffer { get; set; }
+        public ID3D11Buffer VertexBuffer { get; set; }
+        //public ID3D11Buffer IndexBuffer { get; set; }
         public VertexBufferBinding VBBinding;
         public VertexType VertexType { get; set; } = VertexType.Default;
         public int VertexStride { get; set; } = 36;
@@ -2126,7 +2131,7 @@ namespace CodeWalker.Rendering
                         p1 = bgeom.GetVertex(ptri.vertIndex1);
                         p2 = bgeom.GetVertex(ptri.vertIndex2);
                         p3 = bgeom.GetVertex(ptri.vertIndex3);
-                        n1 = Vector3.Normalize(Vector3.Cross(p2 - p1, p3 - p1));
+                        n1 = Vector3.SafeNormalize(Vector3.Cross(p2 - p1, p3 - p1));
                         AddVertex(p1, n1, colour, rverts, ref curvert);
                         AddVertex(p2, n1, colour, rverts, ref curvert);
                         AddVertex(p3, n1, colour, rverts, ref curvert);
@@ -2143,9 +2148,9 @@ namespace CodeWalker.Rendering
                         p1 = bgeom.GetVertex(bcap.capsuleIndex1);
                         p2 = bgeom.GetVertex(bcap.capsuleIndex2);
                         a1 = p2 - p1;
-                        n1 = Vector3.Normalize(a1);
-                        p3 = Vector3.Normalize(n1.GetPerpVec());
-                        //p4 = Vector3.Normalize(Vector3.Cross(n1, p3));
+                        n1 = Vector3.SafeNormalize(a1);
+                        p3 = Vector3.SafeNormalize(n1.GetPerpVec());
+                        //p4 = Vector3.SafeNormalize(Vector3.Cross(n1, p3));
                         Quaternion q1 = Quaternion.Invert(Quaternion.LookAtRH(Vector3.Zero, p3, n1));
                         rcapsules[curcapsule].Point1 = p1;
                         rcapsules[curcapsule].Orientation = q1;
@@ -2176,9 +2181,9 @@ namespace CodeWalker.Rendering
                         p1 = bgeom.GetVertex(pcyl.cylinderIndex1);
                         p2 = bgeom.GetVertex(pcyl.cylinderIndex2);
                         a1 = p2 - p1;
-                        n1 = Vector3.Normalize(a1);
-                        p3 = Vector3.Normalize(n1.GetPerpVec());
-                        //p4 = Vector3.Normalize(Vector3.Cross(n1, p3));
+                        n1 = Vector3.SafeNormalize(a1);
+                        p3 = Vector3.SafeNormalize(n1.GetPerpVec());
+                        //p4 = Vector3.SafeNormalize(Vector3.Cross(n1, p3));
                         Quaternion q2 = Quaternion.Invert(Quaternion.LookAtRH(Vector3.Zero, p3, n1));
                         rcylinders[curcylinder].Point1 = p1;
                         rcylinders[curcylinder].Orientation = q2;
@@ -2207,15 +2212,15 @@ namespace CodeWalker.Rendering
 
             Initialised = true;
         }
-        public void Init(BoundCapsule bcap, ref Matrix xform)
+        public void Init(BoundCapsule bcap, ref Matrix4x4 xform)
         {
-            Matrix rmat = xform;
-            rmat.TranslationVector = Vector3.Zero;
+            Matrix4x4 rmat = xform;
+            rmat.Translation = Vector3.Zero;
 
             Bound = bcap;
             BBMin = bcap.BoxMin;
             BBMax = bcap.BoxMax;
-            BBOffset = xform.TranslationVector;
+            BBOffset = xform.Translation;
             BBOrientation = Quaternion.RotationMatrix(rmat);
 
             var mat = (BoundsMaterialType)bcap.MaterialIndex;
@@ -2235,12 +2240,12 @@ namespace CodeWalker.Rendering
 
             Initialised = true;
         }
-        public void Init(BoundSphere bsph, ref Matrix xform)
+        public void Init(BoundSphere bsph, ref Matrix4x4 xform)
         {
             Bound = bsph;
             BBMin = bsph.BoxMin;
             BBMax = bsph.BoxMax;
-            BBOffset = xform.TranslationVector;
+            BBOffset = xform.Translation;
 
             var mat = (BoundsMaterialType)bsph.MaterialIndex;
             var colourf = BoundsMaterialTypes.GetMaterialColour(mat);
@@ -2255,15 +2260,15 @@ namespace CodeWalker.Rendering
 
             Initialised = true;
         }
-        public void Init(BoundBox bbox, ref Matrix xform)
+        public void Init(BoundBox bbox, ref Matrix4x4 xform)
         {
-            Matrix rmat = xform;
-            rmat.TranslationVector = Vector3.Zero;
+            Matrix4x4 rmat = xform;
+            rmat.Translation = Vector3.Zero;
 
             Bound = bbox;
             BBMin = bbox.BoxMin;
             BBMax = bbox.BoxMax;
-            BBOffset = xform.TranslationVector;
+            BBOffset = xform.Translation;
             BBOrientation = Quaternion.RotationMatrix(rmat);
 
             var mat = (BoundsMaterialType)bbox.MaterialIndex;
@@ -2283,15 +2288,15 @@ namespace CodeWalker.Rendering
 
             Initialised = true;
         }
-        public void Init(BoundCylinder bcyl, ref Matrix xform)
+        public void Init(BoundCylinder bcyl, ref Matrix4x4 xform)
         {
-            Matrix rmat = xform;
-            rmat.TranslationVector = Vector3.Zero;
+            Matrix4x4 rmat = xform;
+            rmat.Translation = Vector3.Zero;
 
             Bound = bcyl;
             BBMin = bcyl.BoxMin;
             BBMax = bcyl.BoxMax;
-            BBOffset = xform.TranslationVector;
+            BBOffset = xform.Translation;
             BBOrientation = Quaternion.RotationMatrix(rmat);
 
             var mat = (BoundsMaterialType)bcyl.MaterialIndex;
@@ -2313,15 +2318,15 @@ namespace CodeWalker.Rendering
 
             Initialised = true;
         }
-        public void Init(BoundDisc bdisc, ref Matrix xform)
+        public void Init(BoundDisc bdisc, ref Matrix4x4 xform)
         {
-            Matrix rmat = xform;
-            rmat.TranslationVector = Vector3.Zero;
+            Matrix4x4 rmat = xform;
+            rmat.Translation = Vector3.Zero;
 
             Bound = bdisc;
             BBMin = bdisc.BoxMin;
             BBMax = bdisc.BoxMax;
-            BBOffset = xform.TranslationVector;
+            BBOffset = xform.Translation;
             BBOrientation = Quaternion.LookAtLH(Vector3.Zero, Vector3.UnitX, Vector3.UnitZ) * Quaternion.RotationMatrix(rmat);
 
             var mat = (BoundsMaterialType)bdisc.MaterialIndex;
@@ -2362,18 +2367,18 @@ namespace CodeWalker.Rendering
         }
 
 
-        public void Load(Device device)
+        public void Load(ID3D11Device device)
         {
             //if (Vertices.Length == 0) return; //nothing to see here..
 
             if ((Vertices != null) && (Vertices.Length > 0))
             {
-                VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, Vertices);
+                VertexBuffer = device.CreateBuffer(Vertices, BindFlags.VertexBuffer);
                 if (VertexBuffer != null)
                 {
                     VBBinding = new VertexBufferBinding(VertexBuffer, VertexStride, 0);
                 }
-                //IndexBuffer = Buffer.Create(device, BindFlags.IndexBuffer, Indices);
+                //IndexBuffer = device.CreateBuffer(Indices, BindFlags.IndexBuffer);
             }
 
             if ((Boxes != null) && (Boxes.Length > 0))
@@ -2434,7 +2439,7 @@ namespace CodeWalker.Rendering
             }
         }
 
-        public void RenderTriangles(DeviceContext context)
+        public void RenderTriangles(ID3D11DeviceContext context)
         {
             if ((VertexBuffer == null))// || (IndexBuffer == null))
             {
@@ -2444,12 +2449,12 @@ namespace CodeWalker.Rendering
             //Owner.LastUseTime = DateTime.Now; //cache timer reset
 
 
-            context.InputAssembler.PrimitiveTopology = PrimitiveTopology.TriangleList;
-            context.InputAssembler.SetVertexBuffers(0, VBBinding);
-            context.InputAssembler.SetIndexBuffer(null, SharpDX.DXGI.Format.R16_UInt, 0);
-            //context.InputAssembler.SetIndexBuffer(IndexBuffer, SharpDX.DXGI.Format.R16_UInt, 0);
+            context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+            context.IASetVertexBuffer(0, VBBinding);
+            context.IASetIndexBuffer(null, Vortice.DXGI.Format.R16_UInt, 0);
+            //context.IASetIndexBuffer(IndexBuffer, Vortice.DXGI.Format.R16_UInt, 0);
 
-            context.Draw(VertexCount, 0);
+            context.Draw((uint)VertexCount, 0);
 
         }
 

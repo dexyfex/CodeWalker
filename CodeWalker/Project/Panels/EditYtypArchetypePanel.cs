@@ -1,5 +1,6 @@
 ﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.ComponentModel;
 using System.Windows.Forms;
@@ -308,7 +309,7 @@ namespace CodeWalker.Project.Panels
         private void LodDistNumericUpDown_ValueChanged(object sender, EventArgs e)
         {
             var loddist = (float)LodDistNumericUpDown.Value;
-            if (!MathUtil.NearEqual(loddist, CurrentArchetype.BaseArchetypeDef.lodDist))
+            if (!float.NearEqual(loddist, CurrentArchetype.BaseArchetypeDef.lodDist))
             {
                 CurrentArchetype.BaseArchetypeDef.lodDist = loddist;
                 ProjectForm.SetYtypHasChanged(true);
@@ -318,7 +319,7 @@ namespace CodeWalker.Project.Panels
         private void HDTextureDistNumericUpDown_ValueChanged(object sender, EventArgs e)
         {
             var hddist = (float)HDTextureDistNumericUpDown.Value;
-            if (!MathUtil.NearEqual(hddist, CurrentArchetype.BaseArchetypeDef.hdTextureDist))
+            if (!float.NearEqual(hddist, CurrentArchetype.BaseArchetypeDef.hdTextureDist))
             {
                 CurrentArchetype.BaseArchetypeDef.hdTextureDist = hddist;
                 ProjectForm.SetYtypHasChanged(true);
@@ -338,7 +339,7 @@ namespace CodeWalker.Project.Panels
         private void BBMinTextBox_TextChanged(object sender, EventArgs e)
         {
             Vector3 min = FloatUtil.ParseVector3String(BBMinTextBox.Text);
-            if (CurrentArchetype.BaseArchetypeDef.bbMin != min)
+            if (!Vector3.NearEqual(CurrentArchetype.BaseArchetypeDef.bbMin, min))
             {
                 CurrentArchetype.BaseArchetypeDef.bbMin = min;
                 ProjectForm.SetYtypHasChanged(true);
@@ -349,7 +350,7 @@ namespace CodeWalker.Project.Panels
         {
             Vector3 max = FloatUtil.ParseVector3String(BBMaxTextBox.Text);
 
-            if (CurrentArchetype.BaseArchetypeDef.bbMax != max)
+            if (!Vector3.NearEqual(CurrentArchetype.BaseArchetypeDef.bbMax, max))
             {
                 CurrentArchetype.BaseArchetypeDef.bbMax = max;
                 ProjectForm.SetYtypHasChanged(true);
@@ -360,7 +361,7 @@ namespace CodeWalker.Project.Panels
         {
             Vector3 c = FloatUtil.ParseVector3String(BSCenterTextBox.Text);
 
-            if (CurrentArchetype.BaseArchetypeDef.bsCentre != c)
+            if (!Vector3.NearEqual(CurrentArchetype.BaseArchetypeDef.bsCentre, c))
             {
                 CurrentArchetype.BaseArchetypeDef.bsCentre = c;
                 ProjectForm.SetYtypHasChanged(true);
@@ -371,7 +372,7 @@ namespace CodeWalker.Project.Panels
         {
             if (FloatUtil.TryParse(BSRadiusTextBox.Text, out float f))
             {
-                if (!MathUtil.NearEqual(CurrentArchetype.BaseArchetypeDef.bsRadius, f))
+                if (!float.NearEqual(CurrentArchetype.BaseArchetypeDef.bsRadius, f))
                 {
                     CurrentArchetype.BaseArchetypeDef.bsRadius = f;
                     ProjectForm.SetYtypHasChanged(true);

@@ -1,4 +1,6 @@
-﻿using CodeWalker.GameFiles;
+﻿using CodeWalker.Mathematics;
+using System.Numerics;
+using CodeWalker.GameFiles;
 using System;
 using System.ComponentModel;
 
@@ -81,7 +83,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(PositionTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionVertex.Position != v)
+                if (!Vector3.NearEqual(CollisionVertex.Position, v))
                 {
                     CollisionVertex.Position = v;
                     ProjectForm.SetYbnHasChanged(true);

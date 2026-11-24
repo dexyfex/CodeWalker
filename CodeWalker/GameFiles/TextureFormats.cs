@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using SharpDX.DXGI;
+using Vortice.DXGI;
 
 namespace CodeWalker.GameFiles
 {
@@ -146,7 +146,7 @@ namespace CodeWalker.GameFiles
                 //    break;
 
                 default:
-                    int bpp = FormatHelper.SizeOfInBytes(fmt) * 8;
+                    int bpp = (int)(FormatHelper.GetBitsPerPixel(fmt) / 8) * 8;
                     // Default byte alignment
                     rowPitch = (width * bpp + 7) / 8;
                     slicePitch = rowPitch * height;

@@ -1,5 +1,6 @@
 ﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -260,7 +261,7 @@ namespace CodeWalker.Project.Panels
             Vector3 v = FloatUtil.ParseVector3String(CarPositionTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentCarGen.Position != v)
+                if (!Vector3.NearEqual(CurrentCarGen.Position, v))
                 {
                     CurrentCarGen.SetPosition(v);
                     ProjectForm.SetYmapHasChanged(true);

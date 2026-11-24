@@ -1,4 +1,6 @@
-﻿using CodeWalker.GameFiles;
+﻿using CodeWalker.Mathematics;
+using System.Numerics;
+using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -261,7 +263,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(TriVertex1TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionTriangle.Vertex1 != v)
+                if (!Vector3.NearEqual(CollisionTriangle.Vertex1, v))
                 {
                     CollisionTriangle.Vertex1 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -276,7 +278,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(TriVertex2TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionTriangle.Vertex2 != v)
+                if (!Vector3.NearEqual(CollisionTriangle.Vertex2, v))
                 {
                     CollisionTriangle.Vertex2 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -291,7 +293,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(TriVertex3TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionTriangle.Vertex3 != v)
+                if (!Vector3.NearEqual(CollisionTriangle.Vertex3, v))
                 {
                     CollisionTriangle.Vertex3 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -351,7 +353,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(SphPositionTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionSphere.Position != v)
+                if (!Vector3.NearEqual(CollisionSphere.Position, v))
                 {
                     CollisionSphere.Position = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -381,7 +383,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(CapVertex1TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionCapsule.Vertex1 != v)
+                if (!Vector3.NearEqual(CollisionCapsule.Vertex1, v))
                 {
                     CollisionCapsule.Vertex1 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -396,7 +398,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(CapVertex2TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionCapsule.Vertex2 != v)
+                if (!Vector3.NearEqual(CollisionCapsule.Vertex2, v))
                 {
                     CollisionCapsule.Vertex2 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -426,7 +428,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(BoxVertex1TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBox.Vertex1 != v)
+                if (!Vector3.NearEqual(CollisionBox.Vertex1, v))
                 {
                     CollisionBox.Vertex1 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -441,7 +443,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(BoxVertex2TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBox.Vertex2 != v)
+                if (!Vector3.NearEqual(CollisionBox.Vertex2, v))
                 {
                     CollisionBox.Vertex2 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -456,7 +458,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(BoxVertex3TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBox.Vertex3 != v)
+                if (!Vector3.NearEqual(CollisionBox.Vertex3, v))
                 {
                     CollisionBox.Vertex3 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -471,7 +473,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(BoxVertex4TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBox.Vertex4 != v)
+                if (!Vector3.NearEqual(CollisionBox.Vertex4, v))
                 {
                     CollisionBox.Vertex4 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -486,7 +488,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(CylVertex1TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionCylinder.Vertex1 != v)
+                if (!Vector3.NearEqual(CollisionCylinder.Vertex1, v))
                 {
                     CollisionCylinder.Vertex1 = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -501,7 +503,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(CylVertex2TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionCylinder.Vertex2 != v)
+                if (!Vector3.NearEqual(CollisionCylinder.Vertex2, v))
                 {
                     CollisionCylinder.Vertex2 = v;
                     ProjectForm.SetYbnHasChanged(true);

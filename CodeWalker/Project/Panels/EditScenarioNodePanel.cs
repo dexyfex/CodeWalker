@@ -1,6 +1,7 @@
 ﻿using CodeWalker.GameFiles;
 using CodeWalker.World;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -789,7 +790,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentScenarioNode.Position != v)
+                if (!Vector3.NearEqual(CurrentScenarioNode.Position, v))
                 {
                     CurrentScenarioNode.SetPosition(v);
                     ProjectForm.SetScenarioHasChanged(true);
@@ -1122,7 +1123,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentScenarioNode.Position != v)
+                if (!Vector3.NearEqual(CurrentScenarioNode.Position, v))
                 {
                     CurrentScenarioNode.SetPosition(v);
                     ProjectForm.SetScenarioHasChanged(true);
@@ -1254,7 +1255,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentScenarioNode.Position != v)
+                if (!Vector3.NearEqual(CurrentScenarioNode.Position, v))
                 {
                     CurrentScenarioNode.SetPosition(v);
                     ProjectForm.SetScenarioHasChanged(true);
@@ -1281,7 +1282,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentScenarioNode.EntityPoint.OffsetRotation != v)
+                if (!Vector4.NearEqual(CurrentScenarioNode.EntityPoint.OffsetRotation, v))
                 {
                     CurrentScenarioNode.EntityPoint.OffsetRotation = v;
                     CurrentScenarioNode.Orientation = q;
@@ -1672,7 +1673,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentScenarioNode.Position != v)
+                if (!Vector3.NearEqual(CurrentScenarioNode.Position, v))
                 {
                     CurrentScenarioNode.SetPosition(v);
                     ProjectForm.SetScenarioHasChanged(true);
@@ -1959,13 +1960,13 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentScenarioNode.Position != v)
+                if (!Vector3.NearEqual(CurrentScenarioNode.Position, v))
                 {
                     CurrentScenarioNode.SetPosition(v);
                     ProjectForm.SetScenarioHasChanged(true);
                     change = true;
                 }
-                if ((CurrentScenarioNode.Cluster != null) && (CurrentScenarioNode.Cluster.Position != v))
+                if ((CurrentScenarioNode.Cluster != null) && (!Vector3.NearEqual(CurrentScenarioNode.Cluster.Position, v)))
                 {
                     CurrentScenarioNode.Cluster.Position = v;
                     ProjectForm.SetScenarioHasChanged(true);
@@ -2096,7 +2097,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentScenarioNode.Position != v)
+                if (!Vector3.NearEqual(CurrentScenarioNode.Position, v))
                 {
                     CurrentScenarioNode.SetPosition(v);
                     ProjectForm.SetScenarioHasChanged(true);

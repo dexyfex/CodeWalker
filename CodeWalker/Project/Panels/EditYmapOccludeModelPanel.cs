@@ -1,4 +1,6 @@
-﻿using CodeWalker.GameFiles;
+﻿using CodeWalker.Mathematics;
+using System.Numerics;
+using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -185,7 +187,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(TriangleCenterTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentTriangle.Center != v)
+                if (!Vector3.NearEqual(CurrentTriangle.Center, v))
                 {
                     CurrentTriangle.Center = v;
                     UpdateGraphics();
@@ -202,7 +204,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(TriangleCorner1TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentTriangle.Corner1 != v)
+                if (!Vector3.NearEqual(CurrentTriangle.Corner1, v))
                 {
                     CurrentTriangle.Corner1 = v;
                     UpdateGraphics();
@@ -219,7 +221,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(TriangleCorner2TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentTriangle.Corner2 != v)
+                if (!Vector3.NearEqual(CurrentTriangle.Corner2, v))
                 {
                     CurrentTriangle.Corner2 = v;
                     UpdateGraphics();
@@ -236,7 +238,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(TriangleCorner3TextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentTriangle.Corner3 != v)
+                if (!Vector3.NearEqual(CurrentTriangle.Corner3, v))
                 {
                     CurrentTriangle.Corner3 = v;
                     UpdateGraphics();

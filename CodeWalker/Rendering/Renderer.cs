@@ -1,8 +1,9 @@
 ﻿using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.World;
-using SharpDX;
-using SharpDX.Direct3D11;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,8 +22,8 @@ namespace CodeWalker.Rendering
 
         private DXManager dxman = new DXManager();
         public DXManager DXMan { get { return dxman; } }
-        private Device currentdevice;
-        public Device Device { get { return currentdevice; } }
+        private ID3D11Device currentdevice;
+        public ID3D11Device Device { get { return currentdevice; } }
         private object rendersyncroot = new object();
         public object RenderSyncRoot { get { return rendersyncroot; } }
 
@@ -36,7 +37,7 @@ namespace CodeWalker.Rendering
         private float fcelapsed = 0.0f;
         private int fps = 0;
 
-        private DeviceContext context;
+        private ID3D11DeviceContext context;
 
 
         public float timeofday = 12.0f;
@@ -189,12 +190,19 @@ namespace CodeWalker.Rendering
             return dxman.Init(Form, false);
         }
 
+        /// <summary>Sets up rendering to an offscreen target instead of the form, for tests. See DXManager.InitHeadless.</summary>
+        public void InitHeadless(int width, int height, bool useWarp = false)
+        {
+            dxman.InitHeadless(width, height, useWarp);
+            DeviceCreated(dxman.device, width, height);
+        }
+
         public void Start()
         {
             dxman.Start();
         }
 
-        public void DeviceCreated(Device device, int width, int height)
+        public void DeviceCreated(ID3D11Device device, int width, int height)
         {
             currentdevice = device;
 
@@ -275,7 +283,7 @@ namespace CodeWalker.Rendering
         }
 
 
-        public void BeginRender(DeviceContext ctx)
+        public void BeginRender(ID3D11DeviceContext ctx)
         {
             context = ctx;
 
@@ -520,9 +528,9 @@ namespace CodeWalker.Rendering
                 Vector3 mdir = new Vector3(-(float)Math.Sin(nightcyc), 0.0f, -(float)Math.Cos(nightcyc));
                 Quaternion saxis = Quaternion.RotationYawPitchRoll(0.0f, sunroll, 0.0f);
                 Quaternion maxis = Quaternion.RotationYawPitchRoll(0.0f, -moonroll, 0.0f);
-                sundir = Vector3.Normalize(saxis.Multiply(sdir));
-                moondir = Vector3.Normalize(maxis.Multiply(mdir));
-                moonax = Vector3.Normalize(maxis.Multiply(Vector3.UnitY));
+                sundir = Vector3.SafeNormalize(saxis.Multiply(sdir));
+                moondir = Vector3.SafeNormalize(maxis.Multiply(mdir));
+                moonax = Vector3.SafeNormalize(maxis.Multiply(Vector3.UnitY));
                 //bool usemoon = false;
 
                 if (swaphemisphere)
@@ -545,7 +553,7 @@ namespace CodeWalker.Rendering
                     lightdir.Z = 0; //don't let the light source go below the horizon...
                 }
 
-                //lightdir = Vector3.Normalize(weather.CurrentValues.sunDirection);
+                //lightdir = Vector3.SafeNormalize(weather.CurrentValues.sunDirection);
 
                 if ((weather != null) && weather.Inited)
                 {
@@ -855,8 +863,8 @@ namespace CodeWalker.Rendering
             const float DegToRad = 0.0174533f;
             const float Ang = DegToRad * MaxDeg / Reso;
 
-            var dir = Vector3.Normalize(position - camera.Position);
-            var up = Vector3.Normalize(dir.GetPerpVec());
+            var dir = Vector3.SafeNormalize(position - camera.Position);
+            var up = Vector3.SafeNormalize(dir.GetPerpVec());
             var axis = Vector3.Cross(dir, up);
             var c = new VertexTypePC[Reso];
 
@@ -1047,7 +1055,7 @@ namespace CodeWalker.Rendering
                 dir = xform.MultiplyRot(dir);
                 tx = xform.MultiplyRot(tx);
             }
-            var ty = Vector3.Normalize(Vector3.Cross(dir, tx));
+            var ty = Vector3.SafeNormalize(Vector3.Cross(dir, tx));
             var extent = light.Falloff;
             var innerAngle = Math.Min(light.ConeInnerAngle, light.ConeOuterAngle) * 0.01745329f;
             var outerAngle = Math.Max(light.ConeInnerAngle, light.ConeOuterAngle) * 0.01745329f; //pi/180
@@ -1244,9 +1252,9 @@ namespace CodeWalker.Rendering
             {
                 var p1 = pos + (ori.Multiply(pcap.Vertex1) * sca);
                 var p2 = pos + (ori.Multiply(pcap.Vertex2) * sca);
-                var a1 = Vector3.Normalize(p2 - p1);
-                var a2 = Vector3.Normalize(a1.GetPerpVec());
-                var a3 = Vector3.Normalize(Vector3.Cross(a1, a2));
+                var a1 = Vector3.SafeNormalize(p2 - p1);
+                var a2 = Vector3.SafeNormalize(a1.GetPerpVec());
+                var a3 = Vector3.SafeNormalize(Vector3.Cross(a1, a2));
                 a1 *= pcap.capsuleRadius;
                 a2 *= pcap.capsuleRadius;
                 a3 *= pcap.capsuleRadius;
@@ -1269,9 +1277,9 @@ namespace CodeWalker.Rendering
             {
                 var p1 = pos + (ori.Multiply(pcyl.Vertex1) * sca);
                 var p2 = pos + (ori.Multiply(pcyl.Vertex2) * sca);
-                var a1 = Vector3.Normalize(p2 - p1);
-                var a2 = Vector3.Normalize(a1.GetPerpVec());
-                var a3 = Vector3.Normalize(Vector3.Cross(a1, a2));
+                var a1 = Vector3.SafeNormalize(p2 - p1);
+                var a2 = Vector3.SafeNormalize(a1.GetPerpVec());
+                var a3 = Vector3.SafeNormalize(Vector3.Cross(a1, a2));
                 a2 *= pcyl.cylinderRadius;
                 a3 *= pcyl.cylinderRadius;
                 RenderSelectionBox(p1, p2, a2, a3, colourval);
@@ -1491,8 +1499,8 @@ namespace CodeWalker.Rendering
 
                     if (xforms != null)//how to use xforms? bind pose?
                     {
-                        var xform = (i < xforms.Length) ? xforms[i] : Matrix.Identity;
-                        var pxform = ((pind >= 0) && (pind < xforms.Length)) ? xforms[pind] : Matrix.Identity;
+                        var xform = (i < xforms.Length) ? xforms[i] : Matrix4x4.Identity;
+                        var pxform = ((pind >= 0) && (pind < xforms.Length)) ? xforms[pind] : Matrix4x4.Identity;
                     }
                     else
                     {
@@ -1503,7 +1511,7 @@ namespace CodeWalker.Rendering
                     Vector3 lbeg = Vector3.Zero;
                     Vector3 lend = bone.AnimTranslation;// bone.Rotation.Multiply();
 
-                    float starsize = (bone.AnimTransform.TranslationVector-campos).Length() * 0.011f;
+                    float starsize = (bone.AnimTransform.Translation-campos).Length() * 0.011f;
                     Vector3[] starverts0 = { Vector3.UnitX * starsize, Vector3.UnitY * starsize, Vector3.UnitZ * starsize };
                     Vector3[] starverts1 = { Vector3.UnitX * -starsize, Vector3.UnitY * -starsize, Vector3.UnitZ * -starsize };
                     for (int j = 0; j < 3; j++) starverts0[j] = bone.AnimTransform.MultiplyW(starverts0[j]);
@@ -3003,13 +3011,13 @@ namespace CodeWalker.Rendering
                         if ((grp != null) && (xforms != null) && (grp.ChildIndex < xforms.Length) && (grplod != null))
                         {
                             var xform = xforms[grp.ChildIndex];
-                            xoffs = xform.TranslationVector + grplod.PositionOffset;
+                            xoffs = xform.Translation + grplod.PositionOffset;
                         }
-                        var m = new Matrix();
-                        m.Row1 = new Vector4(projt, 0);
-                        m.Row2 = new Vector4(proju, 0);
-                        m.Row3 = new Vector4(projv, 0);
-                        m.Row4 = new Vector4(xoffs, 1);
+                        var m = new Matrix4x4();
+                        m.X = new Vector4(projt, 0);
+                        m.Y = new Vector4(proju, 0);
+                        m.Z = new Vector4(projv, 0);
+                        m.W = new Vector4(xoffs, 1);
                         var v0 = m.Multiply(new Vector3(1, 0, 0));
                         var v1 = m.Multiply(new Vector3(1, 0, 1));
                         var v2 = m.Multiply(new Vector3(1, 1, 1));
@@ -3034,8 +3042,8 @@ namespace CodeWalker.Rendering
                         //var grplod = vgw.GroupLOD;
                         var m = vgw.Projection;
                         m.M44 = 1.0f;
-                        m.Transpose();
-                        m.Invert();//ouch
+                        m = Matrix4x4.Transpose(m);
+                        m = Matrix4x4.Invert(m);//ouch
                         var min = (new Vector3(0, 0, 0));
                         var max = (new Vector3(vgw.ShatterMapWidth, vgw.ItemDataCount, 1));
                         var v0 = m.MultiplyW(new Vector3(min.X, min.Y, 0));
@@ -3630,8 +3638,8 @@ namespace CodeWalker.Rendering
                         {
                             var rmat = bgeom.Transform;
                             sca = scale * rmat.ScaleVector;
-                            pos = position + orientation.Multiply(rmat.TranslationVector);
-                            rmat.TranslationVector = Vector3.Zero;
+                            pos = position + orientation.Multiply(rmat.Translation);
+                            rmat.Translation = Vector3.Zero;
                             ori = orientation * Quaternion.RotationMatrix(rmat);
                         }
                         rbginst.Inst.Position = pos + ori.Multiply(geom.CenterGeom * sca);

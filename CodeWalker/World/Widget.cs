@@ -1,6 +1,7 @@
 ﻿using CodeWalker.Rendering;
-using SharpDX;
-using SharpDX.Direct3D11;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,21 +16,21 @@ namespace CodeWalker.World
 
         public abstract void Update(Camera cam);
 
-        public abstract void Render(DeviceContext context, Camera cam, WidgetShader shader);
+        public abstract void Render(ID3D11DeviceContext context, Camera cam, WidgetShader shader);
 
         protected bool GetAxisRayHit(Vector3 ax1, Vector3 ax2, Vector3 camrel, Ray ray, out Vector3 pos)
         {
             //helper method for double sided ray/plane intersection
             Vector3 pn = Vector3.Cross(ax1, ax2);
-            Plane p = new Plane(camrel, pn);
-            if (ray.Intersects(ref p, out pos))
+            Plane p = Plane.FromPointNormal(camrel, pn);
+            if (ray.Intersects(p, out pos))
             {
                 return true;
             }
             else
             {
-                p = new Plane(camrel, -pn);
-                if (ray.Intersects(ref p, out pos))
+                p = Plane.FromPointNormal(camrel, -pn);
+                if (ray.Intersects(p, out pos))
                 {
                     return true;
                 }
@@ -204,7 +205,7 @@ namespace CodeWalker.World
             }
         }
 
-        public override void Render(DeviceContext context, Camera cam, WidgetShader shader)
+        public override void Render(ID3D11DeviceContext context, Camera cam, WidgetShader shader)
         {
             if (!Visible) return;
             switch (Mode)
@@ -237,7 +238,7 @@ namespace CodeWalker.World
         public bool ObjectSpace { get; set; } = true;
 
 
-        public override void Render(DeviceContext context, Camera cam, WidgetShader shader)
+        public override void Render(ID3D11DeviceContext context, Camera cam, WidgetShader shader)
         {
             if (!Visible) return;
 
@@ -280,7 +281,7 @@ namespace CodeWalker.World
         {
         }
 
-        public override void Render(DeviceContext context, Camera cam, WidgetShader shader)
+        public override void Render(ID3D11DeviceContext context, Camera cam, WidgetShader shader)
         {
             if (!Visible) return;
 
@@ -315,7 +316,7 @@ namespace CodeWalker.World
 
             Quaternion iori = Quaternion.Invert(ori);
             Vector3 camrel = iori.Multiply(Position - cam.Position);
-            Vector3 cdir = Vector3.Normalize(camrel);
+            Vector3 cdir = Vector3.SafeNormalize(camrel);
             Ray ray = cam.MouseRay;
             ray.Position = iori.Multiply(ray.Position);
             ray.Direction = iori.Multiply(ray.Direction);
@@ -348,7 +349,7 @@ namespace CodeWalker.World
                 Vector3 s = sides1[i] * axhitrad + sides2[i] * axhitrad;
                 bb.Minimum = camrel - s + axes[i] * axhitstart;
                 bb.Maximum = camrel + s + axes[i] * axhitend;
-                if (ray.Intersects(ref bb, out d)) //single axis
+                if (ray.Intersects(bb, out d)) //single axis
                 {
                     if (d < hitd)
                     {
@@ -364,7 +365,7 @@ namespace CodeWalker.World
                     bb.Maximum = camrel + axes[i] * sidehitend + axes[n] * sidehitend;
                     bb2.Minimum = camrel;
                     bb2.Maximum = camrel + axes[i] * sidehitstart + axes[n] * sidehitstart;
-                    if (ray.Intersects(ref bb, out d) && !ray.Intersects(ref bb2, out d2))
+                    if (ray.Intersects(bb, out d) && !ray.Intersects(bb2, out d2))
                     {
                         if (d < hitd)
                         {
@@ -379,7 +380,7 @@ namespace CodeWalker.World
             Vector3 ss = (axes[0] + axes[1] + axes[2]) * allhitrad;
             bb.Minimum = camrel - ss;
             bb.Maximum = camrel + ss;
-            if (ray.Intersects(ref bb, out d))
+            if (ray.Intersects(bb, out d))
             {
                 if (d < hitd)
                 {
@@ -434,8 +435,8 @@ namespace CodeWalker.World
                     //all axes, move in the screen plane
                     float ad1 = Math.Abs(Vector3.Dot(cdir, Vector3.UnitY));
                     float ad2 = Math.Abs(Vector3.Dot(cdir, Vector3.UnitZ));
-                    DraggedAxisDir = Vector3.Normalize(Vector3.Cross(cdir, (ad1 > ad2) ? Vector3.UnitY : Vector3.UnitZ));
-                    DraggedAxisSideDir = Vector3.Normalize(Vector3.Cross(cdir, DraggedAxisDir));
+                    DraggedAxisDir = Vector3.SafeNormalize(Vector3.Cross(cdir, (ad1 > ad2) ? Vector3.UnitY : Vector3.UnitZ));
+                    DraggedAxisSideDir = Vector3.SafeNormalize(Vector3.Cross(cdir, DraggedAxisDir));
                 }
 
 
@@ -469,7 +470,7 @@ namespace CodeWalker.World
                     {
                         Vector3 oldpos = Position;
                         Position = DragStartPosition + diff;
-                        if (Position != oldpos)
+                        if (!Vector3.NearEqual(Position, oldpos))
                         {
                             OnPositionChange?.Invoke(Position, oldpos);
                         }
@@ -511,7 +512,7 @@ namespace CodeWalker.World
         {
         }
 
-        public override void Render(DeviceContext context, Camera cam, WidgetShader shader)
+        public override void Render(ID3D11DeviceContext context, Camera cam, WidgetShader shader)
         {
             if (!Visible) return;
 
@@ -589,15 +590,15 @@ namespace CodeWalker.World
             //test for the outer ring hit
             if ((hitax == WidgetAxis.None) && (EnableAxes == WidgetAxis.XYZ))
             {
-                Vector3 sdir = Vector3.Normalize(camrel);
+                Vector3 sdir = Vector3.SafeNormalize(camrel);
                 //if (cam.IsMapView || cam.IsOrthographic)
                 //{
                 //    sdir = cam.ViewDirection;
                 //}
                 float ad1 = Math.Abs(Vector3.Dot(sdir, Vector3.UnitY));
                 float ad2 = Math.Abs(Vector3.Dot(sdir, Vector3.UnitZ));
-                Vector3 ax1 = Vector3.Normalize(Vector3.Cross(sdir, (ad1 > ad2) ? Vector3.UnitY : Vector3.UnitZ));
-                Vector3 ax2 = Vector3.Normalize(Vector3.Cross(sdir, ax1));
+                Vector3 ax1 = Vector3.SafeNormalize(Vector3.Cross(sdir, (ad1 > ad2) ? Vector3.UnitY : Vector3.UnitZ));
+                Vector3 ax2 = Vector3.SafeNormalize(Vector3.Cross(sdir, ax1));
                 if (GetAxisRayHit(ax1, ax2, camrel, ray, out hitp))
                 {
                     Vector3 thitrel = hitp - camrel;
@@ -642,15 +643,15 @@ namespace CodeWalker.World
                     Vector3 diff = newvec - DragStartVec;
                     if (diff.Length() < 10000.0f) //put some limit to the plane intersection...
                     {
-                        Vector3 nv = Vector3.Normalize(newvec - camrel);
-                        Vector3 ov = Vector3.Normalize(DragStartVec - camrel);
+                        Vector3 nv = Vector3.SafeNormalize(newvec - camrel);
+                        Vector3 ov = Vector3.SafeNormalize(DragStartVec - camrel);
                         float na = AngleOnAxes(nv, DraggedAxisSideDir1, DraggedAxisSideDir2);
                         float oa = AngleOnAxes(ov, DraggedAxisSideDir1, DraggedAxisSideDir2);
                         float a = SnapAngle(na - oa);
                         Quaternion rot = Quaternion.RotationAxis(DraggedAxisDir, a);
                         Quaternion oldrot = Rotation;
-                        Rotation = Quaternion.Normalize(Quaternion.Multiply(rot, DragStartRotation));
-                        if (Rotation != oldrot)
+                        Rotation = Quaternion.SafeNormalize(Quaternion.Multiply(rot, DragStartRotation));
+                        if (!Quaternion.NearEqual(Rotation, oldrot))
                         {
                             OnRotationChange?.Invoke(Rotation, oldrot);
                         }
@@ -704,7 +705,7 @@ namespace CodeWalker.World
         {
         }
 
-        public override void Render(DeviceContext context, Camera cam, WidgetShader shader)
+        public override void Render(ID3D11DeviceContext context, Camera cam, WidgetShader shader)
         {
             if (!Visible) return;
 
@@ -738,7 +739,7 @@ namespace CodeWalker.World
 
             Quaternion iori = Quaternion.Invert(ori);
             Vector3 camrel = iori.Multiply(Position - cam.Position);
-            Vector3 cdir = Vector3.Normalize(camrel);
+            Vector3 cdir = Vector3.SafeNormalize(camrel);
             Ray ray = cam.MouseRay;
             ray.Position = iori.Multiply(ray.Position);
             ray.Direction = iori.Multiply(ray.Direction);
@@ -765,7 +766,7 @@ namespace CodeWalker.World
                 Vector3 s = sides1[i] * axhitrad + sides2[i] * axhitrad;
                 bb.Minimum = camrel - s + axes[i] * axhitstart;
                 bb.Maximum = camrel + s + axes[i] * axhitend;
-                if (ray.Intersects(ref bb, out d)) //single axis
+                if (ray.Intersects(bb, out d)) //single axis
                 {
                     if (d < hitd)
                     {
@@ -863,8 +864,8 @@ namespace CodeWalker.World
                     //all axes, move in the screen plane
                     float ad1 = Math.Abs(Vector3.Dot(cdir, Vector3.UnitY));
                     float ad2 = Math.Abs(Vector3.Dot(cdir, Vector3.UnitZ));
-                    DraggedAxisDir = Vector3.Normalize(Vector3.Cross(cdir, (ad1 > ad2) ? Vector3.UnitY : Vector3.UnitZ));
-                    DraggedAxisSideDir = Vector3.Normalize(Vector3.Cross(cdir, DraggedAxisDir));
+                    DraggedAxisDir = Vector3.SafeNormalize(Vector3.Cross(cdir, (ad1 > ad2) ? Vector3.UnitY : Vector3.UnitZ));
+                    DraggedAxisSideDir = Vector3.SafeNormalize(Vector3.Cross(cdir, DraggedAxisDir));
                 }
 
 
@@ -911,7 +912,7 @@ namespace CodeWalker.World
                         }
                         Scale = DragStartScale * sv;
 
-                        if (Scale != oldscale)
+                        if (!Vector3.NearEqual(Scale, oldscale))
                         {
                             OnScaleChange?.Invoke(Scale, oldscale);
                         }

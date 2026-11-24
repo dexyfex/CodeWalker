@@ -1,7 +1,8 @@
 ﻿using CodeWalker.GameFiles;
 using CodeWalker.Project;
 using CodeWalker.World;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -994,7 +995,7 @@ namespace CodeWalker
                 else
                 {
                     var dpos = newpos - MultipleSelectionCenter;// oldpos;
-                    if (dpos == Vector3.Zero) return; //nothing moved.. (probably due to snap)
+                    if (Vector3.NearEqual(dpos, Vector3.Zero)) return; //nothing moved.. (probably due to snap)
                     YmapEntityDef ent = null;//hack to use an entity for multple selections... buggy if entities mismatch!!!
                     for (int i = 0; i < MultipleSelectionItems.Length; i++)
                     {
@@ -1151,12 +1152,12 @@ namespace CodeWalker
             }
             else if (CollisionPoly != null)
             {
-                if (EntityDef != null) newrot = Quaternion.Normalize(Quaternion.Invert(EntityDef.Orientation) * newrot);
+                if (EntityDef != null) newrot = Quaternion.SafeNormalize(Quaternion.Invert(EntityDef.Orientation) * newrot);
                 CollisionPoly.Orientation = newrot;
             }
             else if (CollisionBounds != null)
             {
-                if (EntityDef != null) newrot = Quaternion.Normalize(Quaternion.Invert(EntityDef.Orientation) * newrot);
+                if (EntityDef != null) newrot = Quaternion.SafeNormalize(Quaternion.Invert(EntityDef.Orientation) * newrot);
                 CollisionBounds.Orientation = newrot;
             }
             else if (EntityDef != null)
@@ -1295,7 +1296,7 @@ namespace CodeWalker
             var orientation = hit.HitEntity?.Orientation ?? Quaternion.Identity;
             var scale = hit.HitEntity?.Scale ?? Vector3.One;
             var camrel = position - camera.Position;
-            var trans = hit.HitBounds?.Transform.TranslationVector ?? Vector3.Zero;
+            var trans = hit.HitBounds?.Transform.Translation ?? Vector3.Zero;
 
             CollisionPoly = hit.HitPolygon;
             CollisionBounds = hit.HitBounds;

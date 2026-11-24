@@ -4,21 +4,20 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using CodeWalker.GameFiles;
-using SharpDX;
-using SharpDX.Direct3D11;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
 using System.IO;
-using SharpDX.DXGI;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
-using MapFlags = SharpDX.Direct3D11.MapFlags;
+using Vortice.DXGI;
+using MapFlags = Vortice.Direct3D11.MapFlags;
 using CodeWalker.World;
 
 namespace CodeWalker.Rendering
 {
     public struct DistantLightsShaderVSSceneVars
     {
-        public Matrix ViewProj;
-        public Matrix ViewInv;
+        public Matrix4x4 ViewProj;
+        public Matrix4x4 ViewInv;
         public Vector3 CamPos;
         public float Pad0;
     }
@@ -27,45 +26,45 @@ namespace CodeWalker.Rendering
     {
         bool disposed = false;
 
-        VertexShader lightsvs;
-        PixelShader lightsps;
+        ID3D11VertexShader lightsvs;
+        ID3D11PixelShader lightsps;
 
-        InputLayout layout;
+        ID3D11InputLayout layout;
 
-        SamplerState texsampler;
+        ID3D11SamplerState texsampler;
 
         UnitQuad quad;
 
         GpuVarsBuffer<DistantLightsShaderVSSceneVars> VSSceneVars;
 
 
-        public DistantLightsShader(Device device)
+        public DistantLightsShader(ID3D11Device device)
         {
             byte[] vsbytes = PathUtil.ReadAllBytes("Shaders\\DistantLightsVS.cso");
             byte[] psbytes = PathUtil.ReadAllBytes("Shaders\\DistantLightsPS.cso");
 
-            lightsvs = new VertexShader(device, vsbytes);
-            lightsps = new PixelShader(device, psbytes);
+            lightsvs = device.CreateVertexShader(vsbytes);
+            lightsps = device.CreatePixelShader(psbytes);
 
-            layout = new InputLayout(device, vsbytes, new[]
+            layout = device.CreateInputLayout(new[]
             {
-                new InputElement("POSITION", 0, Format.R32G32B32A32_Float, 0, 0),
-                new InputElement("TEXCOORD", 0, Format.R32G32_Float, 16, 0),
-            });
+                new InputElementDescription("POSITION", 0, Format.R32G32B32A32_Float, 0, 0),
+                new InputElementDescription("TEXCOORD", 0, Format.R32G32_Float, 16, 0),
+            }, vsbytes);
 
 
-            texsampler = new SamplerState(device, new SamplerStateDescription()
+            texsampler = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Clamp,
                 AddressV = TextureAddressMode.Clamp,
                 AddressW = TextureAddressMode.Clamp,
-                BorderColor = Color.Transparent,
-                ComparisonFunction = Comparison.Always,
+                BorderColor = Color.Transparent.ToVortice(),
+                ComparisonFunc = ComparisonFunction.Always,
                 Filter = Filter.MinMagMipLinear,
-                MaximumAnisotropy = 1,
-                MaximumLod = float.MaxValue,
-                MinimumLod = 0,
-                MipLodBias = 0,
+                MaxAnisotropy = 1,
+                MaxLOD = float.MaxValue,
+                MinLOD = 0,
+                MipLODBias = 0,
             });
 
 
@@ -75,48 +74,48 @@ namespace CodeWalker.Rendering
 
         }
 
-        public override void SetShader(DeviceContext context)
+        public override void SetShader(ID3D11DeviceContext context)
         {
-            context.VertexShader.Set(lightsvs);
-            context.PixelShader.Set(lightsps);
+            context.VSSetShader(lightsvs);
+            context.PSSetShader(lightsps);
             SetInputLayout(context, VertexType.PT);
         }
-        public override bool SetInputLayout(DeviceContext context, VertexType type)
+        public override bool SetInputLayout(ID3D11DeviceContext context, VertexType type)
         {
-            context.InputAssembler.InputLayout = layout;
+            context.IASetInputLayout(layout);
             return true;
         }
-        public override void SetSceneVars(DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
+        public override void SetSceneVars(ID3D11DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
         {
-            VSSceneVars.Vars.ViewProj = Matrix.Transpose(camera.ViewProjMatrix);
-            VSSceneVars.Vars.ViewInv = Matrix.Transpose(camera.ViewInvMatrix);
+            VSSceneVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
+            VSSceneVars.Vars.ViewInv = Matrix4x4.Transpose(camera.ViewInvMatrix);
             VSSceneVars.Vars.CamPos = camera.Position;
             VSSceneVars.Update(context);
             VSSceneVars.SetVSCBuffer(context, 0);
         }
-        public override void SetEntityVars(DeviceContext context, ref RenderableInst rend)
+        public override void SetEntityVars(ID3D11DeviceContext context, ref RenderableInst rend)
         {
         }
-        public override void SetModelVars(DeviceContext context, RenderableModel model)
+        public override void SetModelVars(ID3D11DeviceContext context, RenderableModel model)
         {
         }
-        public override void SetGeomVars(DeviceContext context, RenderableGeometry geom)
+        public override void SetGeomVars(ID3D11DeviceContext context, RenderableGeometry geom)
         {
         }
-        public override void UnbindResources(DeviceContext context)
+        public override void UnbindResources(ID3D11DeviceContext context)
         {
-            context.VertexShader.SetConstantBuffer(0, null);
-            context.VertexShader.SetShaderResource(0, null);
-            context.PixelShader.SetShaderResource(0, null);
-            context.PixelShader.SetSampler(0, null);
+            context.VSSetConstantBuffer(0, null);
+            context.VSSetShaderResource(0, null);
+            context.PSSetShaderResource(0, null);
+            context.PSSetSampler(0, null);
         }
 
 
-        public void RenderBatch(DeviceContext context, RenderableDistantLODLights lights)
+        public void RenderBatch(ID3D11DeviceContext context, RenderableDistantLODLights lights)
         {
-            context.VertexShader.SetShaderResource(0, lights.InstanceBuffer.SRV);
-            context.PixelShader.SetShaderResource(0, lights.Texture.ShaderResourceView);
-            context.PixelShader.SetSampler(0, texsampler);
+            context.VSSetShaderResource(0, lights.InstanceBuffer.SRV);
+            context.PSSetShaderResource(0, lights.Texture.ShaderResourceView);
+            context.PSSetSampler(0, texsampler);
 
             quad.DrawInstanced(context, lights.InstanceCount);
         }

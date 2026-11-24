@@ -3,12 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using SharpDX;
-using SharpDX.Direct3D;
-using SharpDX.Direct3D11;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
-using SharpDX.DXGI;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
 
 namespace CodeWalker.Rendering
 {
@@ -16,12 +15,12 @@ namespace CodeWalker.Rendering
     {
         public int SegmentCount { get; set; }
         public int IndexCount { get; set; }
-        public Buffer VertexBuffer { get; set; }
-        public Buffer IndexBuffer { get; set; }
+        public ID3D11Buffer VertexBuffer { get; set; }
+        public ID3D11Buffer IndexBuffer { get; set; }
 
         private VertexBufferBinding vbbinding;
 
-        public UnitDisc(Device device, int segmentCount, bool invert = false)
+        public UnitDisc(ID3D11Device device, int segmentCount, bool invert = false)
         {
             SegmentCount = segmentCount;
             List<Vector3> verts = new List<Vector3>();
@@ -45,25 +44,25 @@ namespace CodeWalker.Rendering
             }
             IndexCount = inds.Count;
 
-            VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, verts.ToArray());
-            IndexBuffer = Buffer.Create(device, BindFlags.IndexBuffer, inds.ToArray());
+            VertexBuffer = device.CreateBuffer(verts.ToArray(), BindFlags.VertexBuffer);
+            IndexBuffer = device.CreateBuffer(inds.ToArray(), BindFlags.IndexBuffer);
             vbbinding = new VertexBufferBinding(VertexBuffer, 12, 0);
         }
 
 
-        public void Draw(DeviceContext context)
+        public void Draw(ID3D11DeviceContext context)
         {
-            context.InputAssembler.PrimitiveTopology = PrimitiveTopology.TriangleList;
-            context.InputAssembler.SetVertexBuffers(0, vbbinding);
-            context.InputAssembler.SetIndexBuffer(IndexBuffer, Format.R32_UInt, 0);
-            context.DrawIndexed(IndexCount, 0, 0);
+            context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+            context.IASetVertexBuffer(0, vbbinding);
+            context.IASetIndexBuffer(IndexBuffer, Format.R32_UInt, 0);
+            context.DrawIndexed((uint)IndexCount, 0, 0);
         }
-        public void DrawInstanced(DeviceContext context, int instcount)
+        public void DrawInstanced(ID3D11DeviceContext context, int instcount)
         {
-            context.InputAssembler.PrimitiveTopology = PrimitiveTopology.TriangleList;
-            context.InputAssembler.SetVertexBuffers(0, vbbinding);
-            context.InputAssembler.SetIndexBuffer(IndexBuffer, Format.R32_UInt, 0);
-            context.DrawIndexedInstanced(IndexCount, instcount, 0, 0, 0);
+            context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+            context.IASetVertexBuffer(0, vbbinding);
+            context.IASetIndexBuffer(IndexBuffer, Format.R32_UInt, 0);
+            context.DrawIndexedInstanced((uint)IndexCount, (uint)instcount, 0, 0, 0);
         }
 
         public void Dispose()
@@ -80,11 +79,11 @@ namespace CodeWalker.Rendering
             }
         }
 
-        public InputElement[] GetLayout()
+        public InputElementDescription[] GetLayout()
         {
             return new[]
             {
-                new InputElement("POSITION", 0, Format.R32G32B32_Float, 0, 0),
+                new InputElementDescription("POSITION", 0, Format.R32G32B32_Float, 0, 0),
             };
         }
 

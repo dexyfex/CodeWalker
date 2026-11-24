@@ -1,5 +1,6 @@
 ﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -234,7 +235,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(BBMinTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBounds.BoxMin != v)
+                if (!Vector3.NearEqual(CollisionBounds.BoxMin, v))
                 {
                     CollisionBounds.BoxMin = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -249,7 +250,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(BBMaxTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBounds.BoxMax != v)
+                if (!Vector3.NearEqual(CollisionBounds.BoxMax, v))
                 {
                     CollisionBounds.BoxMax = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -264,7 +265,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(BBCenterTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBounds.BoxCenter != v)
+                if (!Vector3.NearEqual(CollisionBounds.BoxCenter, v))
                 {
                     CollisionBounds.BoxCenter = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -279,7 +280,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(BSCenterTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBounds.SphereCenter != v)
+                if (!Vector3.NearEqual(CollisionBounds.SphereCenter, v))
                 {
                     CollisionBounds.SphereCenter = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -339,7 +340,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(UnkVectorTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBounds.Unknown_60h != v)
+                if (!Vector3.NearEqual(CollisionBounds.Unknown_60h, v))
                 {
                     CollisionBounds.Unknown_60h = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -474,7 +475,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(CenterGeomTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionGeom.CenterGeom != v)
+                if (!Vector3.NearEqual(CollisionGeom.CenterGeom, v))
                 {
                     CollisionGeom.CenterGeom = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -489,7 +490,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(QuantumTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionGeom.Quantum != v)
+                if (!Vector3.NearEqual(CollisionGeom.Quantum, v))
                 {
                     CollisionGeom.Quantum = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -566,7 +567,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(CompPositionTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBounds.Position != v)
+                if (!Vector3.NearEqual(CollisionBounds.Position, v))
                 {
                     CollisionBounds.Position = v;
                     ProjectForm.SetYbnHasChanged(true);
@@ -581,7 +582,7 @@ namespace CodeWalker.Project.Panels
             var q = CompRotationQuatBox.Value;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBounds.Orientation != q)
+                if (!Quaternion.NearEqual(CollisionBounds.Orientation, q))
                 {
                     CollisionBounds.Orientation = q;
                     ProjectForm.SetYbnHasChanged(true);
@@ -596,7 +597,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(CompScaleTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionBounds.Scale != v)
+                if (!Vector3.NearEqual(CollisionBounds.Scale, v))
                 {
                     CollisionBounds.Scale = v;
                     ProjectForm.SetYbnHasChanged(true);

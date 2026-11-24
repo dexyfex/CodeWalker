@@ -3,9 +3,10 @@ using CodeWalker.Properties;
 using CodeWalker.Rendering;
 using CodeWalker.Utils;
 using CodeWalker.World;
-using SharpDX;
-using SharpDX.Direct3D11;
-using SharpDX.XInput;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
+using Vortice.XInput;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -211,7 +212,7 @@ namespace CodeWalker.Forms
         }
 
 
-        public void InitScene(Device device)
+        public void InitScene(ID3D11Device device)
         {
             int width = ClientSize.Width;
             int height = ClientSize.Height;
@@ -267,7 +268,7 @@ namespace CodeWalker.Forms
         {
             renderer.BuffersResized(w, h);
         }
-        public void RenderScene(DeviceContext context)
+        public void RenderScene(ID3D11DeviceContext context)
         {
             float elapsed = (float)frametimer.Elapsed.TotalSeconds;
             frametimer.Restart();
@@ -550,7 +551,7 @@ namespace CodeWalker.Forms
             }
         }
 
-        private void RenderGrid(DeviceContext context)
+        private void RenderGrid(ID3D11DeviceContext context)
         {
             if (!enableGrid) return;
 
@@ -618,14 +619,14 @@ namespace CodeWalker.Forms
         private void Widget_OnPositionChange(Vector3 newpos, Vector3 oldpos)
         {
             //called during UpdateWidgets()
-            if (newpos == oldpos) return;
+            if (Vector3.NearEqual(newpos, oldpos)) return;
             if (selectedLight == null || lightForm == null || !editingLights) return;
 
             Bone bone = null;
             Skeleton?.BonesMap?.TryGetValue(selectedLight.BoneId, out bone);
             if (bone != null)
             {
-                var xforminv = Matrix.Invert(bone.AbsTransform);
+                var xforminv = Matrix4x4.Invert(bone.AbsTransform);
                 newpos = xforminv.Multiply(newpos);
             }
 
@@ -635,7 +636,7 @@ namespace CodeWalker.Forms
         private void Widget_OnRotationChange(Quaternion newrot, Quaternion oldrot)
         {
             //called during UpdateWidgets()
-            if (newrot == oldrot) return;
+            if (Quaternion.NearEqual(newrot, oldrot)) return;
             if (selectedLight == null || lightForm == null || !editingLights) return;
             selectedLight.Orientation = newrot;
             selectedLight.UpdateRenderable = true;
@@ -643,7 +644,7 @@ namespace CodeWalker.Forms
         private void Widget_OnScaleChange(Vector3 newscale, Vector3 oldscale)
         {
             //called during UpdateWidgets()
-            if (newscale == oldscale) return;
+            if (Vector3.NearEqual(newscale, oldscale)) return;
             if (selectedLight == null || lightForm == null || !editingLights) return;
             if (selectedLight.Type == LightType.Capsule)
             {
@@ -1070,7 +1071,7 @@ namespace CodeWalker.Forms
 
             if (Input.xbenable)
             {
-                //if (ControllerButtonJustPressed(GamepadButtonFlags.Start))
+                //if (ControllerButtonJustPressed(GamepadButtons.Start))
                 //{
                 //    SetControlMode(ControlMode == WorldControlMode.Free ? WorldControlMode.Ped : WorldControlMode.Free);
                 //}
@@ -1094,7 +1095,7 @@ namespace CodeWalker.Forms
                 movevec.X += Input.xblx;
                 movevec.Z -= Input.xbly;
                 moveSpeed *= (1.0f + (Math.Min(Math.Max(Input.xblt, 0.0f), 1.0f) * 15.0f)); //boost with left trigger
-                if (Input.ControllerButtonPressed(GamepadButtonFlags.A | GamepadButtonFlags.RightShoulder | GamepadButtonFlags.LeftShoulder))
+                if (Input.ControllerButtonPressed(GamepadButtons.A | GamepadButtons.RightShoulder | GamepadButtons.LeftShoulder))
                 {
                     moveSpeed *= 5.0f;
                 }
@@ -1133,8 +1134,8 @@ namespace CodeWalker.Forms
                 float zoom = 0.0f;
                 float zoomspd = s.XInputZoomSpeed;
                 float zoomamt = zoomspd * elapsed;
-                if (Input.ControllerButtonPressed(GamepadButtonFlags.DPadUp)) zoom += zoomamt;
-                if (Input.ControllerButtonPressed(GamepadButtonFlags.DPadDown)) zoom -= zoomamt;
+                if (Input.ControllerButtonPressed(GamepadButtons.DPadUp)) zoom += zoomamt;
+                if (Input.ControllerButtonPressed(GamepadButtons.DPadDown)) zoom -= zoomamt;
 
                 camera.ControllerZoom(zoom);
 

@@ -1,11 +1,9 @@
-﻿using SharpDX.Direct3D11;
+﻿using Vortice.Direct3D11;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
 using CodeWalker.World;
 using System.Collections.Concurrent;
 using CodeWalker.GameFiles;
@@ -106,10 +104,10 @@ namespace CodeWalker.Rendering
 
         private object updateSyncRoot = new object();
 
-        private Device currentDevice;
+        private ID3D11Device currentDevice;
 
 
-        public void OnDeviceCreated(Device device)
+        public void OnDeviceCreated(ID3D11Device device)
         {
             currentDevice = device;
         }
@@ -285,7 +283,7 @@ namespace CodeWalker.Rendering
         public long DataSize { get; set; }
 
         public abstract void Init(TKey key);
-        public abstract void Load(Device device);
+        public abstract void Load(ID3D11Device device);
         public abstract void Unload();
     }
 
@@ -355,7 +353,7 @@ namespace CodeWalker.Rendering
         }
 
 
-        public int LoadProc(Device device, int maxitemsperloop)
+        public int LoadProc(ID3D11Device device, int maxitemsperloop)
         {
             TVal item;
             LoadedCount = 0;
@@ -409,7 +407,7 @@ namespace CodeWalker.Rendering
 
         }
 
-        public void RenderThreadSync(Device device)
+        public void RenderThreadSync(ID3D11Device device)
         {
             LastFrameTime = DateTime.UtcNow.ToBinary();
             TVal item;
@@ -465,7 +463,7 @@ namespace CodeWalker.Rendering
             keysToInvalidate.Enqueue(key);
 
         }
-        public void UpdateImmediate(TKey key, Device device)
+        public void UpdateImmediate(TKey key, ID3D11Device device)
         {
             TVal item;
             if (cacheitems.TryGetValue(key, out item))

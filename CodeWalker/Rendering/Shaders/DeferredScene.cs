@@ -1,25 +1,24 @@
-﻿using System;
+﻿using Viewport = Vortice.Mathematics.Viewport;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
-using MapFlags = SharpDX.Direct3D11.MapFlags;
-using SharpDX.Direct3D11;
+using MapFlags = Vortice.Direct3D11.MapFlags;
+using Vortice.Direct3D11;
 using System.IO;
 using CodeWalker.GameFiles;
 using CodeWalker.World;
-using SharpDX;
-using SharpDX.DXGI;
-using SharpDX.Mathematics.Interop;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.DXGI;
 
 namespace CodeWalker.Rendering
 {
 
     public struct DeferredLightVSVars
     {
-        public Matrix ViewProj;
+        public Matrix4x4 ViewProj;
         public Vector4 CameraPos;
         public uint LightType; //0=directional, 1=Point, 2=Spot, 4=Capsule
         public uint IsLOD; //useful or not?
@@ -29,7 +28,7 @@ namespace CodeWalker.Rendering
     public struct DeferredLightPSVars
     {
         public ShaderGlobalLightParams GlobalLights;
-        public Matrix ViewProjInv;
+        public Matrix4x4 ViewProjInv;
         public Vector4 CameraPos;
         public uint EnableShadows;
         public uint RenderMode;//0=default, 1=normals, 2=tangents, 3=colours, 4=texcoords, 5=diffuse, 6=normalmap, 7=spec, 8=direct
@@ -77,28 +76,28 @@ namespace CodeWalker.Rendering
         public GpuMultiTexture GBuffers; // diffuse, normals, specular, irradiance
         public GpuTexture SceneColour; //final scene colour buffer
 
-        SamplerState SampleStatePoint;
-        SamplerState SampleStateLinear;
-        BlendState BlendState;
+        ID3D11SamplerState SampleStatePoint;
+        ID3D11SamplerState SampleStateLinear;
+        ID3D11BlendState BlendState;
         long WindowSizeVramUsage = 0;
         int Width = 0;
         int Height = 0;
-        ViewportF Viewport;
+        Viewport Viewport;
 
-        VertexShader DirLightVS;
-        PixelShader DirLightPS;
-        PixelShader DirLightMSPS;
-        VertexShader LodLightVS;
-        PixelShader LodLightPS;
-        PixelShader LodLightMSPS;
-        VertexShader LightVS;
-        PixelShader LightPS;
-        PixelShader LightMSPS;
+        ID3D11VertexShader DirLightVS;
+        ID3D11PixelShader DirLightPS;
+        ID3D11PixelShader DirLightMSPS;
+        ID3D11VertexShader LodLightVS;
+        ID3D11PixelShader LodLightPS;
+        ID3D11PixelShader LodLightMSPS;
+        ID3D11VertexShader LightVS;
+        ID3D11PixelShader LightPS;
+        ID3D11PixelShader LightMSPS;
         LightCone LightCone;
         UnitSphere LightSphere;
         UnitCapsule LightCapsule;
         UnitQuad LightQuad;
-        InputLayout LightQuadLayout;
+        ID3D11InputLayout LightQuadLayout;
 
 
         GpuVarsBuffer<DeferredLightVSVars> LightVSVars;
@@ -107,8 +106,8 @@ namespace CodeWalker.Rendering
 
 
 
-        VertexShader FinalVS;
-        PixelShader SSAAPS;
+        ID3D11VertexShader FinalVS;
+        ID3D11PixelShader SSAAPS;
         GpuVarsBuffer<DeferredSSAAPSVars> SSAAPSVars;
         public int SSAASampleCount = 1;
 
@@ -144,19 +143,19 @@ namespace CodeWalker.Rendering
             byte[] bFinalVS = PathUtil.ReadAllBytes("Shaders\\PPFinalPassVS.cso");
             byte[] bSSAAPS = PathUtil.ReadAllBytes("Shaders\\PPSSAAPS.cso");
 
-            DirLightVS = new VertexShader(device, bDirLightVS);
-            DirLightPS = new PixelShader(device, bDirLightPS);
-            LodLightVS = new VertexShader(device, bLodLightVS);
-            LodLightPS = new PixelShader(device, bLodLightPS);
-            LightVS = new VertexShader(device, bLightVS);
-            LightPS = new PixelShader(device, bLightPS);
+            DirLightVS = device.CreateVertexShader(bDirLightVS);
+            DirLightPS = device.CreatePixelShader(bDirLightPS);
+            LodLightVS = device.CreateVertexShader(bLodLightVS);
+            LodLightPS = device.CreatePixelShader(bLodLightPS);
+            LightVS = device.CreateVertexShader(bLightVS);
+            LightPS = device.CreatePixelShader(bLightPS);
 
             try
             {
                 //error could happen here if the device isn't supporting feature level 10.1
-                DirLightMSPS = new PixelShader(device, bDirLightMSPS);
-                LodLightMSPS = new PixelShader(device, bLodLightMSPS);
-                LightMSPS = new PixelShader(device, bLightMSPS);
+                DirLightMSPS = device.CreatePixelShader(bDirLightMSPS);
+                LodLightMSPS = device.CreatePixelShader(bLodLightMSPS);
+                LightMSPS = device.CreatePixelShader(bLightMSPS);
             }
             catch
             {
@@ -168,29 +167,29 @@ namespace CodeWalker.Rendering
             LightSphere = new UnitSphere(device, bLodLightVS, 3, true);
             LightCapsule = new UnitCapsule(device, bLodLightVS, 4, false);
             LightQuad = new UnitQuad(device, true);
-            LightQuadLayout = new InputLayout(device, bDirLightVS, new[]
+            LightQuadLayout = device.CreateInputLayout(new[]
             {
-                new InputElement("POSITION", 0, Format.R32G32B32A32_Float, 0, 0),
-                new InputElement("TEXCOORD", 0, Format.R32G32_Float, 16, 0),
-            });
+                new InputElementDescription("POSITION", 0, Format.R32G32B32A32_Float, 0, 0),
+                new InputElementDescription("TEXCOORD", 0, Format.R32G32_Float, 16, 0),
+            }, bDirLightVS);
 
             LightVSVars = new GpuVarsBuffer<DeferredLightVSVars>(device);
             LightPSVars = new GpuVarsBuffer<DeferredLightPSVars>(device);
             LightInstVars = new GpuVarsBuffer<DeferredLightInstVars>(device);
 
 
-            FinalVS = new VertexShader(device, bFinalVS);
-            SSAAPS = new PixelShader(device, bSSAAPS);
+            FinalVS = device.CreateVertexShader(bFinalVS);
+            SSAAPS = device.CreatePixelShader(bSSAAPS);
 
             SSAAPSVars = new GpuVarsBuffer<DeferredSSAAPSVars>(device);
 
             TextureAddressMode a = TextureAddressMode.Clamp;
             Color4 b = new Color4(0.0f, 0.0f, 0.0f, 0.0f);
-            Comparison c = Comparison.Always;
+            ComparisonFunction c = ComparisonFunction.Always;
             SampleStatePoint = DXUtility.CreateSamplerState(device, a, b, c, Filter.MinMagMipPoint, 0, 1.0f, 1.0f, 0.0f);
             SampleStateLinear = DXUtility.CreateSamplerState(device, a, b, c, Filter.MinMagMipLinear, 0, 1.0f, 1.0f, 0.0f);
 
-            BlendState = DXUtility.CreateBlendState(device, false, BlendOperation.Add, BlendOption.One, BlendOption.Zero, BlendOperation.Add, BlendOption.One, BlendOption.Zero, ColorWriteMaskFlags.All);
+            BlendState = DXUtility.CreateBlendState(device, false, BlendOperation.Add, Blend.One, Blend.Zero, BlendOperation.Add, Blend.One, Blend.Zero, ColorWriteEnable.All);
 
         }
         public void Dispose()
@@ -322,9 +321,9 @@ namespace CodeWalker.Rendering
 
 
 
-            int uw = Width = dxman.backbuffer.Description.Width * SSAASampleCount;
-            int uh = Height = dxman.backbuffer.Description.Height * SSAASampleCount;
-            Viewport = new ViewportF();
+            int uw = Width = (int)dxman.backbuffer.Description.Width * SSAASampleCount;
+            int uh = Height = (int)dxman.backbuffer.Description.Height * SSAASampleCount;
+            Viewport = new Viewport();
             Viewport.Width = (float)uw;
             Viewport.Height = (float)uh;
             Viewport.MinDepth = 0.0f;
@@ -354,28 +353,28 @@ namespace CodeWalker.Rendering
             WindowSizeVramUsage = 0;
         }
 
-        public void Clear(DeviceContext context)
+        public void Clear(ID3D11DeviceContext context)
         {
             GBuffers.Clear(context, new Color4(0.0f, 0.0f, 0.0f, 0.0f));
             SceneColour.Clear(context, new Color4(0.2f, 0.4f, 0.6f, 0.0f));
         }
-        public void ClearDepth(DeviceContext context)
+        public void ClearDepth(ID3D11DeviceContext context)
         {
             GBuffers.ClearDepth(context);
             SceneColour.ClearDepth(context);
         }
-        public void SetGBuffers(DeviceContext context)
+        public void SetGBuffers(ID3D11DeviceContext context)
         {
             GBuffers.SetRenderTargets(context);
-            context.Rasterizer.SetViewport(Viewport);
+            context.RSSetViewport(Viewport);
         }
-        public void SetSceneColour(DeviceContext context)
+        public void SetSceneColour(ID3D11DeviceContext context)
         {
             SceneColour.SetRenderTarget(context);
-            context.Rasterizer.SetViewport(Viewport);
+            context.RSSetViewport(Viewport);
         }
 
-        public void RenderLights(DeviceContext context, Camera camera, Shadowmap globalShadows, ShaderGlobalLights globalLights)
+        public void RenderLights(ID3D11DeviceContext context, Camera camera, Shadowmap globalShadows, ShaderGlobalLights globalLights)
         {
 
             //first full-screen directional light pass, for sun/moon
@@ -384,10 +383,10 @@ namespace CodeWalker.Rendering
 
             var ps = (MSAASampleCount > 1) ? DirLightMSPS : DirLightPS;
 
-            context.VertexShader.Set(DirLightVS);
-            context.PixelShader.Set(ps);
+            context.VSSetShader(DirLightVS);
+            context.PSSetShader(ps);
 
-            LightVSVars.Vars.ViewProj = Matrix.Identity;
+            LightVSVars.Vars.ViewProj = Matrix4x4.Identity;
             LightVSVars.Vars.CameraPos = Vector4.Zero;
             LightVSVars.Vars.LightType = 0;
             LightVSVars.Vars.IsLOD = 0;
@@ -397,7 +396,7 @@ namespace CodeWalker.Rendering
             LightVSVars.SetVSCBuffer(context, 0);
 
             LightPSVars.Vars.GlobalLights = globalLights.Params;
-            LightPSVars.Vars.ViewProjInv = Matrix.Transpose(camera.ViewProjInvMatrix);
+            LightPSVars.Vars.ViewProjInv = Matrix4x4.Transpose(camera.ViewProjInvMatrix);
             LightPSVars.Vars.CameraPos = Vector4.Zero;
             LightPSVars.Vars.EnableShadows = (globalShadows != null) ? 1u : 0u;
             LightPSVars.Vars.RenderMode = 0;
@@ -410,42 +409,42 @@ namespace CodeWalker.Rendering
             LightPSVars.Update(context);
             LightPSVars.SetPSCBuffer(context, 0);
 
-            context.PixelShader.SetShaderResources(0, GBuffers.DepthSRV);
-            context.PixelShader.SetShaderResources(2, GBuffers.SRVs);
+            context.PSSetShaderResource(0, GBuffers.DepthSRV);
+            context.PSSetShaderResources(2, GBuffers.SRVs);
 
             if (globalShadows != null)
             {
                 globalShadows.SetFinalRenderResources(context);
             }
 
-            context.InputAssembler.InputLayout = LightQuadLayout;
+            context.IASetInputLayout(LightQuadLayout);
             LightQuad.Draw(context);
 
 
-            context.VertexShader.Set(null);
-            context.PixelShader.Set(null);
-            context.PixelShader.SetShaderResources(0, null, null, null, null, null, null);
-            context.PixelShader.SetSamplers(0, null, null);
+            context.VSSetShader(null);
+            context.PSSetShader(null);
+            context.PSSetShaderResources(0, new ID3D11ShaderResourceView[] { null, null, null, null, null, null });
+            context.PSSetSamplers(0, new ID3D11SamplerState[] { null, null });
         }
 
-        public void RenderLights(DeviceContext context, Camera camera, List<RenderableLODLights> lodlights)
+        public void RenderLights(ID3D11DeviceContext context, Camera camera, List<RenderableLODLights> lodlights)
         {
             //instanced rendering of all other lights, using appropriate shapes
             //blend mode: additive
 
             var ps = (MSAASampleCount > 1) ? LodLightMSPS : LodLightPS;
 
-            context.VertexShader.Set(LodLightVS);
-            context.PixelShader.Set(ps);
+            context.VSSetShader(LodLightVS);
+            context.PSSetShader(ps);
 
-            LightVSVars.Vars.ViewProj = Matrix.Transpose(camera.ViewProjMatrix);
+            LightVSVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
             LightVSVars.Vars.CameraPos = new Vector4(camera.Position, 0.0f);
             LightVSVars.Vars.LightType = 0;
             LightVSVars.Vars.IsLOD = 0;
             LightVSVars.Vars.Pad0 = 0;
             LightVSVars.Vars.Pad1 = 0;
 
-            LightPSVars.Vars.ViewProjInv = Matrix.Transpose(camera.ViewProjInvMatrix);
+            LightPSVars.Vars.ViewProjInv = Matrix4x4.Transpose(camera.ViewProjInvMatrix);
             LightPSVars.Vars.CameraPos = new Vector4(camera.Position, 0.0f);
             LightPSVars.Vars.EnableShadows = 0;
             LightPSVars.Vars.RenderMode = 0;
@@ -456,16 +455,16 @@ namespace CodeWalker.Rendering
             LightPSVars.Vars.SampleCount = (uint)MSAASampleCount;
             LightPSVars.Vars.SampleMult = 1.0f / MSAASampleCount;
 
-            context.PixelShader.SetShaderResources(0, GBuffers.DepthSRV);
-            context.PixelShader.SetShaderResources(2, GBuffers.SRVs);
+            context.PSSetShaderResource(0, GBuffers.DepthSRV);
+            context.PSSetShaderResources(2, GBuffers.SRVs);
 
 
             foreach (var rll in lodlights)
             {
                 if (rll.PointsBuffer != null)
                 {
-                    context.VertexShader.SetShaderResources(0, rll.PointsBuffer.SRV);
-                    context.PixelShader.SetShaderResources(6, rll.PointsBuffer.SRV);
+                    context.VSSetShaderResource(0, rll.PointsBuffer.SRV);
+                    context.PSSetShaderResource(6, rll.PointsBuffer.SRV);
                     LightVSVars.Vars.LightType = 1;
                     LightVSVars.Update(context);
                     LightVSVars.SetVSCBuffer(context, 0);
@@ -476,8 +475,8 @@ namespace CodeWalker.Rendering
                 }
                 if (rll.SpotsBuffer != null)
                 {
-                    context.VertexShader.SetShaderResources(0, rll.SpotsBuffer.SRV);
-                    context.PixelShader.SetShaderResources(6, rll.SpotsBuffer.SRV);
+                    context.VSSetShaderResource(0, rll.SpotsBuffer.SRV);
+                    context.PSSetShaderResource(6, rll.SpotsBuffer.SRV);
                     LightVSVars.Vars.LightType = 2;
                     LightVSVars.Update(context);
                     LightVSVars.SetVSCBuffer(context, 0);
@@ -488,8 +487,8 @@ namespace CodeWalker.Rendering
                 }
                 if (rll.CapsBuffer != null)
                 {
-                    context.VertexShader.SetShaderResources(0, rll.CapsBuffer.SRV);
-                    context.PixelShader.SetShaderResources(6, rll.CapsBuffer.SRV);
+                    context.VSSetShaderResource(0, rll.CapsBuffer.SRV);
+                    context.PSSetShaderResource(6, rll.CapsBuffer.SRV);
                     LightVSVars.Vars.LightType = 4;
                     LightVSVars.Update(context);
                     LightVSVars.SetVSCBuffer(context, 0);
@@ -501,14 +500,14 @@ namespace CodeWalker.Rendering
             }
 
 
-            context.VertexShader.Set(null);
-            context.VertexShader.SetShaderResources(0, null, null, null);
-            context.PixelShader.Set(null);
-            context.PixelShader.SetShaderResources(0, null, null, null, null, null, null, null);
-            context.PixelShader.SetSamplers(0, null, null);
+            context.VSSetShader(null);
+            context.VSSetShaderResources(0, new ID3D11ShaderResourceView[] { null, null, null });
+            context.PSSetShader(null);
+            context.PSSetShaderResources(0, new ID3D11ShaderResourceView[] { null, null, null, null, null, null, null });
+            context.PSSetSamplers(0, new ID3D11SamplerState[] { null, null });
         }
 
-        public void RenderLights(DeviceContext context, Camera camera, List<RenderableLightInst> lights)
+        public void RenderLights(ID3D11DeviceContext context, Camera camera, List<RenderableLightInst> lights)
         {
             //instanced rendering of all other lights, using appropriate shapes
             //blend mode: additive
@@ -516,10 +515,10 @@ namespace CodeWalker.Rendering
 
             var ps = (MSAASampleCount > 1) ? LightMSPS : LightPS;
 
-            context.VertexShader.Set(LightVS);
-            context.PixelShader.Set(ps);
+            context.VSSetShader(LightVS);
+            context.PSSetShader(ps);
 
-            LightVSVars.Vars.ViewProj = Matrix.Transpose(camera.ViewProjMatrix);
+            LightVSVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
             LightVSVars.Vars.CameraPos = new Vector4(camera.Position, 0.0f);
             LightVSVars.Vars.LightType = 0;
             LightVSVars.Vars.IsLOD = 0;
@@ -528,7 +527,7 @@ namespace CodeWalker.Rendering
             LightVSVars.Update(context);
             LightVSVars.SetVSCBuffer(context, 0);
 
-            LightPSVars.Vars.ViewProjInv = Matrix.Transpose(camera.ViewProjInvMatrix);
+            LightPSVars.Vars.ViewProjInv = Matrix4x4.Transpose(camera.ViewProjInvMatrix);
             LightPSVars.Vars.CameraPos = new Vector4(camera.Position, 0.0f);
             LightPSVars.Vars.EnableShadows = 0;
             LightPSVars.Vars.RenderMode = 0;
@@ -541,8 +540,8 @@ namespace CodeWalker.Rendering
             LightPSVars.Update(context);
             LightPSVars.SetPSCBuffer(context, 0);
 
-            context.PixelShader.SetShaderResources(0, GBuffers.DepthSRV);
-            context.PixelShader.SetShaderResources(2, GBuffers.SRVs);
+            context.PSSetShaderResource(0, GBuffers.DepthSRV);
+            context.PSSetShaderResources(2, GBuffers.SRVs);
 
 
             for (int i = 0; i < lights.Count; i++)
@@ -600,23 +599,23 @@ namespace CodeWalker.Rendering
             }
 
 
-            context.VertexShader.Set(null);
-            context.VertexShader.SetShaderResources(0, null, null, null);
-            context.PixelShader.Set(null);
-            context.PixelShader.SetShaderResources(0, null, null, null, null, null, null, null);
-            context.PixelShader.SetSamplers(0, null, null);
+            context.VSSetShader(null);
+            context.VSSetShaderResources(0, new ID3D11ShaderResourceView[] { null, null, null });
+            context.PSSetShader(null);
+            context.PSSetShaderResources(0, new ID3D11ShaderResourceView[] { null, null, null, null, null, null, null });
+            context.PSSetSamplers(0, new ID3D11SamplerState[] { null, null });
         }
 
 
-        public void SSAAPass(DeviceContext context)
+        public void SSAAPass(ID3D11DeviceContext context)
         {
             //do antialiasing from SceneColour
 
-            context.VertexShader.Set(FinalVS);
-            context.PixelShader.Set(SSAAPS);
+            context.VSSetShader(FinalVS);
+            context.PSSetShader(SSAAPS);
 
-            context.PixelShader.SetShaderResources(0, SceneColour.SRV);
-            context.PixelShader.SetSamplers(0, SampleStatePoint);
+            context.PSSetShaderResource(0, SceneColour.SRV);
+            context.PSSetSampler(0, SampleStatePoint);
 
             SSAAPSVars.Vars.SampleCount = (uint)SSAASampleCount;
             SSAAPSVars.Vars.SampleMult = 1.0f / (SSAASampleCount * SSAASampleCount);
@@ -625,13 +624,13 @@ namespace CodeWalker.Rendering
             SSAAPSVars.Update(context);
             SSAAPSVars.SetPSCBuffer(context, 0);
 
-            context.InputAssembler.InputLayout = LightQuadLayout;
+            context.IASetInputLayout(LightQuadLayout);
             LightQuad.Draw(context);
 
-            context.VertexShader.Set(null);
-            context.PixelShader.Set(null);
-            context.PixelShader.SetShaderResources(0, null, null, null);
-            context.PixelShader.SetSamplers(0, null, null);
+            context.VSSetShader(null);
+            context.PSSetShader(null);
+            context.PSSetShaderResources(0, new ID3D11ShaderResourceView[] { null, null, null });
+            context.PSSetSamplers(0, new ID3D11SamplerState[] { null, null });
 
         }
 

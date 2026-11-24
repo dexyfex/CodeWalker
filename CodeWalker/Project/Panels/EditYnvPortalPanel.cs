@@ -1,5 +1,6 @@
 ﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.ComponentModel;
 using System.Windows.Forms;
@@ -83,7 +84,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (YnvPortal.PositionFrom != v)
+                if (!Vector3.NearEqual(YnvPortal.PositionFrom, v))
                 {
                     YnvPortal.PositionFrom = v;
                     ProjectForm.SetYnvHasChanged(true);
@@ -108,7 +109,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (YnvPortal.PositionTo != v)
+                if (!Vector3.NearEqual(YnvPortal.PositionTo, v))
                 {
                     YnvPortal.PositionTo = v;
                     ProjectForm.SetYnvHasChanged(true);

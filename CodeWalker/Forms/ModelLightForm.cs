@@ -1,6 +1,7 @@
 ﻿using CodeWalker.GameFiles;
 using CodeWalker.World;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -591,7 +592,7 @@ namespace CodeWalker.Forms
             if (populatingui) return;
             if (selectedLight == null) return;
             Vector3 v = FloatUtil.ParseVector3String(PositionTextBox.Text);
-            if (selectedLight.Position != v)
+            if (!Vector3.NearEqual(selectedLight.Position, v))
             {
                 selectedLight.Position = v;
                 UpdateWidgetTransform();
@@ -740,7 +741,7 @@ namespace CodeWalker.Forms
             if (populatingui) return;
             if (selectedLight == null) return;
             Vector3 v = FloatUtil.ParseVector3String(DirectionTextBox.Text);
-            if (selectedLight.Direction != v)
+            if (!Vector3.NearEqual(selectedLight.Direction, v))
             {
                 selectedLight.Direction = v;
                 UpdateWidgetTransform();
@@ -750,7 +751,7 @@ namespace CodeWalker.Forms
 
         private void NormalizeDirectionButton_Click(object sender, EventArgs e)
         {
-            Vector3 d = Vector3.Normalize(FloatUtil.ParseVector3String(DirectionTextBox.Text));
+            Vector3 d = Vector3.SafeNormalize(FloatUtil.ParseVector3String(DirectionTextBox.Text));
             DirectionTextBox.Text = FloatUtil.GetVector3String(d);
         }
 
@@ -767,7 +768,7 @@ namespace CodeWalker.Forms
             if (populatingui) return;
             if (selectedLight == null) return;
             Vector3 v = FloatUtil.ParseVector3String(TangentTextBox.Text);
-            if (selectedLight.Tangent != v)
+            if (!Vector3.NearEqual(selectedLight.Tangent, v))
             {
                 selectedLight.Tangent = v;
                 UpdateWidgetTransform();
@@ -777,19 +778,19 @@ namespace CodeWalker.Forms
 
         private void NormalizeTangentButton_Click(object sender, EventArgs e)
         {
-            Vector3 t = Vector3.Normalize(FloatUtil.ParseVector3String(TangentTextBox.Text));
+            Vector3 t = Vector3.SafeNormalize(FloatUtil.ParseVector3String(TangentTextBox.Text));
             TangentTextBox.Text = FloatUtil.GetVector3String(t);
         }
 
         private void CalculateTangentButton_Click(object sender, EventArgs e)
         {
-            Vector3 d = Vector3.Normalize(FloatUtil.ParseVector3String(DirectionTextBox.Text));
+            Vector3 d = Vector3.SafeNormalize(FloatUtil.ParseVector3String(DirectionTextBox.Text));
             Vector3 v = Vector3.Down;
-            Vector3 t = Vector3.Normalize(Vector3.Cross(d, v));
-            if (t == Vector3.Zero)
+            Vector3 t = Vector3.SafeNormalize(Vector3.Cross(d, v));
+            if (Vector3.NearEqual(t, Vector3.Zero))
             {
                 v = Vector3.Left;
-                t = Vector3.Normalize(Vector3.Cross(d, v));
+                t = Vector3.SafeNormalize(Vector3.Cross(d, v));
             }
             TangentTextBox.Text = FloatUtil.GetVector3String(t);
         }
@@ -848,7 +849,7 @@ namespace CodeWalker.Forms
             if (populatingui) return;
             if (selectedLight == null) return;
             Vector3 v = FloatUtil.ParseVector3String(ExtentTextBox.Text);
-            if (selectedLight.Extent != v)
+            if (!Vector3.NearEqual(selectedLight.Extent, v))
             {
                 selectedLight.Extent = v;
                 UpdateWidgetTransform();
@@ -1098,7 +1099,7 @@ namespace CodeWalker.Forms
             if (populatingui) return;
             if (selectedLight == null) return;
             Vector3 v = FloatUtil.ParseVector3String(CullingPlaneNormalTextBox.Text);
-            if (selectedLight.CullingPlaneNormal != v)
+            if (!Vector3.NearEqual(selectedLight.CullingPlaneNormal, v))
             {
                 selectedLight.CullingPlaneNormal = v;
                 UpdateLightParams();

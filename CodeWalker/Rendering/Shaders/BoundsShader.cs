@@ -1,16 +1,15 @@
-﻿using SharpDX;
-using SharpDX.Direct3D11;
+﻿using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
-using MapFlags = SharpDX.Direct3D11.MapFlags;
+using MapFlags = Vortice.Direct3D11.MapFlags;
 using CodeWalker.GameFiles;
 using System.IO;
-using SharpDX.DXGI;
+using Vortice.DXGI;
 using CodeWalker.World;
 
 namespace CodeWalker.Rendering
@@ -18,8 +17,8 @@ namespace CodeWalker.Rendering
 
     public struct BoundingSphereVSSceneVars
     {
-        public Matrix ViewProj;
-        public Matrix ViewInv;
+        public Matrix4x4 ViewProj;
+        public Matrix4x4 ViewInv;
         public float SegmentCount;
         public float VertexCount;
         public float Pad1;
@@ -32,7 +31,7 @@ namespace CodeWalker.Rendering
     }
     public struct BoundingBoxVSSceneVars
     {
-        public Matrix ViewProj;
+        public Matrix4x4 ViewProj;
     }
     public struct BoundingBoxVSBoxVars
     {
@@ -55,9 +54,9 @@ namespace CodeWalker.Rendering
         bool disposed = false;
 
         BoundsShaderMode mode = BoundsShaderMode.Sphere;
-        VertexShader spherevs;
-        VertexShader boxvs;
-        PixelShader boundsps;
+        ID3D11VertexShader spherevs;
+        ID3D11VertexShader boxvs;
+        ID3D11PixelShader boundsps;
 
         GpuVarsBuffer<BoundingSphereVSSceneVars> VSSphereSceneVars;
         GpuVarsBuffer<BoundingSphereVSSphereVars> VSSphereVars;
@@ -69,15 +68,15 @@ namespace CodeWalker.Rendering
         int VertexCount = 65;
         UnitCube cube;
 
-        public BoundsShader(Device device)
+        public BoundsShader(ID3D11Device device)
         {
             byte[] spherevsbytes = PathUtil.ReadAllBytes("Shaders\\BoundingSphereVS.cso");
             byte[] boxvsbytes = PathUtil.ReadAllBytes("Shaders\\BoundingBoxVS.cso");
             byte[] psbytes = PathUtil.ReadAllBytes("Shaders\\BoundsPS.cso");
 
-            spherevs = new VertexShader(device, spherevsbytes);
-            boxvs = new VertexShader(device, boxvsbytes);
-            boundsps = new PixelShader(device, psbytes);
+            spherevs = device.CreateVertexShader(spherevsbytes);
+            boxvs = device.CreateVertexShader(boxvsbytes);
+            boundsps = device.CreatePixelShader(psbytes);
 
             VSSphereSceneVars = new GpuVarsBuffer<BoundingSphereVSSceneVars>(device);
             VSSphereVars = new GpuVarsBuffer<BoundingSphereVSSphereVars>(device);
@@ -94,58 +93,58 @@ namespace CodeWalker.Rendering
             mode = m;
         }
 
-        public override void SetShader(DeviceContext context)
+        public override void SetShader(ID3D11DeviceContext context)
         {
             switch (mode)
             {
                 default:
                 case BoundsShaderMode.Sphere:
-                    context.VertexShader.Set(spherevs);
+                    context.VSSetShader(spherevs);
                     break;
                 case BoundsShaderMode.Box:
-                    context.VertexShader.Set(boxvs);
+                    context.VSSetShader(boxvs);
                     break;
             }
-            context.PixelShader.Set(boundsps);
+            context.PSSetShader(boundsps);
         }
 
-        public override bool SetInputLayout(DeviceContext context, VertexType type)
+        public override bool SetInputLayout(ID3D11DeviceContext context, VertexType type)
         {
             //switch (mode)
             //{
             //    default:
             //    case BoundsShaderMode.Sphere:
-            //        context.InputAssembler.InputLayout = null;
+            //        context.IASetInputLayout(null);
             //        break;
             //    case BoundsShaderMode.Box:
-            //        context.InputAssembler.InputLayout = cube.InputLayout;
+            //        context.IASetInputLayout(cube.InputLayout);
             //        break;
             //}
             return true;
         }
 
-        public override void SetSceneVars(DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
+        public override void SetSceneVars(ID3D11DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
         {
             switch (mode)
             {
                 default:
                 case BoundsShaderMode.Sphere:
-                    VSSphereSceneVars.Vars.ViewProj = Matrix.Transpose(camera.ViewProjMatrix);
-                    VSSphereSceneVars.Vars.ViewInv = Matrix.Transpose(camera.ViewInvMatrix);
+                    VSSphereSceneVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
+                    VSSphereSceneVars.Vars.ViewInv = Matrix4x4.Transpose(camera.ViewInvMatrix);
                     VSSphereSceneVars.Vars.SegmentCount = (float)SegmentCount;
                     VSSphereSceneVars.Vars.VertexCount = (float)VertexCount;
                     VSSphereSceneVars.Update(context);
                     VSSphereSceneVars.SetVSCBuffer(context, 0);
                     break;
                 case BoundsShaderMode.Box:
-                    VSBoxSceneVars.Vars.ViewProj = Matrix.Transpose(camera.ViewProjMatrix);
+                    VSBoxSceneVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
                     VSBoxSceneVars.Update(context);
                     VSBoxSceneVars.SetVSCBuffer(context, 0);
                     break;
             }
         }
 
-        public void SetSphereVars(DeviceContext context, Vector3 center, float radius)
+        public void SetSphereVars(ID3D11DeviceContext context, Vector3 center, float radius)
         {
             VSSphereVars.Vars.Center = center;
             VSSphereVars.Vars.Radius = radius;
@@ -153,7 +152,7 @@ namespace CodeWalker.Rendering
             VSSphereVars.SetVSCBuffer(context, 1);
         }
 
-        public void SetBoxVars(DeviceContext context, Vector3 camrel, Vector3 bbmin, Vector3 bbmax, Quaternion orientation, Vector3 scale)
+        public void SetBoxVars(ID3D11DeviceContext context, Vector3 camrel, Vector3 bbmin, Vector3 bbmax, Quaternion orientation, Vector3 scale)
         {
             VSBoxVars.Vars.Orientation = orientation;
             VSBoxVars.Vars.BBMin = new Vector4(bbmin, 0.0f);
@@ -164,45 +163,45 @@ namespace CodeWalker.Rendering
             VSBoxVars.SetVSCBuffer(context, 1);
         }
 
-        public void SetColourVars(DeviceContext context, Vector4 colour)
+        public void SetColourVars(ID3D11DeviceContext context, Vector4 colour)
         {
             PSColourVars.Vars.Colour = colour;
             PSColourVars.Update(context);
             PSColourVars.SetPSCBuffer(context, 0);
         }
 
-        public override void SetEntityVars(DeviceContext context, ref RenderableInst rend)
+        public override void SetEntityVars(ID3D11DeviceContext context, ref RenderableInst rend)
         {
             //don't use this one
         }
-        public override void SetModelVars(DeviceContext context, RenderableModel model)
+        public override void SetModelVars(ID3D11DeviceContext context, RenderableModel model)
         {
             //don't use this
         }
-        public override void SetGeomVars(DeviceContext context, RenderableGeometry geom)
+        public override void SetGeomVars(ID3D11DeviceContext context, RenderableGeometry geom)
         {
             //don't use this
         }
 
-        public override void UnbindResources(DeviceContext context)
+        public override void UnbindResources(ID3D11DeviceContext context)
         {
-            context.VertexShader.SetConstantBuffer(0, null);
-            context.VertexShader.SetConstantBuffer(1, null);
-            context.PixelShader.SetConstantBuffer(0, null);
-            context.VertexShader.Set(null);
-            context.PixelShader.Set(null);
+            context.VSSetConstantBuffer(0, null);
+            context.VSSetConstantBuffer(1, null);
+            context.PSSetConstantBuffer(0, null);
+            context.VSSetShader(null);
+            context.PSSetShader(null);
         }
 
 
-        public void DrawSphere(DeviceContext context)
+        public void DrawSphere(ID3D11DeviceContext context)
         {
-            context.InputAssembler.InputLayout = null;
-            context.InputAssembler.SetIndexBuffer(null, Format.Unknown, 0);
-            context.InputAssembler.PrimitiveTopology = SharpDX.Direct3D.PrimitiveTopology.LineStrip;
-            context.Draw(VertexCount, 0);
+            context.IASetInputLayout(null);
+            context.IASetIndexBuffer(null, Format.Unknown, 0);
+            context.IASetPrimitiveTopology(Vortice.Direct3D.PrimitiveTopology.LineStrip);
+            context.Draw((uint)VertexCount, 0);
         }
 
-        public void DrawBox(DeviceContext context)
+        public void DrawBox(ID3D11DeviceContext context)
         {
             cube.Draw(context);
         }

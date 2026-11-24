@@ -3,7 +3,8 @@ using CodeWalker.Project.Panels;
 using CodeWalker.Properties;
 using CodeWalker.Utils;
 using CodeWalker.World;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -2669,7 +2670,7 @@ namespace CodeWalker.Project
             {
                 yll.TimeAndStateFlags = 0x00FFFFFF;
                 yll.Type = LightType.Point;
-                yll.Colour = new SharpDX.Color(255, 255, 255, 127);
+                yll.Colour = new CodeWalker.Mathematics.Color(255, 255, 255, 127);
                 yll.Direction = Vector3.ForwardRH;
                 yll.Falloff = 10.0f;
                 //...
@@ -3209,7 +3210,7 @@ namespace CodeWalker.Project
                 else if (placement.Type == 2)
                 {
                     CCarGen ccg = new CCarGen();
-                    var rotq = Quaternion.Invert(new Quaternion(placement.Rotation));
+                    var rotq = Quaternion.Invert(placement.Rotation.ToQuaternion());
                     Vector3 cdir = rotq.Multiply(new Vector3(0, 5, 0));
                     ccg.flags = 3680;
                     ccg.orientX = cdir.X;

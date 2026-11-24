@@ -6,10 +6,10 @@ using System.Windows.Forms;
 using System.Threading;
 using System.Diagnostics;
 using System.Linq;
-using SharpDX;
-using SharpDX.XInput;
-using Device = SharpDX.Direct3D11.Device;
-using DeviceContext = SharpDX.Direct3D11.DeviceContext;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.XInput;
+using Vortice.Direct3D11;
 using CodeWalker.World;
 using CodeWalker.Project;
 using CodeWalker.Rendering;
@@ -339,7 +339,7 @@ namespace CodeWalker
 
 
 
-        public void InitScene(Device device)
+        public void InitScene(ID3D11Device device)
         {
             Trace.TraceInformation("Initializing Scene!");
             int width = ClientSize.Width;
@@ -403,7 +403,7 @@ namespace CodeWalker
         {
             renderer.BuffersResized(w, h);
         }
-        public void RenderScene(DeviceContext context)
+        public void RenderScene(ID3D11DeviceContext context)
         {
             float elapsed = (float)frametimer.Elapsed.TotalSeconds;
             frametimer.Restart();
@@ -514,7 +514,7 @@ namespace CodeWalker
 
             if (Input.xbenable)
             {
-                if (Input.ControllerButtonJustPressed(GamepadButtonFlags.Start))
+                if (Input.ControllerButtonJustPressed(GamepadButtons.Start))
                 {
                     SetControlMode(ControlMode == WorldControlMode.Free ? WorldControlMode.Ped : WorldControlMode.Free);
                 }
@@ -540,7 +540,7 @@ namespace CodeWalker
                     if (MapViewEnabled) movevec.Y += Input.xbly;
                     else movevec.Z -= Input.xbly;
                     moveSpeed *= (1.0f + (Math.Min(Math.Max(Input.xblt, 0.0f), 1.0f) * 15.0f)); //boost with left trigger
-                    if (Input.ControllerButtonPressed(GamepadButtonFlags.A | GamepadButtonFlags.RightShoulder | GamepadButtonFlags.LeftShoulder))
+                    if (Input.ControllerButtonPressed(GamepadButtons.A | GamepadButtons.RightShoulder | GamepadButtons.LeftShoulder))
                     {
                         moveSpeed *= 5.0f;
                     }
@@ -581,8 +581,8 @@ namespace CodeWalker
                     float zoom = 0.0f;
                     float zoomspd = s.XInputZoomSpeed;
                     float zoomamt = zoomspd * elapsed;
-                    if (Input.ControllerButtonPressed(GamepadButtonFlags.DPadUp)) zoom += zoomamt;
-                    if (Input.ControllerButtonPressed(GamepadButtonFlags.DPadDown)) zoom -= zoomamt;
+                    if (Input.ControllerButtonPressed(GamepadButtons.DPadUp)) zoom += zoomamt;
+                    if (Input.ControllerButtonPressed(GamepadButtons.DPadDown)) zoom -= zoomamt;
                     if (MapViewEnabled) zoom -= zoomamt * Input.xbry;
 
                     camera.ControllerZoom(zoom);
@@ -644,16 +644,16 @@ namespace CodeWalker
                 movecontrol.Y = Math.Max(movecontrol.Y, -1.0f);
 
                 Vector3 fwd = camera.ViewDirection;
-                Vector3 fwdxy = Vector3.Normalize(new Vector3(fwd.X, fwd.Y, 0));
-                Vector3 lftxy = Vector3.Normalize(Vector3.Cross(fwd, Vector3.UnitZ));
+                Vector3 fwdxy = Vector3.SafeNormalize(new Vector3(fwd.X, fwd.Y, 0));
+                Vector3 lftxy = Vector3.SafeNormalize(Vector3.Cross(fwd, Vector3.UnitZ));
                 Vector3 move = lftxy * movecontrol.X + fwdxy * movecontrol.Y;
                 Vector2 movexy = new Vector2(move.X, move.Y);
 
                 movexy *= (1.0f + (Math.Min(Math.Max(Input.xblt, 0.0f), 1.0f) * 15.0f)); //boost with left trigger
 
                 pedEntity.ControlMovement = movexy;
-                pedEntity.ControlJump = Input.kbjump || Input.ControllerButtonPressed(GamepadButtonFlags.X);
-                pedEntity.ControlBoost = Input.ShiftPressed || Input.ControllerButtonPressed(GamepadButtonFlags.A | GamepadButtonFlags.RightShoulder | GamepadButtonFlags.LeftShoulder);
+                pedEntity.ControlJump = Input.kbjump || Input.ControllerButtonPressed(GamepadButtons.X);
+                pedEntity.ControlBoost = Input.ShiftPressed || Input.ControllerButtonPressed(GamepadButtons.A | GamepadButtons.RightShoulder | GamepadButtons.LeftShoulder);
 
 
                 //Vector3 pedfwd = pedEntity.Orientation.Multiply(Vector3.UnitZ);
@@ -1017,7 +1017,7 @@ namespace CodeWalker
                         mraytrn.Direction = placement.OrientationInv.Multiply(mray.Direction);
                         bbox.Minimum = placement.HitboxMin;
                         bbox.Maximum = placement.HitboxMax;
-                        if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                        if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                         {
                             CurMouseHit.Audio = placement;
                             CurMouseHit.HitDist = hitdist;
@@ -1028,7 +1028,7 @@ namespace CodeWalker
                         break;
                     case Dat151ZoneShape.Sphere:
 
-                        if ((placement.InnerPos != Vector3.Zero) && (placement.OuterPos != Vector3.Zero))
+                        if ((!Vector3.NearEqual(placement.InnerPos, Vector3.Zero)) && (!Vector3.NearEqual(placement.OuterPos, Vector3.Zero)))
                         {
                             ms.CamRelPos = placement.InnerPos - camera.Position;
                             ms.Radius = placement.InnerRadius;
@@ -1043,7 +1043,7 @@ namespace CodeWalker
 
                             bsph.Center = placement.Position;
                             bsph.Radius = placement.HitSphereRad;
-                            if (mray.Intersects(ref bsph, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                            if (mray.Intersects(bsph, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                             {
                                 CurMouseHit.Audio = placement;
                                 CurMouseHit.HitDist = hitdist;
@@ -1768,7 +1768,7 @@ namespace CodeWalker
 
             newpos = SnapPosition(newpos);
 
-            if (newpos == oldpos) return;
+            if (Vector3.NearEqual(newpos, oldpos)) return;
 
             SelectedItem.SetPosition(newpos, EditEntityPivot);
 
@@ -1782,7 +1782,7 @@ namespace CodeWalker
         private void Widget_OnRotationChange(Quaternion newrot, Quaternion oldrot)
         {
             //called during UpdateWidgets()
-            if (newrot == oldrot) return;
+            if (Quaternion.NearEqual(newrot, oldrot)) return;
 
             SelectedItem.SetRotation(newrot, EditEntityPivot);
 
@@ -1796,7 +1796,7 @@ namespace CodeWalker
         private void Widget_OnScaleChange(Vector3 newscale, Vector3 oldscale)
         {
             //called during UpdateWidgets()
-            if (newscale == oldscale) return;
+            if (Vector3.NearEqual(newscale, oldscale)) return;
 
             SelectedItem.SetScale(newscale, EditEntityPivot);
 
@@ -2469,7 +2469,7 @@ namespace CodeWalker
                 bbox.Minimum = drawable.BoundingBoxMin * scale;
                 bbox.Maximum = drawable.BoundingBoxMax * scale;
             }
-            bool mousespherehit = camera.MouseRay.Intersects(ref bsph);
+            bool mousespherehit = camera.MouseRay.Intersects(bsph);
 
 
 
@@ -2497,7 +2497,7 @@ namespace CodeWalker
 
                             bbox.Minimum = mb.BBMin; //TODO: refactor this!
                             bbox.Maximum = mb.BBMax;
-                            if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                            if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                             {
                                 CurMouseHit.EntityDef = entity;
                                 CurMouseHit.Archetype = arche;
@@ -2526,7 +2526,7 @@ namespace CodeWalker
 
                             bbox.Minimum = mb.BBMin; //TODO: refactor this!
                             bbox.Maximum = mb.BBMax;
-                            if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                            if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                             {
                                 CurMouseHit.EntityDef = entity;
                                 CurMouseHit.Archetype = arche;
@@ -2590,7 +2590,7 @@ namespace CodeWalker
                         bbox.Minimum = gbbox.Minimum * scale;
                         bbox.Maximum = gbbox.Maximum * scale;
                         bool usehit = false;
-                        if (mraytrn.Intersects(ref bbox, out hitdist))
+                        if (mraytrn.Intersects(bbox, out hitdist))
                         {
                             if ((j == 0) && (gbbcount > 1)) continue;//ignore a model hit
                             //bool firsthit = (mousehit.EntityDef == null);
@@ -2633,7 +2633,7 @@ namespace CodeWalker
             {
                 //archetype/drawable bounding boxes version
                 bool outerhit = false;
-                if (mraytrn.Intersects(ref bbox, out hitdist)) //test primary box
+                if (mraytrn.Intersects(bbox, out hitdist)) //test primary box
                 {
                     bool firsthit = (CurMouseHit.EntityDef == null);
                     if (firsthit || (hitdist > 0.0f)) //ignore when inside the box..
@@ -2764,7 +2764,7 @@ namespace CodeWalker
 
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mray.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                    if (mray.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                     {
                         CurMouseHit.TimeCycleModifier = tcm;
                         CurMouseHit.HitDist = hitdist;
@@ -2792,7 +2792,7 @@ namespace CodeWalker
                     mraytrn.Direction = orinv.Multiply(mray.Direction);
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                    if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                     {
                         CurMouseHit.CarGenerator = cg;
                         CurMouseHit.HitDist = hitdist;
@@ -2825,7 +2825,7 @@ namespace CodeWalker
                     mraytrn.Direction = orinv.Multiply(mray.Direction);
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                    if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                     {
                         CurMouseHit.MloEntityDef = ent;
                         CurMouseHit.EntityDef = ent;
@@ -2852,7 +2852,7 @@ namespace CodeWalker
 
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mray.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                    if (mray.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                     {
                         CurMouseHit.GrassBatch = gb;
                         CurMouseHit.HitDist = hitdist;
@@ -2918,7 +2918,7 @@ namespace CodeWalker
                     mraytrn.Direction = orinv.Multiply(mray.Direction);
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mraytrn.Intersects(ref bbox, out float hd) && (hd < CurMouseHit.HitDist) && (hd > 0))
+                    if (mraytrn.Intersects(bbox, out float hd) && (hd < CurMouseHit.HitDist) && (hd > 0))
                     {
                         hitdist = hd;
                         CurMouseHit.BoxOccluder = bo;
@@ -2973,7 +2973,7 @@ namespace CodeWalker
                 bbox.Minimum = mb.BBMin;
                 bbox.Maximum = mb.BBMax;
 
-                if(mray.Intersects(ref bbox, out hitdist) && hitdist > 0 && hitdist <= CurMouseHit.HitDist)
+                if(mray.Intersects(bbox, out hitdist) && hitdist > 0 && hitdist <= CurMouseHit.HitDist)
                 {
                     float curSize = CurMouseHit.AABB.Size.X * CurMouseHit.AABB.Size.Y;
                     float newSize = bbox.Size.X * bbox.Size.Y;
@@ -3043,7 +3043,7 @@ namespace CodeWalker
             }
 
             float fhd;
-            if (mray.Intersects(ref bbox, out fhd)) //ray intersects this node... check children for hits!
+            if (mray.Intersects(bbox, out fhd)) //ray intersects this node... check children for hits!
             {
                 ////test vis
                 //MapBox mb = new MapBox();
@@ -3114,7 +3114,7 @@ namespace CodeWalker
                             Vector3 p1 = ynv.Vertices[ind1];
                             Vector3 p2 = ynv.Vertices[ind2];
 
-                            if (mray.Intersects(ref p0, ref p1, ref p2, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                            if (mray.Intersects(p0, p1, p2, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                             {
                                 var cellaabb = poly._RawData.CellAABB;
                                 CurMouseHit.NavPoly = poly;
@@ -3397,7 +3397,7 @@ namespace CodeWalker
             nbox.Maximum = new Vector3(nrad);
 
             float fhd;
-            if (mray.Intersects(ref bbox, out fhd)) //ray intersects this node... check children for hits!
+            if (mray.Intersects(bbox, out fhd)) //ray intersects this node... check children for hits!
             {
                 if ((pathbvhnode.Node1 != null) && (pathbvhnode.Node2 != null)) //node is split. recurse
                 {
@@ -3409,7 +3409,7 @@ namespace CodeWalker
                     foreach (var n in pathbvhnode.Nodes)
                     {
                         bsph.Center = n.Position;
-                        if (mray.Intersects(ref bsph, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                        if (mray.Intersects(bsph, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                         {
                             CurMouseHit.PathNode = n as YndNode;
                             CurMouseHit.TrainTrackNode = n as TrainTrackNode;

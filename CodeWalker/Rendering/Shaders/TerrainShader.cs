@@ -1,15 +1,14 @@
-﻿using SharpDX.Direct3D11;
-using SharpDX.DXGI;
+﻿using Vortice.Direct3D11;
+using Vortice.DXGI;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
-using MapFlags = SharpDX.Direct3D11.MapFlags;
-using SharpDX;
+using MapFlags = Vortice.Direct3D11.MapFlags;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using CodeWalker.GameFiles;
 using CodeWalker.World;
 
@@ -18,7 +17,7 @@ namespace CodeWalker.Rendering
 
     public struct TerrainShaderVSSceneVars
     {
-        public Matrix ViewProj;
+        public Matrix4x4 ViewProj;
     }
     public struct TerrainShaderVSEntityVars
     {
@@ -33,7 +32,7 @@ namespace CodeWalker.Rendering
     }
     public struct TerrainShaderVSModelVars
     {
-        public Matrix Transform;
+        public Matrix4x4 Transform;
     }
     public struct TerrainShaderVSGeomVars
     {
@@ -70,24 +69,24 @@ namespace CodeWalker.Rendering
     {
         bool disposed = false;
 
-        VertexShader pncctvs;
-        VertexShader pnccttvs;
-        VertexShader pnccttxvs;
-        VertexShader pncctttxvs;
-        VertexShader pncctxvs;
-        VertexShader pnctttxvs;
-        VertexShader pncttxvs;
-        PixelShader terrainps;
-        PixelShader terrainpsdef;
+        ID3D11VertexShader pncctvs;
+        ID3D11VertexShader pnccttvs;
+        ID3D11VertexShader pnccttxvs;
+        ID3D11VertexShader pncctttxvs;
+        ID3D11VertexShader pncctxvs;
+        ID3D11VertexShader pnctttxvs;
+        ID3D11VertexShader pncttxvs;
+        ID3D11PixelShader terrainps;
+        ID3D11PixelShader terrainpsdef;
         GpuVarsBuffer<TerrainShaderVSSceneVars> VSSceneVars;
         GpuVarsBuffer<TerrainShaderVSEntityVars> VSEntityVars;
         GpuVarsBuffer<TerrainShaderVSModelVars> VSModelVars;
         GpuVarsBuffer<TerrainShaderVSGeomVars> VSGeomVars;
         GpuVarsBuffer<TerrainShaderPSSceneVars> PSSceneVars;
         GpuVarsBuffer<TerrainShaderPSGeomVars> PSGeomVars;
-        SamplerState texsampler;
-        SamplerState texsampleranis;
-        SamplerState texsamplertnt;
+        ID3D11SamplerState texsampler;
+        ID3D11SamplerState texsampleranis;
+        ID3D11SamplerState texsamplertnt;
         public bool AnisotropicFilter = false;
         public WorldRenderMode RenderMode = WorldRenderMode.Default;
         public int RenderVertexColourIndex = 1;
@@ -96,10 +95,10 @@ namespace CodeWalker.Rendering
         public ShaderParamNames RenderTextureSampler = ShaderParamNames.DiffuseSampler;
         public bool Deferred = false;
 
-        private Dictionary<VertexType, InputLayout> layouts = new Dictionary<VertexType, InputLayout>();
+        private Dictionary<VertexType, ID3D11InputLayout> layouts = new Dictionary<VertexType, ID3D11InputLayout>();
 
 
-        public TerrainShader(Device device)
+        public TerrainShader(ID3D11Device device)
         {
             byte[] vspncct = PathUtil.ReadAllBytes("Shaders\\TerrainVS_PNCCT.cso");
             byte[] vspncctt = PathUtil.ReadAllBytes("Shaders\\TerrainVS_PNCCTT.cso");
@@ -111,15 +110,15 @@ namespace CodeWalker.Rendering
             byte[] psbytes = PathUtil.ReadAllBytes("Shaders\\TerrainPS.cso");
             byte[] psdefbytes = PathUtil.ReadAllBytes("Shaders\\TerrainPS_Deferred.cso");
 
-            pncctvs = new VertexShader(device, vspncct);
-            pnccttvs = new VertexShader(device, vspncctt);
-            pnccttxvs = new VertexShader(device, vspnccttx);
-            pncctttxvs = new VertexShader(device, vspncctttx);
-            pncctxvs = new VertexShader(device, vspncctx);
-            pnctttxvs = new VertexShader(device, vspnctttx);
-            pncttxvs = new VertexShader(device, vspncttx);
-            terrainps = new PixelShader(device, psbytes);
-            terrainpsdef = new PixelShader(device, psdefbytes);
+            pncctvs = device.CreateVertexShader(vspncct);
+            pnccttvs = device.CreateVertexShader(vspncctt);
+            pnccttxvs = device.CreateVertexShader(vspnccttx);
+            pncctttxvs = device.CreateVertexShader(vspncctttx);
+            pncctxvs = device.CreateVertexShader(vspncctx);
+            pnctttxvs = device.CreateVertexShader(vspnctttx);
+            pncttxvs = device.CreateVertexShader(vspncttx);
+            terrainps = device.CreatePixelShader(psbytes);
+            terrainpsdef = device.CreatePixelShader(psdefbytes);
 
             VSSceneVars = new GpuVarsBuffer<TerrainShaderVSSceneVars>(device);
             VSEntityVars = new GpuVarsBuffer<TerrainShaderVSEntityVars>(device);
@@ -129,61 +128,61 @@ namespace CodeWalker.Rendering
             PSGeomVars = new GpuVarsBuffer<TerrainShaderPSGeomVars>(device);
 
             //supported layouts - requires Position, Normal, Colour, Texcoord
-            layouts.Add(VertexType.PNCCT, new InputLayout(device, vspncct, VertexTypeGTAV.GetLayout(VertexType.PNCCT)));
-            layouts.Add(VertexType.PNCCTT, new InputLayout(device, vspncctt, VertexTypeGTAV.GetLayout(VertexType.PNCCTT)));
-            layouts.Add(VertexType.PNCTTX, new InputLayout(device, vspncttx, VertexTypeGTAV.GetLayout(VertexType.PNCTTX)));
-            layouts.Add(VertexType.PNCTTTX_3, new InputLayout(device, vspnctttx, VertexTypeGTAV.GetLayout(VertexType.PNCTTTX_3)));
-            layouts.Add(VertexType.PNCCTX, new InputLayout(device, vspncctx, VertexTypeGTAV.GetLayout(VertexType.PNCCTX)));
-            layouts.Add(VertexType.PNCCTTX, new InputLayout(device, vspnccttx, VertexTypeGTAV.GetLayout(VertexType.PNCCTTX)));
-            layouts.Add(VertexType.PNCCTTX_2, new InputLayout(device, vspnccttx, VertexTypeGTAV.GetLayout(VertexType.PNCCTTX_2)));
-            layouts.Add(VertexType.PNCCTTTX, new InputLayout(device, vspncctttx, VertexTypeGTAV.GetLayout(VertexType.PNCCTTTX)));
+            layouts.Add(VertexType.PNCCT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCT), vspncct));
+            layouts.Add(VertexType.PNCCTT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTT), vspncctt));
+            layouts.Add(VertexType.PNCTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCTTX), vspncttx));
+            layouts.Add(VertexType.PNCTTTX_3, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCTTTX_3), vspnctttx));
+            layouts.Add(VertexType.PNCCTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTX), vspncctx));
+            layouts.Add(VertexType.PNCCTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTTX), vspnccttx));
+            layouts.Add(VertexType.PNCCTTX_2, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTTX_2), vspnccttx));
+            layouts.Add(VertexType.PNCCTTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTTTX), vspncctttx));
 
 
 
-            texsampler = new SamplerState(device, new SamplerStateDescription()
+            texsampler = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
                 AddressW = TextureAddressMode.Wrap,
-                BorderColor = Color.Black,
-                ComparisonFunction = Comparison.Always,
+                BorderColor = Color.Black.ToVortice(),
+                ComparisonFunc = ComparisonFunction.Always,
                 Filter = Filter.MinMagMipLinear,
-                MaximumAnisotropy = 1,
-                MaximumLod = float.MaxValue,
-                MinimumLod = 0,
-                MipLodBias = 0,
+                MaxAnisotropy = 1,
+                MaxLOD = float.MaxValue,
+                MinLOD = 0,
+                MipLODBias = 0,
             });
-            texsampleranis = new SamplerState(device, new SamplerStateDescription()
+            texsampleranis = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
                 AddressW = TextureAddressMode.Wrap,
-                BorderColor = Color.Black,
-                ComparisonFunction = Comparison.Always,
+                BorderColor = Color.Black.ToVortice(),
+                ComparisonFunc = ComparisonFunction.Always,
                 Filter = Filter.Anisotropic,
-                MaximumAnisotropy = 8,
-                MaximumLod = float.MaxValue,
-                MinimumLod = 0,
-                MipLodBias = 0,
+                MaxAnisotropy = 8,
+                MaxLOD = float.MaxValue,
+                MinLOD = 0,
+                MipLODBias = 0,
             });
-            texsamplertnt = new SamplerState(device, new SamplerStateDescription()
+            texsamplertnt = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
                 AddressW = TextureAddressMode.Wrap,
-                BorderColor = Color.White,
-                ComparisonFunction = Comparison.Always,
+                BorderColor = Color.White.ToVortice(),
+                ComparisonFunc = ComparisonFunction.Always,
                 Filter = Filter.MinMagMipPoint,
-                MaximumAnisotropy = 1,
-                MaximumLod = float.MaxValue,
-                MinimumLod = 0,
-                MipLodBias = 0,
+                MaxAnisotropy = 1,
+                MaxLOD = float.MaxValue,
+                MinLOD = 0,
+                MipLODBias = 0,
             });
 
         }
 
 
-        private void SetVertexShader(DeviceContext context, uint shaderhash)
+        private void SetVertexShader(ID3D11DeviceContext context, uint shaderhash)
         {
             //no longer used.
 
@@ -244,9 +243,9 @@ namespace CodeWalker.Rendering
             }
             SetVertexShader(context, vt);
         }
-        private void SetVertexShader(DeviceContext context, VertexType type)
+        private void SetVertexShader(ID3D11DeviceContext context, VertexType type)
         {
-            VertexShader vs = pnccttxvs;
+            ID3D11VertexShader vs = pnccttxvs;
             switch (type)
             {
                 case VertexType.PNCCT: vs = pncctvs; break;
@@ -258,27 +257,27 @@ namespace CodeWalker.Rendering
                 case VertexType.PNCCTTX_2: vs = pnccttxvs; break;
                 case VertexType.PNCCTTTX: vs = pncctttxvs; break;
             }
-            context.VertexShader.Set(vs);
+            context.VSSetShader(vs);
         }
 
-        public override void SetShader(DeviceContext context)
+        public override void SetShader(ID3D11DeviceContext context)
         {
-            context.PixelShader.Set(Deferred ? terrainpsdef : terrainps);
+            context.PSSetShader(Deferred ? terrainpsdef : terrainps);
         }
 
-        public override bool SetInputLayout(DeviceContext context, VertexType type)
+        public override bool SetInputLayout(ID3D11DeviceContext context, VertexType type)
         {
-            InputLayout l;
+            ID3D11InputLayout l;
             if (layouts.TryGetValue(type, out l))
             {
                 SetVertexShader(context, type); //need to use the correct VS.
-                context.InputAssembler.InputLayout = l;
+                context.IASetInputLayout(l);
                 return true;
             }
             return false;
         }
 
-        public override void SetSceneVars(DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
+        public override void SetSceneVars(ID3D11DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
         {
             uint rendermode = 0;
             uint rendermodeind = 1;
@@ -319,7 +318,7 @@ namespace CodeWalker.Rendering
             }
 
 
-            VSSceneVars.Vars.ViewProj = Matrix.Transpose(camera.ViewProjMatrix);
+            VSSceneVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
             VSSceneVars.Update(context);
             VSSceneVars.SetVSCBuffer(context, 0);
 
@@ -338,7 +337,7 @@ namespace CodeWalker.Rendering
             }
         }
 
-        public override void SetEntityVars(DeviceContext context, ref RenderableInst rend)
+        public override void SetEntityVars(ID3D11DeviceContext context, ref RenderableInst rend)
         {
             VSEntityVars.Vars.CamRel = new Vector4(rend.CamRel, 0.0f);
             VSEntityVars.Vars.Orientation = rend.Orientation;
@@ -350,15 +349,15 @@ namespace CodeWalker.Rendering
             VSEntityVars.SetVSCBuffer(context, 2);
         }
 
-        public override void SetModelVars(DeviceContext context, RenderableModel model)
+        public override void SetModelVars(ID3D11DeviceContext context, RenderableModel model)
         {
             if (!model.UseTransform) return;
-            VSModelVars.Vars.Transform = Matrix.Transpose(model.Transform);
+            VSModelVars.Vars.Transform = Matrix4x4.Transpose(model.Transform);
             VSModelVars.Update(context);
             VSModelVars.SetVSCBuffer(context, 3);
         }
 
-        public override void SetGeomVars(DeviceContext context, RenderableGeometry geom)
+        public override void SetGeomVars(ID3D11DeviceContext context, RenderableGeometry geom)
         {
             RenderableTexture texture0 = null;
             RenderableTexture texture1 = null;
@@ -560,8 +559,8 @@ namespace CodeWalker.Rendering
             VSGeomVars.SetVSCBuffer(context, 4);
 
 
-            context.VertexShader.SetSampler(0, texsamplertnt);
-            context.PixelShader.SetSampler(0, AnisotropicFilter ? texsampleranis : texsampler);
+            context.VSSetSampler(0, texsamplertnt);
+            context.PSSetSampler(0, AnisotropicFilter ? texsampleranis : texsampler);
 
             if (usediff0) texture0.SetPSResource(context, 0);
             if (usediff1) texture1.SetPSResource(context, 2);
@@ -578,34 +577,34 @@ namespace CodeWalker.Rendering
 
         }
 
-        public override void UnbindResources(DeviceContext context)
+        public override void UnbindResources(ID3D11DeviceContext context)
         {
-            context.VertexShader.SetConstantBuffer(0, null);
-            context.PixelShader.SetConstantBuffer(0, null);
-            context.VertexShader.SetConstantBuffer(1, null); //shadowmap
-            context.PixelShader.SetConstantBuffer(1, null); //shadowmap
-            context.PixelShader.SetShaderResource(1, null);//shadowmap
-            context.PixelShader.SetSampler(1, null); //shadowmap
-            context.VertexShader.SetConstantBuffer(2, null);
-            context.VertexShader.SetConstantBuffer(3, null);
-            context.PixelShader.SetConstantBuffer(2, null);
-            context.VertexShader.SetConstantBuffer(4, null);
-            context.VertexShader.SetSampler(0, null);
-            context.PixelShader.SetSampler(0, null);
-            context.VertexShader.SetShaderResource(0, null);
-            context.PixelShader.SetShaderResource(0, null);
-            context.PixelShader.SetShaderResource(2, null);
-            context.PixelShader.SetShaderResource(3, null);
-            context.PixelShader.SetShaderResource(4, null);
-            context.PixelShader.SetShaderResource(5, null);
-            context.PixelShader.SetShaderResource(6, null);
-            context.PixelShader.SetShaderResource(7, null);
-            context.PixelShader.SetShaderResource(8, null);
-            context.PixelShader.SetShaderResource(9, null);
-            context.PixelShader.SetShaderResource(10, null);
-            context.PixelShader.SetShaderResource(11, null);
-            context.VertexShader.Set(null);
-            context.PixelShader.Set(null);
+            context.VSSetConstantBuffer(0, null);
+            context.PSSetConstantBuffer(0, null);
+            context.VSSetConstantBuffer(1, null); //shadowmap
+            context.PSSetConstantBuffer(1, null); //shadowmap
+            context.PSSetShaderResource(1, null);//shadowmap
+            context.PSSetSampler(1, null); //shadowmap
+            context.VSSetConstantBuffer(2, null);
+            context.VSSetConstantBuffer(3, null);
+            context.PSSetConstantBuffer(2, null);
+            context.VSSetConstantBuffer(4, null);
+            context.VSSetSampler(0, null);
+            context.PSSetSampler(0, null);
+            context.VSSetShaderResource(0, null);
+            context.PSSetShaderResource(0, null);
+            context.PSSetShaderResource(2, null);
+            context.PSSetShaderResource(3, null);
+            context.PSSetShaderResource(4, null);
+            context.PSSetShaderResource(5, null);
+            context.PSSetShaderResource(6, null);
+            context.PSSetShaderResource(7, null);
+            context.PSSetShaderResource(8, null);
+            context.PSSetShaderResource(9, null);
+            context.PSSetShaderResource(10, null);
+            context.PSSetShaderResource(11, null);
+            context.VSSetShader(null);
+            context.PSSetShader(null);
         }
 
 
@@ -629,7 +628,7 @@ namespace CodeWalker.Rendering
                 texsamplertnt = null;
             }
 
-            foreach (InputLayout layout in layouts.Values)
+            foreach (ID3D11InputLayout layout in layouts.Values)
             {
                 layout.Dispose();
             }

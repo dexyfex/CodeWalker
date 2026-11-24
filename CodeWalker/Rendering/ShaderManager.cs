@@ -1,8 +1,9 @@
 ﻿using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.World;
-using SharpDX;
-using SharpDX.Direct3D11;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,21 +19,21 @@ namespace CodeWalker.Rendering
         private int GeometryCount;
         public int RenderedGeometries;
 
-        private Device Device;
+        private ID3D11Device Device;
 
         public bool wireframe = Settings.Default.Wireframe;
-        RasterizerState rsSolid;
-        RasterizerState rsWireframe;
-        RasterizerState rsSolidDblSided;
-        RasterizerState rsWireframeDblSided;
-        BlendState bsDefault;
-        BlendState bsAlpha;
-        BlendState bsAdd;
-        DepthStencilState dsEnabled;
-        DepthStencilState dsDisableAll;
-        DepthStencilState dsDisableComp;
-        DepthStencilState dsDisableWrite;
-        DepthStencilState dsDisableWriteRev;
+        ID3D11RasterizerState rsSolid;
+        ID3D11RasterizerState rsWireframe;
+        ID3D11RasterizerState rsSolidDblSided;
+        ID3D11RasterizerState rsWireframeDblSided;
+        ID3D11BlendState bsDefault;
+        ID3D11BlendState bsAlpha;
+        ID3D11BlendState bsAdd;
+        ID3D11DepthStencilState dsEnabled;
+        ID3D11DepthStencilState dsDisableAll;
+        ID3D11DepthStencilState dsDisableComp;
+        ID3D11DepthStencilState dsDisableWrite;
+        ID3D11DepthStencilState dsDisableWriteRev;
 
 
 
@@ -116,7 +117,7 @@ namespace CodeWalker.Rendering
         }
 
 
-        public ShaderManager(Device device, DXManager dxman)
+        public ShaderManager(ID3D11Device device, DXManager dxman)
         {
             Device = device;
             DXMan = dxman;
@@ -137,85 +138,85 @@ namespace CodeWalker.Rendering
             Widgets = new WidgetShader(device);
 
 
-            RasterizerStateDescription rsd = new RasterizerStateDescription()
+            RasterizerDescription rsd = new RasterizerDescription()
             {
                 CullMode = CullMode.Back,
                 DepthBias = 0,
                 DepthBiasClamp = 0.0f,
                 FillMode = FillMode.Solid,
-                IsAntialiasedLineEnabled = true,
-                IsDepthClipEnabled = true,
-                IsFrontCounterClockwise = true,
-                IsMultisampleEnabled = true,
-                IsScissorEnabled = false,
+                AntialiasedLineEnable = true,
+                DepthClipEnable = true,
+                FrontCounterClockwise = true,
+                MultisampleEnable = true,
+                ScissorEnable = false,
                 SlopeScaledDepthBias = 0.0f
             };
-            rsSolid = new RasterizerState(device, rsd);
+            rsSolid = device.CreateRasterizerState(rsd);
             rsd.FillMode = FillMode.Wireframe;
-            rsWireframe = new RasterizerState(device, rsd);
+            rsWireframe = device.CreateRasterizerState(rsd);
             rsd.CullMode = CullMode.None;
-            rsWireframeDblSided = new RasterizerState(device, rsd);
+            rsWireframeDblSided = device.CreateRasterizerState(rsd);
             rsd.FillMode = FillMode.Solid;
-            rsSolidDblSided = new RasterizerState(device, rsd);
+            rsSolidDblSided = device.CreateRasterizerState(rsd);
 
 
-            BlendStateDescription bsd = new BlendStateDescription()
+            BlendDescription bsd = new BlendDescription()
             {
                 AlphaToCoverageEnable = false,//true,
                 IndependentBlendEnable = false,
             };
-            bsd.RenderTarget[0].AlphaBlendOperation = BlendOperation.Add;
+            bsd.RenderTarget[0].BlendOperationAlpha = BlendOperation.Add;
             bsd.RenderTarget[0].BlendOperation = BlendOperation.Add;
-            bsd.RenderTarget[0].DestinationAlphaBlend = BlendOption.One;
-            bsd.RenderTarget[0].DestinationBlend = BlendOption.InverseSourceAlpha;
-            bsd.RenderTarget[0].IsBlendEnabled = true;
-            bsd.RenderTarget[0].RenderTargetWriteMask = ColorWriteMaskFlags.All;
-            bsd.RenderTarget[0].SourceAlphaBlend = BlendOption.Zero;
-            bsd.RenderTarget[0].SourceBlend = BlendOption.SourceAlpha;
+            bsd.RenderTarget[0].DestinationBlendAlpha = Blend.One;
+            bsd.RenderTarget[0].DestinationBlend = Blend.InverseSourceAlpha;
+            bsd.RenderTarget[0].BlendEnable = true;
+            bsd.RenderTarget[0].RenderTargetWriteMask = ColorWriteEnable.All;
+            bsd.RenderTarget[0].SourceBlendAlpha = Blend.Zero;
+            bsd.RenderTarget[0].SourceBlend = Blend.SourceAlpha;
             bsd.RenderTarget[1] = bsd.RenderTarget[0];
             bsd.RenderTarget[2] = bsd.RenderTarget[0];
             bsd.RenderTarget[3] = bsd.RenderTarget[0];
-            bsDefault = new BlendState(device, bsd);
+            bsDefault = device.CreateBlendState(bsd);
 
             bsd.AlphaToCoverageEnable = true;
-            bsAlpha = new BlendState(device, bsd);
+            bsAlpha = device.CreateBlendState(bsd);
 
             bsd.AlphaToCoverageEnable = false;
-            bsd.RenderTarget[0].DestinationBlend = BlendOption.One;
-            bsAdd = new BlendState(device, bsd);
+            bsd.RenderTarget[0].DestinationBlend = Blend.One;
+            bsAdd = device.CreateBlendState(bsd);
 
-            DepthStencilStateDescription dsd = new DepthStencilStateDescription()
+            DepthStencilDescription dsd = new DepthStencilDescription()
             {
                 BackFace = new DepthStencilOperationDescription()
                 {
-                    Comparison = Comparison.GreaterEqual,
-                    DepthFailOperation = StencilOperation.Zero,
-                    FailOperation = StencilOperation.Zero,
-                    PassOperation = StencilOperation.Zero,
+                    StencilFunc = ComparisonFunction.GreaterEqual,
+                    StencilDepthFailOp = StencilOperation.Zero,
+                    StencilFailOp = StencilOperation.Zero,
+                    StencilPassOp = StencilOperation.Zero,
                 },
-                DepthComparison = Comparison.GreaterEqual,
+                DepthFunc = ComparisonFunction.GreaterEqual,
                 DepthWriteMask = DepthWriteMask.All,
                 FrontFace = new DepthStencilOperationDescription()
                 {
-                    Comparison = Comparison.GreaterEqual,
-                    DepthFailOperation = StencilOperation.Zero,
-                    FailOperation = StencilOperation.Zero,
-                    PassOperation = StencilOperation.Zero
+                    StencilFunc = ComparisonFunction.GreaterEqual,
+                    StencilDepthFailOp = StencilOperation.Zero,
+                    StencilFailOp = StencilOperation.Zero,
+                    StencilPassOp = StencilOperation.Zero
                 },
-                IsDepthEnabled = true,
-                IsStencilEnabled = false,
+                DepthEnable = true,
+                StencilEnable = false,
                 StencilReadMask = 0,
                 StencilWriteMask = 0
             };
-            dsEnabled = new DepthStencilState(device, dsd);
+            dsEnabled = device.CreateDepthStencilState(dsd);
             dsd.DepthWriteMask = DepthWriteMask.Zero;
-            dsDisableWrite = new DepthStencilState(device, dsd);
-            dsd.DepthComparison = Comparison.LessEqual;
-            dsDisableWriteRev = new DepthStencilState(device, dsd);
-            dsd.DepthComparison = Comparison.Always;
-            dsDisableComp = new DepthStencilState(device, dsd);
-            dsd.IsDepthEnabled = false;
-            dsDisableAll = new DepthStencilState(device, dsd);
+            dsDisableWrite = device.CreateDepthStencilState(dsd);
+            dsd.DepthFunc = ComparisonFunction.LessEqual;
+            dsDisableWriteRev = device.CreateDepthStencilState(dsd);
+            dsd.DepthFunc = ComparisonFunction.Always;
+            dsDisableComp = device.CreateDepthStencilState(dsd);
+            dsd.DepthEnable = false;
+            dsDisableAll = device.CreateDepthStencilState(dsd);
         }
 
 
@@ -284,7 +285,7 @@ namespace CodeWalker.Rendering
             GlobalLights.Params = lights.Params;
         }
 
-        public void BeginFrame(DeviceContext context, double currentRealTime, float elapsedTime)
+        public void BeginFrame(ID3D11DeviceContext context, double currentRealTime, float elapsedTime)
         {
             if (disposed) return;
 
@@ -403,7 +404,7 @@ namespace CodeWalker.Rendering
             return null;
         }
 
-        public void RenderQueued(DeviceContext context, Camera camera, Vector4 wind)
+        public void RenderQueued(ID3D11DeviceContext context, Camera camera, Vector4 wind)
         {
             GeometryCount = 0;
             Camera = camera;
@@ -458,9 +459,9 @@ namespace CodeWalker.Rendering
             {
                 var bucket = RenderBuckets[i];
 
-                context.OutputMerger.BlendState = bsDefault;
-                context.OutputMerger.DepthStencilState = dsEnabled;
-                context.Rasterizer.State = wireframe ? rsWireframe : rsSolid;
+                context.OMSetBlendState(bsDefault);
+                context.OMSetDepthStencilState(dsEnabled);
+                context.RSSetState(wireframe ? rsWireframe : rsSolid);
 
                 if (bucket.TerrainBatches.Count > 0)
                 {
@@ -472,40 +473,40 @@ namespace CodeWalker.Rendering
                 }
                 if (bucket.TreesLodBatches.Count > 0)
                 {
-                    context.Rasterizer.State = wireframe ? rsWireframeDblSided : rsSolidDblSided;
+                    context.RSSetState(wireframe ? rsWireframeDblSided : rsSolidDblSided);
                     RenderGeometryBatches(context, bucket.TreesLodBatches, TreesLod);
                 }
                 if (bucket.CutoutBatches.Count > 0)
                 {
-                    context.Rasterizer.State = wireframe ? rsWireframeDblSided : rsSolidDblSided;
+                    context.RSSetState(wireframe ? rsWireframeDblSided : rsSolidDblSided);
                     RenderGeometryBatches(context, bucket.CutoutBatches, Basic);
                 }
                 if (bucket.ClothBatches.Count > 0)
                 {
-                    context.Rasterizer.State = wireframe ? rsWireframeDblSided : rsSolidDblSided;
+                    context.RSSetState(wireframe ? rsWireframeDblSided : rsSolidDblSided);
                     RenderGeometryBatches(context, bucket.ClothBatches, Basic);
                 }
                 if (bucket.CableBatches.Count > 0)
                 {
-                    context.Rasterizer.State = wireframe ? rsWireframe : rsSolid;
+                    context.RSSetState(wireframe ? rsWireframe : rsSolid);
                     RenderGeometryBatches(context, bucket.CableBatches, Cable);
                 }
                 if (bucket.DecalBatches.Count > 0)
                 {
-                    context.Rasterizer.State = wireframe ? rsWireframe : rsSolid;
-                    context.OutputMerger.DepthStencilState = dsDisableWrite;
+                    context.RSSetState(wireframe ? rsWireframe : rsSolid);
+                    context.OMSetDepthStencilState(dsDisableWrite);
                     Basic.DecalMode = true;
                     RenderGeometryBatches(context, bucket.DecalBatches, Basic);
                     Basic.DecalMode = false;
-                    context.OutputMerger.DepthStencilState = dsEnabled;
+                    context.OMSetDepthStencilState(dsEnabled);
                 }
             }
 
 
             if (RenderInstBatches.Count > 0) //grass pass
             {
-                context.Rasterizer.State = wireframe ? rsWireframeDblSided : rsSolidDblSided;
-                context.OutputMerger.BlendState = bsAlpha; //alpha to coverage for grass...
+                context.RSSetState(wireframe ? rsWireframeDblSided : rsSolidDblSided);
+                context.OMSetBlendState(bsAlpha); //alpha to coverage for grass...
                 Basic.DecalMode = true;
                 Basic.AlphaScale = 7.0f; //instanced grass alpha scale...
                 Basic.SetShader(context);
@@ -517,15 +518,15 @@ namespace CodeWalker.Rendering
                 Basic.UnbindResources(context);
                 Basic.AlphaScale = 1.0f;
                 Basic.DecalMode = false;
-                context.OutputMerger.BlendState = bsDefault;
+                context.OMSetBlendState(bsDefault);
             }
 
 
 
 
-            context.OutputMerger.BlendState = bsDefault;
-            context.Rasterizer.State = wireframe ? rsWireframeDblSided : rsSolidDblSided;
-            context.OutputMerger.DepthStencilState = dsEnabled;
+            context.OMSetBlendState(bsDefault);
+            context.RSSetState(wireframe ? rsWireframeDblSided : rsSolidDblSided);
+            context.OMSetDepthStencilState(dsEnabled);
             if (RenderWaterQuads.Count > 0) //render water quads
             {
                 Water.SetShader(context);
@@ -545,7 +546,7 @@ namespace CodeWalker.Rendering
                 }
             }
 
-            context.OutputMerger.DepthStencilState = dsDisableWrite;
+            context.OMSetDepthStencilState(dsDisableWrite);
             for (int i = 0; i < RenderBuckets.Count; i++) //water decals pass
             {
                 var bucket = RenderBuckets[i];
@@ -565,7 +566,7 @@ namespace CodeWalker.Rendering
 
                 if (bucket.AlphaBatches.Count > 0)
                 {
-                    //context.OutputMerger.BlendState = bsAlpha;
+                    //context.OMSetBlendState(bsAlpha);
                     RenderGeometryBatches(context, bucket.AlphaBatches, Basic);
                 }
                 if (bucket.GlassBatches.Count > 0)
@@ -574,7 +575,7 @@ namespace CodeWalker.Rendering
                 }
             }
             Basic.DecalMode = false;
-            context.OutputMerger.DepthStencilState = dsEnabled;
+            context.OMSetDepthStencilState(dsEnabled);
 
 
 
@@ -582,7 +583,7 @@ namespace CodeWalker.Rendering
 
             if (DefScene != null)
             {
-                context.Rasterizer.State = rsSolid;
+                context.RSSetState(rsSolid);
 
                 DefScene.SetSceneColour(context);
 
@@ -590,15 +591,15 @@ namespace CodeWalker.Rendering
 
                 if (RenderLODLights.Count > 0) //LOD lights pass
                 {
-                    context.OutputMerger.BlendState = bsAdd; //additive blend for lights...
-                    context.OutputMerger.DepthStencilState = dsDisableWriteRev;//only render parts behind or at surface
+                    context.OMSetBlendState(bsAdd); //additive blend for lights...
+                    context.OMSetDepthStencilState(dsDisableWriteRev);//only render parts behind or at surface
                     DefScene.RenderLights(context, camera, RenderLODLights);
                 }
 
                 if (RenderLights.Count > 0)
                 {
-                    context.OutputMerger.BlendState = bsAdd; //additive blend for lights...
-                    context.OutputMerger.DepthStencilState = dsDisableWriteRev;//only render parts behind or at surface
+                    context.OMSetBlendState(bsAdd); //additive blend for lights...
+                    context.OMSetDepthStencilState(dsDisableWriteRev);//only render parts behind or at surface
                     DefScene.RenderLights(context, camera, RenderLights);
                 }
             }
@@ -611,9 +612,9 @@ namespace CodeWalker.Rendering
 
             if (RenderDistLODLights.Count > 0) //distant LOD lights pass
             {
-                context.Rasterizer.State = rsSolidDblSided;
-                context.OutputMerger.BlendState = bsAdd; //additive blend for distant lod lights...
-                context.OutputMerger.DepthStencilState = dsDisableWrite;
+                context.RSSetState(rsSolidDblSided);
+                context.OMSetBlendState(bsAdd); //additive blend for distant lod lights...
+                context.OMSetDepthStencilState(dsDisableWrite);
                 DistLights.SetShader(context);
                 DistLights.SetSceneVars(context, Camera, Shadowmap, GlobalLights);
                 for (int i = 0; i < RenderDistLODLights.Count; i++)
@@ -621,8 +622,8 @@ namespace CodeWalker.Rendering
                     DistLights.RenderBatch(context, RenderDistLODLights[i]);
                 }
                 DistLights.UnbindResources(context);
-                context.OutputMerger.BlendState = bsDefault;
-                context.OutputMerger.DepthStencilState = dsEnabled;
+                context.OMSetBlendState(bsDefault);
+                context.OMSetDepthStencilState(dsEnabled);
             }
 
 
@@ -638,9 +639,9 @@ namespace CodeWalker.Rendering
                     ClearDepth(context); //draw over everything else
                 }
 
-                context.OutputMerger.BlendState = bsDefault;
-                context.OutputMerger.DepthStencilState = dsEnabled;
-                context.Rasterizer.State = wireframe ? rsWireframe : rsSolid;
+                context.OMSetBlendState(bsDefault);
+                context.OMSetDepthStencilState(dsEnabled);
+                context.RSSetState(wireframe ? rsWireframe : rsSolid);
 
                 RenderBoundGeometryBatch(context, RenderBoundGeoms);
             }
@@ -650,26 +651,26 @@ namespace CodeWalker.Rendering
             {
                 //ClearDepth(context); //draw over everything else
 
-                context.OutputMerger.BlendState = bsDefault;
-                context.OutputMerger.DepthStencilState = PathsDepthClip ? dsDisableWrite : dsDisableAll;// dsEnabled; //
-                context.Rasterizer.State = rsSolid;
+                context.OMSetBlendState(bsDefault);
+                context.OMSetDepthStencilState(PathsDepthClip ? dsDisableWrite : dsDisableAll);// dsEnabled; //
+                context.RSSetState(rsSolid);
 
                 Paths.RenderBatches(context, RenderPathBatches, camera, GlobalLights);
             }
 
 
-            context.OutputMerger.BlendState = bsDefault;
+            context.OMSetBlendState(bsDefault);
 
 
             RenderedGeometries = GeometryCount;
 
         }
 
-        public void RenderFinalPass(DeviceContext context)
+        public void RenderFinalPass(ID3D11DeviceContext context)
         {
-            context.Rasterizer.State = rsSolid;
-            context.OutputMerger.BlendState = bsDefault;
-            context.OutputMerger.DepthStencilState = dsDisableAll;
+            context.RSSetState(rsSolid);
+            context.OMSetBlendState(bsDefault);
+            context.OMSetDepthStencilState(dsDisableAll);
 
             if (HDR != null)
             {
@@ -690,11 +691,11 @@ namespace CodeWalker.Rendering
             Basic.Deferred = deferred;
         }
 
-        private void RenderShadowmap(DeviceContext context)
+        private void RenderShadowmap(ID3D11DeviceContext context)
         {
-            context.OutputMerger.BlendState = bsDefault;
-            context.OutputMerger.DepthStencilState = dsEnabled;
-            context.Rasterizer.State = rsSolid;
+            context.OMSetBlendState(bsDefault);
+            context.OMSetDepthStencilState(dsEnabled);
+            context.RSSetState(rsSolid);
 
             float maxdist = Shadowmap.maxShadowDistance;// 3000.0f;// cascade.IntervalFar * 5.0f;
 
@@ -759,13 +760,13 @@ namespace CodeWalker.Rendering
             Shadowmap.EndUpdate(context);
             Shadow.UnbindResources(context);
 
-            context.OutputMerger.BlendState = bsDefault;
-            context.OutputMerger.DepthStencilState = dsEnabled;
-            context.Rasterizer.State = rsSolid;
+            context.OMSetBlendState(bsDefault);
+            context.OMSetDepthStencilState(dsEnabled);
+            context.RSSetState(rsSolid);
         }
 
 
-        private void RenderGeometryBatches(DeviceContext context, List<ShaderBatch> batches, Shader shader)
+        private void RenderGeometryBatches(ID3D11DeviceContext context, List<ShaderBatch> batches, Shader shader)
         {
             shader.SetShader(context);
             shader.SetSceneVars(context, Camera, Shadowmap, GlobalLights);
@@ -775,7 +776,7 @@ namespace CodeWalker.Rendering
             }
             shader.UnbindResources(context);
         }
-        private void RenderGeometryBatch(DeviceContext context, List<RenderableGeometryInst> batch, Shader shader)
+        private void RenderGeometryBatch(ID3D11DeviceContext context, List<RenderableGeometryInst> batch, Shader shader)
         {
             GeometryCount += batch.Count;
 
@@ -818,7 +819,7 @@ namespace CodeWalker.Rendering
 
         }
 
-        private void RenderBoundGeometryBatch(DeviceContext context, List<RenderableBoundGeometryInst> batch)
+        private void RenderBoundGeometryBatch(ID3D11DeviceContext context, List<RenderableBoundGeometryInst> batch)
         {
             Basic.RenderMode = WorldRenderMode.VertexColour;
             Basic.SetShader(context);
@@ -835,7 +836,7 @@ namespace CodeWalker.Rendering
             Basic.UnbindResources(context);
         }
 
-        private void RenderInstancedBatch(DeviceContext context, RenderableInstanceBatchInst batch)
+        private void RenderInstancedBatch(ID3D11DeviceContext context, RenderableInstanceBatchInst batch)
         {
             Basic.SetInstanceVars(context, batch.Batch);
 
@@ -952,7 +953,7 @@ namespace CodeWalker.Rendering
 
 
 
-        public void ClearDepth(DeviceContext context, bool firstpass = true)
+        public void ClearDepth(ID3D11DeviceContext context, bool firstpass = true)
         {
             if ((HDR != null) && firstpass)
             {
@@ -963,51 +964,51 @@ namespace CodeWalker.Rendering
                 DXMan.ClearDepth(context);
             }
         }
-        public void SetRasterizerMode(DeviceContext context, RasterizerMode mode)
+        public void SetRasterizerMode(ID3D11DeviceContext context, RasterizerMode mode)
         {
             switch (mode)
             {
                 default:
                 case RasterizerMode.Solid:
-                    context.Rasterizer.State = rsSolid;
+                    context.RSSetState(rsSolid);
                     break;
                 case RasterizerMode.Wireframe:
-                    context.Rasterizer.State = rsWireframe;
+                    context.RSSetState(rsWireframe);
                     break;
                 case RasterizerMode.SolidDblSided:
-                    context.Rasterizer.State = rsSolidDblSided;
+                    context.RSSetState(rsSolidDblSided);
                     break;
                 case RasterizerMode.WireframeDblSided:
-                    context.Rasterizer.State = rsWireframeDblSided;
+                    context.RSSetState(rsWireframeDblSided);
                     break;
             }
         }
-        public void SetDepthStencilMode(DeviceContext context, DepthStencilMode mode)
+        public void SetDepthStencilMode(ID3D11DeviceContext context, DepthStencilMode mode)
         {
             switch (mode)
             {
                 default:
                 case DepthStencilMode.Enabled:
-                    context.OutputMerger.DepthStencilState = dsEnabled;
+                    context.OMSetDepthStencilState(dsEnabled);
                     break;
                 case DepthStencilMode.DisableWrite:
-                    context.OutputMerger.DepthStencilState = dsDisableWrite;
+                    context.OMSetDepthStencilState(dsDisableWrite);
                     break;
                 case DepthStencilMode.DisableComp:
-                    context.OutputMerger.DepthStencilState = dsDisableComp;
+                    context.OMSetDepthStencilState(dsDisableComp);
                     break;
                 case DepthStencilMode.DisableAll:
-                    context.OutputMerger.DepthStencilState = dsDisableAll;
+                    context.OMSetDepthStencilState(dsDisableAll);
                     break;
             }
         }
-        public void SetDefaultBlendState(DeviceContext context)
+        public void SetDefaultBlendState(ID3D11DeviceContext context)
         {
-            context.OutputMerger.BlendState = bsDefault;
+            context.OMSetBlendState(bsDefault);
         }
-        public void SetAlphaBlendState(DeviceContext context)
+        public void SetAlphaBlendState(ID3D11DeviceContext context)
         {
-            context.OutputMerger.BlendState = bsAlpha;
+            context.OMSetBlendState(bsAlpha);
         }
 
         public void OnWindowResize(int w, int h)
