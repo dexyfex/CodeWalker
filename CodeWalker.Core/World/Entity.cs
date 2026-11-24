@@ -1,5 +1,6 @@
 using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,7 +21,7 @@ public class Entity
     public Quaternion OrientationInv = Quaternion.Identity;
 
     public float Mass;
-    public Matrix MomentOfInertia;
+    public Matrix4x4 MomentOfInertia;
     public Vector3 Momentum;
     public Vector3 Velocity;
     public Vector3 AngularMomentum;
@@ -150,7 +151,7 @@ public sealed class PedEntity : Entity
             float absvel = fdisp / Math.Max(elapsed, 0.0001f);
             Velocity = dispdir * absvel;
 
-            //Vector3 veldir = Vector3.Normalize(Position - oldpos);
+            //Vector3 veldir = Vector3.SafeNormalize(Position - oldpos);
             //float vellen = (collpos - oldpos).Length() / Math.Max(elapsed, 0.0001f);
             //Velocity = veldir * vellen;
 

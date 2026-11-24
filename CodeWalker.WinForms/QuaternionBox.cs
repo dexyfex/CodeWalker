@@ -1,4 +1,4 @@
-﻿using SharpDX;
+﻿using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -90,7 +90,9 @@ namespace CodeWalker.WinForms
 
         private void Normalize()
         {
-            _Value.Normalize();
+            // Leave a zero quaternion as it is; Quaternion.Normalize would make it NaN.
+            var length = _Value.Length();
+            if (length >= 1e-6f) _Value *= 1f / length;
             UpdateFromValue();
             RaiseValueChanged();
         }
@@ -172,7 +174,7 @@ namespace CodeWalker.WinForms
         {
             var deg = new Vector3((float)x, (float)y, (float)z);
             var rads = deg * (float)(Math.PI / 180.0);
-            return Quaternion.RotationYawPitchRoll(rads.Y, rads.X, rads.Z);
+            return Quaternion.CreateFromYawPitchRoll(rads.Y, rads.X, rads.Z);
         }
 
 

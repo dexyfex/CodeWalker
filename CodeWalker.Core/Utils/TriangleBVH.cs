@@ -1,4 +1,5 @@
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -69,11 +70,11 @@ public class TriangleBVHNode
         var l2 = new List<TriangleBVHItem>();
         foreach(var tri in tris)
         {
-            if (tri.Box.Contains(ref b1) != ContainmentType.Disjoint)// (tri.Box.Intersects(b1))
+            if (tri.Box.Contains(b1) != ContainmentType.Disjoint)// (tri.Box.Intersects(b1))
             {
                 l1.Add(tri);
             }
-            if (tri.Box.Contains(ref b2) != ContainmentType.Disjoint)// (tri.Box.Intersects(b2))
+            if (tri.Box.Contains(b2) != ContainmentType.Disjoint)// (tri.Box.Intersects(b2))
             {
                 l2.Add(tri);
             }
@@ -110,7 +111,7 @@ public class TriangleBVHNode
                 var v1 = tri.Corner1;
                 var v2 = tri.Corner2;
                 var v3 = tri.Corner3;
-                if (ray.Intersects(ref v1, ref v2, ref v3, out float d) && d < hitdist && d > 0)
+                if (ray.Intersects(v1, v2, v3, out float d) && d < hitdist && d > 0)
                 {
                     hitdist = d;
                     hit = tri;

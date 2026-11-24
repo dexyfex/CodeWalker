@@ -1,4 +1,5 @@
-﻿using SharpDX;
+﻿using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +11,7 @@ namespace CodeWalker;
 public static class MatrixExtensions
 {
 
-    public static Vector3 MultiplyW(this Matrix m, Vector3 v)
+    public static Vector3 MultiplyW(this Matrix4x4 m, Vector3 v)
     {
         float x = (((m.M11 * v.X) + (m.M21 * v.Y)) + (m.M31 * v.Z)) + m.M41;
         float y = (((m.M12 * v.X) + (m.M22 * v.Y)) + (m.M32 * v.Z)) + m.M42;
@@ -19,7 +20,7 @@ public static class MatrixExtensions
         float iw = 1.0f / Math.Abs(w);
         return new Vector3(x * iw, y * iw, z * iw);
     }
-    public static Vector3 Multiply(this Matrix m, Vector3 v)
+    public static Vector3 Multiply(this Matrix4x4 m, Vector3 v)
     {
         float x = (((m.M11 * v.X) + (m.M21 * v.Y)) + (m.M31 * v.Z)) + m.M41;
         float y = (((m.M12 * v.X) + (m.M22 * v.Y)) + (m.M32 * v.Z)) + m.M42;
@@ -27,7 +28,7 @@ public static class MatrixExtensions
         return new Vector3(x, y, z);
         //this quick mul ignores W...
     }
-    public static Vector3 MultiplyRot(this Matrix m, Vector3 v)
+    public static Vector3 MultiplyRot(this Matrix4x4 m, Vector3 v)
     {
         float x = (((m.M11 * v.X) + (m.M21 * v.Y)) + (m.M31 * v.Z));// + m.M41;
         float y = (((m.M12 * v.X) + (m.M22 * v.Y)) + (m.M32 * v.Z));// + m.M42;
@@ -36,7 +37,7 @@ public static class MatrixExtensions
         //this quick mul ignores W and translation...
     }
 
-    public static Vector4 Multiply(this Matrix m, Vector4 v)
+    public static Vector4 Multiply(this Matrix4x4 m, Vector4 v)
     {
         float x = (((m.M11 * v.X) + (m.M21 * v.Y)) + (m.M31 * v.Z)) + m.M41;
         float y = (((m.M12 * v.X) + (m.M22 * v.Y)) + (m.M32 * v.Z)) + m.M42;
@@ -45,10 +46,10 @@ public static class MatrixExtensions
         return new Vector4(x, y, z, w);
     }
 
-    public static Quaternion ToQuaternion(this Matrix m)
+    public static Quaternion ToQuaternion(this Matrix4x4 m)
     {
         var rmat = m;
-        rmat.TranslationVector = Vector3.Zero;
+        rmat.Translation = Vector3.Zero;
         return Quaternion.RotationMatrix(rmat);
     }
 

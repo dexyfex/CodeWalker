@@ -1,5 +1,6 @@
 using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -308,7 +309,7 @@ public sealed class AudioPlacement
         uint uangl = (uint)dangl;
 
 
-        if (InnerOri == OuterOri)
+        if (Quaternion.NearEqual(InnerOri, OuterOri))
         {
             InnerOri = Orientation;
             OuterOri = Orientation;

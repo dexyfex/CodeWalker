@@ -1,4 +1,5 @@
-﻿using SharpDX;
+﻿using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -80,7 +81,7 @@ public static class Vectors
 
     public static Quaternion ToQuaternion(this Vector4 v)
     {
-        return new Quaternion(v);
+        return new Quaternion(v.X, v.Y, v.Z, v.W);
     }
 }
 
@@ -126,11 +127,11 @@ public static class BoundingBoxMath
 
     public static BoundingBox Transform(this BoundingBox b, Vector3 position, Quaternion orientation, Vector3 scale)
     {
-        var mat = Matrix.Transformation(Vector3.Zero, Quaternion.Identity, scale, Vector3.Zero, orientation, position);
+        var mat = Matrix4x4.Transformation(Vector3.Zero, Quaternion.Identity, scale, Vector3.Zero, orientation, position);
         return b.Transform(mat);
     }
 
-    public static BoundingBox Transform(this BoundingBox b, Matrix mat)
+    public static BoundingBox Transform(this BoundingBox b, Matrix4x4 mat)
     {
         var matabs = mat;
         matabs.Column1 = mat.Column1.Abs();
@@ -207,7 +208,7 @@ public static class BoundingCapsuleMath
         Vector3 ba = c.PointB - c.PointA;
         Vector3 pa = position - c.PointA;
         float h = Math.Min(Math.Max(Vector3.Dot(pa, ba) / Vector3.Dot(ba, ba), 0.0f), 1.0f);
-        return Vector3.Normalize((pa - h * ba) / c.Radius);
+        return Vector3.SafeNormalize((pa - h * ba) / c.Radius);
     }
 
 
@@ -269,7 +270,7 @@ public static class BoundingCylinderMath
         if (y > 0.0f && y < baba)
         {
             dist = t;
-            norm = Vector3.Normalize((oc + t * r.Direction - ba * y / baba) / cylinder.Radius);
+            norm = Vector3.SafeNormalize((oc + t * r.Direction - ba * y / baba) / cylinder.Radius);
             return true;
         }
 
@@ -278,7 +279,7 @@ public static class BoundingCylinderMath
         if (Math.Abs(k1 + k2 * t) < h)
         {
             dist = t;
-            norm = Vector3.Normalize(ba * Math.Sign(y) / baba);
+            norm = Vector3.SafeNormalize(ba * Math.Sign(y) / baba);
             return true;
         }
 
@@ -322,16 +323,16 @@ public static class LineMath
 
         if (Vector3.Dot(av, ab) <= 0.0f)
         {
-            return Vector3.Normalize(av);
+            return Vector3.SafeNormalize(av);
         }
 
         Vector3 bv = v - b;
         if (Vector3.Dot(bv, ab) >= 0.0f)
         {
-            return Vector3.Normalize(bv);
+            return Vector3.SafeNormalize(bv);
         }
 
-        return Vector3.Normalize(Vector3.Cross(Vector3.Cross(ab, av), ab));
+        return Vector3.SafeNormalize(Vector3.Cross(Vector3.Cross(ab, av), ab));
     }
 
     public static float PointRayDist(ref Vector3 p, ref Vector3 ro, ref Vector3 rd)
@@ -381,8 +382,8 @@ public static class TriangleMath
     {
         var va = v2 - v1;
         var vb = v3 - v1;
-        var na = Vector3.Normalize(va);
-        var nb = Vector3.Normalize(vb);
+        var na = Vector3.SafeNormalize(va);
+        var nb = Vector3.SafeNormalize(vb);
         var a = va.Length();
         var b = vb.Length();
         var c = Math.Acos(Vector3.Dot(na, nb));

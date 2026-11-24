@@ -1,4 +1,5 @@
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -1641,7 +1642,7 @@ namespace CodeWalker.GameFiles;
     public ResourceSimpleList64_uint Unknown_30h { get; set; } //bone ids - maps to items in Bound.Children
     public ulong Unknown_40h; // 0x0000000000000000
     public ulong Unknown_48h; // 0x0000000000000000
-    public Matrix Transform { get; set; }
+    public Matrix4x4 Transform { get; set; }
     public ResourceSimpleList64_uint Unknown_90h { get; set; }
     public ulong Unknown_A0h; // 0x0000000000000000
     public ulong Unknown_A8h; // 0x0000000000000000
@@ -2491,7 +2492,7 @@ public sealed class ClothInstance
     public ClothController Controller { get; set; }
 
     public Bone[] Bones { get; set; }
-    public Matrix Transform { get; set; } = Matrix.Identity;
+    public Matrix4x4 Transform { get; set; } = Matrix4x4.Identity;
     public Vector4[] Vertices { get; set; }
 
     public Skeleton Skeleton { get; set; }

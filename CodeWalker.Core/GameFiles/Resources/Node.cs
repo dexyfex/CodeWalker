@@ -23,7 +23,8 @@
 //mangled to fit
 
 
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

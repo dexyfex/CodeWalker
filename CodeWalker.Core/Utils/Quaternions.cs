@@ -1,4 +1,5 @@
-﻿using SharpDX;
+﻿using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,7 +29,7 @@ public static class QuaternionExtension
             ((b.X * (axzz - awyy)) + (b.Y * (ayzz + awxx))) + (b.Z * ((1.0f - axxx) - ayyy)));
     }
 
-    public static Matrix ToMatrix(this Quaternion q)
+    public static Matrix4x4 ToMatrix(this Quaternion q)
     {
         float xx = q.X * q.X;
         float yy = q.Y * q.Y;
@@ -39,7 +40,7 @@ public static class QuaternionExtension
         float yw = q.Y * q.W;
         float yz = q.Y * q.Z;
         float xw = q.X * q.W;
-        Matrix result = new Matrix();
+        Matrix4x4 result = new Matrix4x4();
         result.M11 = 1.0f - (2.0f * (yy + zz));
         result.M12 = 2.0f * (xy + zw);
         result.M13 = 2.0f * (zx - yw);

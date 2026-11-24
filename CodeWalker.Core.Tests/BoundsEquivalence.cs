@@ -1,5 +1,6 @@
 using CodeWalker.GameFiles;
-using SharpDX;
+using System.Numerics;
+using CodeWalker.Mathematics;
 
 namespace CodeWalker.Core.Tests;
 

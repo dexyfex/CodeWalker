@@ -1,5 +1,6 @@
 using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -1016,7 +1017,7 @@ public sealed class Space
         Vector3 disp = e.Velocity * elapsed;
         float absdisp = disp.Length();
 
-        r.HitVelDir = Vector3.Normalize(disp);
+        r.HitVelDir = Vector3.SafeNormalize(disp);
         r.HitPos = pos + disp;
         r.HitVel = e.Velocity;
         r.HitT = 1.0f;
@@ -1257,7 +1258,7 @@ public sealed class Space
             var bound = boundslist[i];
             box.Minimum = bound.Min;
             box.Maximum = bound.Max;
-            if (ray.Intersects(ref box, out boxhitdisttest))
+            if (ray.Intersects(box, out boxhitdisttest))
             {
                 if (boxhitdisttest > res.HitDist)
                 { continue; } //already a closer hit
@@ -1293,7 +1294,7 @@ public sealed class Space
 
             box.Minimum = mapdata.entitiesExtentsMin;
             box.Maximum = mapdata.entitiesExtentsMax;
-            if (ray.Intersects(ref box, out boxhitdisttest))
+            if (ray.Intersects(box, out boxhitdisttest))
             {
                 if (boxhitdisttest > res.HitDist)
                 { continue; } //already a closer hit
@@ -1314,7 +1315,7 @@ public sealed class Space
 
                         box.Minimum = ent.BBMin;
                         box.Maximum = ent.BBMax;
-                        if (ray.Intersects(ref box, out boxhitdisttest))
+                        if (ray.Intersects(box, out boxhitdisttest))
                         {
                             if (boxhitdisttest > res.HitDist)
                             { continue; } //already a closer hit
@@ -1455,7 +1456,7 @@ public sealed class Space
 
                 box.Minimum = intent.BBMin;
                 box.Maximum = intent.BBMax;
-                if (ray.Intersects(ref box, out boxhitdisttest))
+                if (ray.Intersects(box, out boxhitdisttest))
                 {
                     if (boxhitdisttest > res.HitDist)
                     { continue; } //already a closer hit
@@ -1483,7 +1484,7 @@ public sealed class Space
 
                     box.Minimum = intent.BBMin;
                     box.Maximum = intent.BBMax;
-                    if (ray.Intersects(ref box, out boxhitdisttest))
+                    if (ray.Intersects(box, out boxhitdisttest))
                     {
                         if (boxhitdisttest > res.HitDist)
                         { continue; } //already a closer hit
@@ -1517,7 +1518,7 @@ public sealed class Space
             var bound = boundslist[i];
             box.Minimum = bound.Min;
             box.Maximum = bound.Max;
-            if (sph.Intersects(ref box))
+            if (sph.Intersects(box))
             {
                 YbnFile ybn = GameFileCache.GetYbn(bound.Name);
                 if (ybn == null)
@@ -1542,7 +1543,7 @@ public sealed class Space
 
             box.Minimum = mapdata.entitiesExtentsMin;
             box.Maximum = mapdata.entitiesExtentsMax;
-            if (sph.Intersects(ref box))
+            if (sph.Intersects(box))
             {
                 var hash = mapdata.Name;
                 var ymap = (hash > 0) ? GameFileCache.GetYmap(hash) : null;
@@ -1560,7 +1561,7 @@ public sealed class Space
 
                         box.Minimum = ent.BBMin;
                         box.Maximum = ent.BBMax;
-                        if (sph.Intersects(ref box))
+                        if (sph.Intersects(box))
                         {
                             if (ent.IsMlo)
                             {
@@ -1685,7 +1686,7 @@ public sealed class Space
 
                 box.Minimum = intent.BBMin;
                 box.Maximum = intent.BBMax;
-                if (sph.Intersects(ref box))
+                if (sph.Intersects(box))
                 {
                     var ehit = SphereIntersectEntity(ref sph, intent);
                     res.TryUpdate(ref ehit);
@@ -1710,7 +1711,7 @@ public sealed class Space
 
                     box.Minimum = intent.BBMin;
                     box.Maximum = intent.BBMax;
-                    if (sph.Intersects(ref box))
+                    if (sph.Intersects(box))
                     {
                         var ehit = SphereIntersectEntity(ref sph, intent);
                         res.TryUpdate(ref ehit);
@@ -1937,7 +1938,7 @@ public sealed class SpaceMapDataStoreNode
     public void GetItems(ref Ray ray, List<MapDataStoreNode> items) //get items intersecting a ray, using the entities extents
     {
         var bb = new BoundingBox(BBMin, BBMax);
-        if (ray.Intersects(ref bb))
+        if (ray.Intersects(bb))
         {
             if (Items != null)
             {
@@ -1946,7 +1947,7 @@ public sealed class SpaceMapDataStoreNode
                     var item = Items[i];
                     bb.Minimum = item.entitiesExtentsMin;
                     bb.Maximum = item.entitiesExtentsMax;
-                    if (ray.Intersects(ref bb))
+                    if (ray.Intersects(bb))
                     {
                         items.Add(item);
                     }
@@ -2117,7 +2118,7 @@ public sealed class SpaceBoundsStoreNode
     public void GetItems(ref Ray ray, List<BoundsStoreItem> items, bool[] layers = null)
     {
         var box = new BoundingBox(BBMin, BBMax);
-        if (ray.Intersects(ref box))
+        if (ray.Intersects(box))
         {
             if (Items != null)
             {

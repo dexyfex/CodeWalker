@@ -1,4 +1,5 @@
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -1538,34 +1539,34 @@ public enum ExpressionInstrType : byte
 
     public bool Compare(ExpressionSpringDescription o)
     {
-        if (o.Vector01 !=  Vector01) return false;
+        if (!Vector3.NearEqual(o.Vector01, Vector01)) return false;
         if (o.Ushort01a != Ushort01a) return false;
         if (o.Ushort01b != Ushort01b) return false;
-        if (o.Vector02 !=  Vector02) return false;
+        if (!Vector3.NearEqual(o.Vector02, Vector02)) return false;
         if (o.Ushort02a != Ushort02a) return false;
         if (o.Ushort02b != Ushort02b) return false;
-        if (o.Vector03 !=  Vector03) return false;
+        if (!Vector3.NearEqual(o.Vector03, Vector03)) return false;
         if (o.Ushort03a != Ushort03a) return false;
         if (o.Ushort03b != Ushort03b) return false;
-        if (o.Vector04 !=  Vector04) return false;
+        if (!Vector3.NearEqual(o.Vector04, Vector04)) return false;
         if (o.Ushort04a != Ushort04a) return false;
         if (o.Ushort04b != Ushort04b) return false;
-        if (o.Vector05 !=  Vector05) return false;
+        if (!Vector3.NearEqual(o.Vector05, Vector05)) return false;
         if (o.Ushort05a != Ushort05a) return false;
         if (o.Ushort05b != Ushort05b) return false;
-        if (o.Vector06 !=  Vector06) return false;
+        if (!Vector3.NearEqual(o.Vector06, Vector06)) return false;
         if (o.Ushort06a != Ushort06a) return false;
         if (o.Ushort06b != Ushort06b) return false;
-        if (o.Vector07 !=  Vector07) return false;
+        if (!Vector3.NearEqual(o.Vector07, Vector07)) return false;
         if (o.Ushort07a != Ushort07a) return false;
         if (o.Ushort07b != Ushort07b) return false;
-        if (o.Vector08 !=  Vector08) return false;
+        if (!Vector3.NearEqual(o.Vector08, Vector08)) return false;
         if (o.Ushort08a != Ushort08a) return false;
         if (o.Ushort08b != Ushort08b) return false;
-        if (o.Vector09 !=  Vector09) return false;
+        if (!Vector3.NearEqual(o.Vector09, Vector09)) return false;
         if (o.Ushort09a != Ushort09a) return false;
         if (o.Ushort09b != Ushort09b) return false;
-        if (o.Gravity != Gravity) return false;
+        if (!Vector3.NearEqual(o.Gravity, Gravity)) return false;
         if (o.BoneId != BoneId) return false;
         if (o.Ushort10b != Ushort10b) return false;
         return true;

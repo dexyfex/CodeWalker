@@ -23,7 +23,8 @@
 //now with enhanced uglification for codewalker
 
 
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -46,7 +47,7 @@ namespace CodeWalker.GameFiles;
     public uint VersionUnk1 { get; set; } = 0x00010011; // 0x00010011
     public uint Unused_018h { get; set; } // 0x00000000
     public uint Unused_01Ch { get; set; } // 0x00000000
-    public Matrix Transform { get; set; } //(1,0,0,NaN),(0,1,0,NaN),(0,0,1,NaN),(0,0,0,NaN)
+    public Matrix4x4 Transform { get; set; } //(1,0,0,NaN),(0,1,0,NaN),(0,0,1,NaN),(0,0,0,NaN)
     public Vector3 AABBSize { get; set; }
     public uint AABBUnk { get; set; } = 0x7F800001; // 0x7F800001 //NaN
     public ulong VerticesPointer { get; set; }
@@ -342,7 +343,7 @@ namespace CodeWalker.GameFiles;
     {
         VersionUnk1 = 0x00010011;
         VersionUnk2 = vehicle ? 0 : 0x85CB3561;
-        Transform = Matrix.Identity;
+        Transform = Matrix4x4.Identity;
     }
 
 

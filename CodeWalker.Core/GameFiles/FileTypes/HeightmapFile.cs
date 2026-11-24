@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.Text;
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System.IO;
 using System.Xml;
 

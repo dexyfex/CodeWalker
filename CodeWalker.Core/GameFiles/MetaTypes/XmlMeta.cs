@@ -5,7 +5,8 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Xml;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 
 namespace CodeWalker.GameFiles;
 

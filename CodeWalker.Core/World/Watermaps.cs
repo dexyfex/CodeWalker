@@ -1,5 +1,6 @@
 using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -204,8 +205,8 @@ public sealed class Watermaps : BasePathData
                     var vo = river.Vectors[o];
                     var vi = river.Vectors[i];
                     var dif = vi.XYZ() - vo.XYZ();
-                    var dir = Vector3.Normalize(dif);
-                    var sid = Vector3.Normalize(Vector3.Cross(dir, Vector3.UnitZ));
+                    var dir = Vector3.SafeNormalize(dif);
+                    var sid = Vector3.SafeNormalize(Vector3.Cross(dir, Vector3.UnitZ));
                     if (Math.Abs(dir.Z) > 0.95f)
                     {
                         dir = Vector3.UnitY;

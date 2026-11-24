@@ -1,4 +1,5 @@
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -1593,22 +1594,22 @@ public sealed class YmapFile : GameFile, PackedFile
         }
 
         bool change = false;
-        if (_CMapData.entitiesExtentsMin != emin)
+        if (!Vector3.NearEqual(_CMapData.entitiesExtentsMin, emin))
         {
             _CMapData.entitiesExtentsMin = emin;
             change = true;
         }
-        if (_CMapData.entitiesExtentsMax != emax)
+        if (!Vector3.NearEqual(_CMapData.entitiesExtentsMax, emax))
         {
             _CMapData.entitiesExtentsMax = emax;
             change = true;
         }
-        if (_CMapData.streamingExtentsMin != smin)
+        if (!Vector3.NearEqual(_CMapData.streamingExtentsMin, smin))
         {
             _CMapData.streamingExtentsMin = smin;
             change = true;
         }
-        if (_CMapData.streamingExtentsMax != smax)
+        if (!Vector3.NearEqual(_CMapData.streamingExtentsMax, smax))
         {
             _CMapData.streamingExtentsMax = smax;
             change = true;
@@ -1760,8 +1761,8 @@ public sealed class YmapEntityDef
         CEntityDef = def;
         Scale = new Vector3(new Vector2(_CEntityDef.scaleXY), _CEntityDef.scaleZ);
         Position = _CEntityDef.position;
-        Orientation = new Quaternion(_CEntityDef.rotation);
-        if (Orientation != Quaternion.Identity)
+        Orientation = _CEntityDef.rotation.ToQuaternion();
+        if (!Quaternion.NearEqual(Orientation, Quaternion.Identity))
         {
             Orientation = Quaternion.Invert(Orientation);
         }
@@ -1779,7 +1780,7 @@ public sealed class YmapEntityDef
         CEntityDef = mlo.CEntityDef;
         Scale = new Vector3(new Vector2(_CEntityDef.scaleXY), _CEntityDef.scaleZ);
         Position = _CEntityDef.position;
-        Orientation = new Quaternion(_CEntityDef.rotation);
+        Orientation = _CEntityDef.rotation.ToQuaternion();
         //if (Orientation != Quaternion.Identity)
         //{
         //    Orientation = Quaternion.Invert(Orientation);
@@ -1801,8 +1802,8 @@ public sealed class YmapEntityDef
         CEntityDef = ent._Data;
         Scale = new Vector3(new Vector2(_CEntityDef.scaleXY), _CEntityDef.scaleZ);
         MloRefPosition = _CEntityDef.position;
-        MloRefOrientation = new Quaternion(_CEntityDef.rotation);
-        if (MloRefOrientation != Quaternion.Identity)
+        MloRefOrientation = _CEntityDef.rotation.ToQuaternion();
+        if (!Quaternion.NearEqual(MloRefOrientation, Quaternion.Identity))
         {
             MloRefOrientation = Quaternion.Invert(MloRefOrientation);
         }
@@ -1855,7 +1856,7 @@ public sealed class YmapEntityDef
                 {
                     BSRadius = LodDist;//need something so it doesn't get culled...
                 }
-                if (BBMin == BBMax)
+                if (Vector3.NearEqual(BBMin, BBMax))
                 {
                     BBMin = Position - BSRadius;
                     BBMax = Position + BSRadius;//it's not ideal
@@ -1885,7 +1886,7 @@ public sealed class YmapEntityDef
         Position = pos;
         if (MloParent != null)
         {
-            _CEntityDef.position = Quaternion.Normalize(Quaternion.Invert(MloParent.Orientation)).Multiply(pos - MloParent.Position);
+            _CEntityDef.position = Quaternion.SafeNormalize(Quaternion.Invert(MloParent.Orientation)).Multiply(pos - MloParent.Position);
             MloRefPosition = _CEntityDef.position;
             UpdateBB();
             UpdateMloArchetype();
@@ -1943,7 +1944,7 @@ public sealed class YmapEntityDef
         {
             BSCenter = Orientation.Multiply(Archetype.BSCenter) * Scale;
             BSRadius = Archetype.BSRadius * Math.Max(Scale.X, Scale.Z);
-            if (Orientation == Quaternion.Identity)
+            if (Quaternion.NearEqual(Orientation, Quaternion.Identity))
             {
                 BBMin = (Vector3.Min(Archetype.BBMin, Archetype.BBMax) * Scale) + Position;
                 BBMax = (Vector3.Max(Archetype.BBMin, Archetype.BBMax) * Scale) + Position;
@@ -1952,7 +1953,7 @@ public sealed class YmapEntityDef
             }
             else
             {
-                var mat = Matrix.Transformation(Vector3.Zero, Quaternion.Identity, Scale, Vector3.Zero, Orientation, Position);
+                var mat = Matrix4x4.Transformation(Vector3.Zero, Quaternion.Identity, Scale, Vector3.Zero, Orientation, Position);
                 var matabs = mat;
                 matabs.Column1 = mat.Column1.Abs();
                 matabs.Column2 = mat.Column2.Abs();
@@ -1992,22 +1993,22 @@ public sealed class YmapEntityDef
     {
         if (MloParent != null)
         {
-            var mloInv = Quaternion.Normalize(Quaternion.Invert(MloParent.Orientation));
-            Quaternion rel = Quaternion.Normalize(Quaternion.Multiply(mloInv, ori));
-            Quaternion inv = Quaternion.Normalize(Quaternion.Invert(rel));
+            var mloInv = Quaternion.SafeNormalize(Quaternion.Invert(MloParent.Orientation));
+            Quaternion rel = Quaternion.SafeNormalize(Quaternion.Multiply(mloInv, ori));
+            Quaternion inv = Quaternion.SafeNormalize(Quaternion.Invert(rel));
             Orientation = ori;
             _CEntityDef.rotation = inv.ToVector4();
         }
         else
         {
-            Orientation = inverse ? Quaternion.Normalize(Quaternion.Invert(ori)) : ori;
+            Orientation = inverse ? Quaternion.SafeNormalize(Quaternion.Invert(ori)) : ori;
             if (MloInstance != null)
             {
                 _CEntityDef.rotation = Orientation.ToVector4();
             }
             else
             {
-                Quaternion inv = inverse ? ori : Quaternion.Normalize(Quaternion.Invert(ori));
+                Quaternion inv = inverse ? ori : Quaternion.SafeNormalize(Quaternion.Invert(ori));
                 _CEntityDef.rotation = inv.ToVector4();
             }
         }
@@ -2033,7 +2034,7 @@ public sealed class YmapEntityDef
         if (MloParent != null)
         {
             MloRefOrientation = ori;
-            if (MloRefOrientation != Quaternion.Identity)
+            if (!Quaternion.NearEqual(MloRefOrientation, Quaternion.Identity))
             {
                 MloRefOrientation = Quaternion.Invert(MloRefOrientation);
             }
@@ -2044,7 +2045,7 @@ public sealed class YmapEntityDef
             Orientation = ori;
             if (MloInstance == null)//CMloInstanceDef quaternions aren't inverted, but CEntityDef ones are
             {
-                if (Orientation != Quaternion.Identity)
+                if (!Quaternion.NearEqual(Orientation, Quaternion.Identity))
                 {
                     Orientation = Quaternion.Invert(Orientation);
                 }
@@ -2130,7 +2131,7 @@ public sealed class YmapEntityDef
     }
     public void SetOrientationFromWidget(Quaternion ori)
     {
-        var newori = Quaternion.Normalize(Quaternion.Multiply(ori, Quaternion.Invert(PivotOrientation)));
+        var newori = Quaternion.SafeNormalize(Quaternion.Multiply(ori, Quaternion.Invert(PivotOrientation)));
         var newpos = WidgetPosition - newori.Multiply(PivotPosition);
         SetOrientation(newori);
         SetPosition(newpos);
@@ -2247,8 +2248,8 @@ public sealed class YmapEntityDef
         }
         if (lightAttrs == null) return;
 
-        Vector3.Min(ref Archetype.BBMin, ref db.BoundingBoxMin, out var abmin);
-        Vector3.Max(ref Archetype.BBMax, ref db.BoundingBoxMax, out var abmax);
+        var abmin = Vector3.Min(Archetype.BBMin, db.BoundingBoxMin);
+        var abmax = Vector3.Max(Archetype.BBMax, db.BoundingBoxMax);
         //var abmax = Vector3.Max(Archetype.BBMax, db.BoundingBoxMax);
         if (b is not null)
         {
@@ -2274,7 +2275,7 @@ public sealed class YmapEntityDef
             ints[6] = (uint)(exts + i);
             var la = lightAttrs[i];
 
-            var xform = Matrix.Identity;
+            var xform = Matrix4x4.Identity;
             if ((bones != null) && (bones.TryGetValue(la.BoneId, out Bone bone)))
             {
                 xform = bone.AbsTransform;
@@ -2464,7 +2465,7 @@ public sealed class YmapGrassInstanceBatch
 
             // check if the sphere contains the boundary.
             var bb = new BoundingBox(instanceBounds.Minimum, instanceBounds.Maximum);
-            var ct = deleteSphere.Contains(ref bb);
+            var ct = deleteSphere.Contains(bb);
             if (ct == ContainmentType.Contains || ct == ContainmentType.Intersects)
             {
                 //delInstances.Add(instance); // Add a copy of this instance
@@ -3165,12 +3166,12 @@ public sealed class YmapLODLight : BasePathNode
                 Orientation = Quaternion.Identity;
                 break;
             case LightType.Spot:
-                TangentX = Vector3.Normalize(Direction.GetPerpVec());
-                TangentY = Vector3.Normalize(Vector3.Cross(Direction, TangentX));
+                TangentX = Vector3.SafeNormalize(Direction.GetPerpVec());
+                TangentY = Vector3.SafeNormalize(Vector3.Cross(Direction, TangentX));
                 break;
             case LightType.Capsule:
-                TangentX = -Vector3.Normalize(Direction.GetPerpVec());
-                TangentY = Vector3.Normalize(Vector3.Cross(Direction, TangentX));
+                TangentX = -Vector3.SafeNormalize(Direction.GetPerpVec());
+                TangentY = Vector3.SafeNormalize(Vector3.Cross(Direction, TangentX));
                 break;
         }
 
@@ -3180,11 +3181,11 @@ public sealed class YmapLODLight : BasePathNode
         }
         else
         {
-            var m = new Matrix
+            var m = new Matrix4x4
             {
-                Row1 = new Vector4(TangentX, 0),
-                Row2 = new Vector4(TangentY, 0),
-                Row3 = new Vector4(Direction, 0)
+                X = new Vector4(TangentX, 0),
+                Y = new Vector4(TangentY, 0),
+                Z = new Vector4(Direction, 0)
             };
             Orientation = Quaternion.RotationMatrix(m);
         }
@@ -3214,9 +3215,9 @@ public sealed class YmapLODLight : BasePathNode
     {
         var inv = Quaternion.Invert(Orientation);
         var delta = ori * inv;
-        TangentX = Vector3.Normalize(delta.Multiply(TangentX));
-        TangentY = Vector3.Normalize(delta.Multiply(TangentY));
-        Direction = Vector3.Normalize(delta.Multiply(Direction));
+        TangentX = Vector3.SafeNormalize(delta.Multiply(TangentX));
+        TangentY = Vector3.SafeNormalize(delta.Multiply(TangentY));
+        Direction = Vector3.SafeNormalize(delta.Multiply(Direction));
         Orientation = ori;
     }
     public void SetScale(Vector3 scale)
@@ -3482,8 +3483,8 @@ public sealed class YmapOccludeModel : BasePathData
         var max = new Vector3(float.MinValue);
         foreach(ref var vert in Vertices.AsSpan())
         {
-            Vector3.Min(ref min, ref vert, out min);
-            Vector3.Max(ref max, ref vert, out max);
+            min = Vector3.Min(min, vert);
+            max = Vector3.Max(max, vert);
         }
         _OccludeModel.bmin = min;
         _OccludeModel.bmax = max;

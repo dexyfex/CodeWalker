@@ -5,7 +5,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Xml;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 
 namespace CodeWalker.GameFiles;
 
@@ -570,7 +571,7 @@ namespace CodeWalker.GameFiles;
         bool vehicle = ((Nav.ContentFlags & NavMeshFlags.Vehicle) != 0);
         Nav.VersionUnk1 = 0x00010011;
         Nav.VersionUnk2 = vehicle ? 0 : 0x85CB3561;
-        Nav.Transform = Matrix.Identity;
+        Nav.Transform = Matrix4x4.Identity;
 
 
     }

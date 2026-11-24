@@ -1,4 +1,5 @@
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -34,16 +35,16 @@ public sealed class Camera
     public bool IsOrthographic = false;
     public float OrthographicSize = 20.0f;
     public float OrthographicTargetSize = 20.0f;
-    public Matrix ProjMatrix = Matrix.Identity;
+    public Matrix4x4 ProjMatrix = Matrix4x4.Identity;
     public Vector3 Position = Vector3.Zero;
     public Vector3 UpDirection = Vector3.Up;
     public Vector3 ViewDirection = Vector3.ForwardLH;
     public Quaternion ViewQuaternion = Quaternion.Identity;
     public Quaternion ViewInvQuaternion = Quaternion.Identity;
-    public Matrix ViewMatrix = Matrix.Identity;
-    public Matrix ViewInvMatrix = Matrix.Identity;
-    public Matrix ViewProjMatrix = Matrix.Identity;
-    public Matrix ViewProjInvMatrix = Matrix.Identity;
+    public Matrix4x4 ViewMatrix = Matrix4x4.Identity;
+    public Matrix4x4 ViewInvMatrix = Matrix4x4.Identity;
+    public Matrix4x4 ViewProjMatrix = Matrix4x4.Identity;
+    public Matrix4x4 ViewProjInvMatrix = Matrix4x4.Identity;
     public Frustum ViewFrustum = new Frustum();
     public Vector3 MouseRayNear = Vector3.Zero;
     public Vector3 MouseRayFar = Vector3.Zero;
@@ -160,7 +161,7 @@ public sealed class Camera
             }
             LocalLookAt = (rdir * CurrentDistance) + lookat;
             Position = cpos + LocalLookAt;
-            ViewDirection = Vector3.Normalize(-rdir);
+            ViewDirection = Vector3.SafeNormalize(-rdir);
             UpDirection = up;
         }
 
@@ -169,22 +170,22 @@ public sealed class Camera
         ViewQuaternion = Quaternion.LookAtRH(Vector3.Zero, ViewDirection, UpDirection);
         ViewInvQuaternion = Quaternion.Invert(ViewQuaternion);
         ViewMatrix = ViewQuaternion.ToMatrix();
-        ViewInvMatrix = Matrix.Invert(ViewMatrix);
+        ViewInvMatrix = Matrix4x4.Invert(ViewMatrix);
 
     }
     private void UpdateProjMatrix()
     {
         if (IsMapView)
         {
-            ProjMatrix = Matrix.OrthoRH(AspectRatio * OrthographicSize, OrthographicSize, 3000.0f, 1.0f);
+            ProjMatrix = Matrix4x4.OrthoRH(AspectRatio * OrthographicSize, OrthographicSize, 3000.0f, 1.0f);
         }
         else if (IsOrthographic)
         {
-            ProjMatrix = Matrix.OrthoRH(AspectRatio * OrthographicSize, OrthographicSize, ZFar, ZNear);
+            ProjMatrix = Matrix4x4.OrthoRH(AspectRatio * OrthographicSize, OrthographicSize, ZFar, ZNear);
         }
         else
         {
-            ProjMatrix = Matrix.PerspectiveFovRH(FieldOfView, AspectRatio, ZFar, ZNear);
+            ProjMatrix = Matrix4x4.PerspectiveFovRH(FieldOfView, AspectRatio, ZFar, ZNear);
         }
         //ProjMatrix._33/=ZFar;
         //ProjMatrix._43/=ZFar;
@@ -194,12 +195,12 @@ public sealed class Camera
     {
         float mx = MouseX;
         float my = MouseY;
-        ViewProjMatrix = Matrix.Multiply(ViewMatrix, ProjMatrix);
-        ViewProjInvMatrix = Matrix.Invert(ViewProjMatrix);
+        ViewProjMatrix = Matrix4x4.Multiply(ViewMatrix, ProjMatrix);
+        ViewProjInvMatrix = Matrix4x4.Invert(ViewProjMatrix);
         MouseRayNear = ViewProjInvMatrix.MultiplyW(new Vector3(mx, my, 1.0f));
         MouseRayFar = ViewProjInvMatrix.MultiplyW(new Vector3(mx, my, 0.0f));
         MouseRay.Position = Vector3.Zero;
-        MouseRay.Direction = Vector3.Normalize(MouseRayFar - MouseRayNear);
+        MouseRay.Direction = Vector3.SafeNormalize(MouseRayFar - MouseRayNear);
         if (IsMapView || IsOrthographic)
         {
             MouseRay.Position = MouseRayNear;
@@ -294,7 +295,7 @@ public sealed class Frustum
     public Plane[] Planes = new Plane[6];
     public Vector3 Position;
 
-    public void Update(ref Matrix vp)
+    public void Update(ref Matrix4x4 vp)
     {
         //left, right, top, bottom, near, far
         Planes[0] = Plane.Normalize(new Plane((vp.M14 + vp.M11), (vp.M24 + vp.M21), (vp.M34 + vp.M31), (vp.M44 + vp.M41)));

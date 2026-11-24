@@ -1,5 +1,6 @@
 #nullable disable
-using SharpDX;
+using System.Numerics;
+using CodeWalker.Mathematics;
 using System.Runtime.InteropServices;
 using System.Text;
 using CodeWalker.GameFiles;

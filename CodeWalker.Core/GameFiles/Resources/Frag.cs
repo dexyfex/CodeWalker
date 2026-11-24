@@ -24,7 +24,8 @@
 
 
 using CommunityToolkit.HighPerformance.Helpers;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -1217,7 +1218,7 @@ namespace CodeWalker.GameFiles;
     {
         YftXml.ValueTag(sb, indent, "Flags", Flags.ToString());
         YftXml.OpenTag(sb, indent, "Projection");
-        YftXml.WriteRawArrayContent(sb, new Matrix3x3() { Row1 = ProjectionRow1, Row2 = ProjectionRow2, Row3 = ProjectionRow3 }.ToArray(), indent + 1, FloatUtil.ToString, 3);
+        YftXml.WriteRawArrayContent(sb, [.. ProjectionRow1.ToArray(), .. ProjectionRow2.ToArray(), .. ProjectionRow3.ToArray()], indent + 1, FloatUtil.ToString, 3);
         YftXml.CloseTag(sb, indent, "Projection");
         YftXml.ValueTag(sb, indent, "UnkFloat13", FloatUtil.ToString(UnkFloat13));
         YftXml.ValueTag(sb, indent, "UnkFloat14", FloatUtil.ToString(UnkFloat14));
@@ -1278,7 +1279,7 @@ namespace CodeWalker.GameFiles;
     }
     [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class Window
     {
-        public Matrix Projection { get; set; } //NOTE: M44 is not actually part of this matrix, what actually is it? the value needs to be 1.0 for projection to be correct, but file contains other values. maybe some scaling factor?
+        public Matrix4x4 Projection { get; set; } //NOTE: M44 is not actually part of this matrix, what actually is it? the value needs to be 1.0 for projection to be correct, but file contains other values. maybe some scaling factor?
         public uint UnkUint1 { get; set; } = 0x56475743; // "VGWC"    vehicle glass window C..?
         public ushort ItemID { get; set; }
         public ushort UnkUshort1 { get; set; }
@@ -3249,7 +3250,7 @@ public enum FragJointType : byte
     public uint MatricesCount { get; set; }
     public uint Unknown_14h; // 0x00000000
     public ulong Unknown_18h; // 0x0000000000000000
-    public Matrix[] Matrices { get; set; }
+    public Matrix4x4[] Matrices { get; set; }
 
     public override void Read(ResourceDataReader reader, params Span<object> parameters)
     {
@@ -3260,7 +3261,7 @@ public enum FragJointType : byte
         this.MatricesCount = reader.ReadUInt32();
         this.Unknown_14h = reader.ReadUInt32();
         this.Unknown_18h = reader.ReadUInt64();
-        this.Matrices = reader.ReadStructsAt<Matrix>((ulong)reader.Position, MatricesCount);
+        this.Matrices = reader.ReadStructsAt<Matrix4x4>((ulong)reader.Position, MatricesCount);
 
         //if (Unknown_04h != 1)
         //{ }//no hit
@@ -3298,7 +3299,7 @@ public enum FragJointType : byte
     }
     public void ReadXml(XmlNode node)
     {
-        var mats = new List<Matrix>();
+        var mats = new List<Matrix4x4>();
         var matinds = new List<ulong>();
         var inodes = node.SelectNodes("Item");
         foreach (XmlNode inode in inodes)

@@ -5,7 +5,8 @@ using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
 using System.IO;
 using System.Xml;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 
 namespace CodeWalker.GameFiles;
 

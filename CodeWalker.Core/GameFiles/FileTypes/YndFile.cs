@@ -1,5 +1,6 @@
 using CodeWalker.World;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -1516,7 +1517,7 @@ public enum YndNodeSpecialType
         var p0 = Node1?.Position ?? Vector3.Zero;
         var p1 = Node2?.Position ?? Vector3.Zero;
         var diff = p1 - p0;
-        return Vector3.Normalize(diff);
+        return Vector3.SafeNormalize(diff);
     }
 
     public void UpdateTargetIndex()

@@ -1,4 +1,5 @@
-﻿using SharpDX;
+﻿using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -517,14 +518,14 @@ public static partial class Xml
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
 
-    public static Matrix GetMatrix(XmlNode node)
+    public static Matrix4x4 GetMatrix(XmlNode node)
     {
-        if (node == null) return Matrix.Identity;
+        if (node == null) return Matrix4x4.Identity;
         var arr = GetRawFloatArray(node);
-        if ((arr == null) || (arr.Length != 16)) return Matrix.Identity;
-        return new Matrix(arr);
+        if ((arr == null) || (arr.Length != 16)) return Matrix4x4.Identity;
+        return Matrix4x4.FromArray(arr);
     }
-    public static Matrix GetChildMatrix(XmlNode node, string name)
+    public static Matrix4x4 GetChildMatrix(XmlNode node, string name)
     {
         var cnode = node.SelectSingleNode(name);
         return GetMatrix(cnode);

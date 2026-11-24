@@ -1,4 +1,5 @@
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -1139,7 +1140,7 @@ public enum AnimChannelType : int
     public override void ReadXml(XmlNode node)
     {
         base.ReadXml(node);
-        Value = new Quaternion(Xml.GetChildVector4Attributes(node, "Value"));
+        Value = Xml.GetChildVector4Attributes(node, "Value").ToQuaternion();
     }
 }
 [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class AnimChannelIndirectQuantizeFloat : AnimChannel
@@ -2198,7 +2199,7 @@ public sealed class AnimChannelDataWriter
     public Vector4 EvaluateVector(int frame)
     {
         if (Channels == null) return Vector4.Zero;
-        if (IsType7Quat) return Quaternion.Normalize(EvaluateQuaternionType7(frame)).ToVector4();//normalization shouldn't be necessary, but saves explosions in case of incorrectness
+        if (IsType7Quat) return Quaternion.SafeNormalize(EvaluateQuaternionType7(frame)).ToVector4();//normalization shouldn't be necessary, but saves explosions in case of incorrectness
         var v = Vector4.Zero;
         int c = 0;
         for (int i = 0; i < Channels.Length; i++)

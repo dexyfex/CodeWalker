@@ -2,7 +2,8 @@ using CodeWalker.Core.GameFiles.Utils;
 using CodeWalker.Core.GameFiles.Utils.TypeConverters;
 using CommunityToolkit.HighPerformance;
 using Microsoft.Extensions.ObjectPool;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -1406,13 +1407,13 @@ public enum ShaderParamTypeG9 : byte
     public ResourcePointerArray64<SkeletonBoneTag>? BoneTags { get; set; }
     public SkeletonBonesBlock? Bones { get; set; }
 
-    public Matrix[]? TransformationsInverted { get; set; }
-    public Matrix[]? Transformations { get; set; }
+    public Matrix4x4[]? TransformationsInverted { get; set; }
+    public Matrix4x4[]? Transformations { get; set; }
     public short[]? ParentIndices { get; set; }
     public short[]? ChildIndices { get; set; }//mapping child->parent indices, first child index, then parent
 
-    private ResourceSystemStructBlock<Matrix>? TransformationsInvertedBlock;//for saving only
-    private ResourceSystemStructBlock<Matrix>? TransformationsBlock;
+    private ResourceSystemStructBlock<Matrix4x4>? TransformationsInvertedBlock;//for saving only
+    private ResourceSystemStructBlock<Matrix4x4>? TransformationsBlock;
     private ResourceSystemStructBlock<short>? ParentIndicesBlock;
     private ResourceSystemStructBlock<short>? ChildIndicesBlock;
 
@@ -1453,8 +1454,8 @@ public enum ShaderParamTypeG9 : byte
         // read reference data
         this.BoneTags = reader.ReadBlockAt<ResourcePointerArray64<SkeletonBoneTag>>(this.BoneTagsPointer, this.BoneTagsCapacity);
         this.Bones = reader.ReadBlockAt<SkeletonBonesBlock>((this.BonesPointer != 0) ? (BonesPointer - 16) : 0, (uint)this.BonesCount);
-        this.TransformationsInverted = reader.ReadStructsAt<Matrix>(this.TransformationsInvertedPointer, this.BonesCount);
-        this.Transformations = reader.ReadStructsAt<Matrix>(this.TransformationsPointer, this.BonesCount);
+        this.TransformationsInverted = reader.ReadStructsAt<Matrix4x4>(this.TransformationsInvertedPointer, this.BonesCount);
+        this.Transformations = reader.ReadStructsAt<Matrix4x4>(this.TransformationsPointer, this.BonesCount);
         this.ParentIndices = reader.ReadShortsAt(this.ParentIndicesPointer, this.BonesCount);
         this.ChildIndices = reader.ReadShortsAt(this.ChildIndicesPointer, this.ChildIndicesCount);
 
@@ -1571,12 +1572,12 @@ public enum ShaderParamTypeG9 : byte
         if (Bones != null) list.Add(Bones);
         if (TransformationsInverted != null)
         {
-            TransformationsInvertedBlock = new ResourceSystemStructBlock<Matrix>(TransformationsInverted);
+            TransformationsInvertedBlock = new ResourceSystemStructBlock<Matrix4x4>(TransformationsInverted);
             list.Add(TransformationsInvertedBlock);
         }
         if (Transformations != null)
         {
-            TransformationsBlock = new ResourceSystemStructBlock<Matrix>(Transformations);
+            TransformationsBlock = new ResourceSystemStructBlock<Matrix4x4>(Transformations);
             list.Add(TransformationsBlock);
         }
         if (ParentIndices != null)
@@ -1628,7 +1629,7 @@ public enum ShaderParamTypeG9 : byte
 
                 bone.UpdateAnimTransform();
                 bone.AbsTransform = bone.AnimTransform;
-                bone.BindTransformInv = (i < (TransformationsInverted?.Length ?? 0)) ? TransformationsInverted[i] : Matrix.Invert(bone.AnimTransform);
+                bone.BindTransformInv = (i < (TransformationsInverted?.Length ?? 0)) ? TransformationsInverted[i] : Matrix4x4.Invert(bone.AnimTransform);
                 bone.BindTransformInv.M44 = 1.0f;
                 bone.UpdateSkinTransform();
                 bone.TransformUnk = (i < (Transformations?.Length ?? 0)) ? Transformations[i].Column4 : Vector4.Zero;//still dont know what this is
@@ -1865,8 +1866,8 @@ public enum ShaderParamTypeG9 : byte
 
     public void BuildTransformations()
     {
-        var transforms = new List<Matrix>();
-        var transformsinv = new List<Matrix>();
+        var transforms = new List<Matrix4x4>();
+        var transformsinv = new List<Matrix4x4>();
         if (Bones?.Items != null)
         {
             foreach (var bone in Bones.Items)
@@ -1874,7 +1875,7 @@ public enum ShaderParamTypeG9 : byte
                 var pos = bone.Translation;
                 var ori = bone.Rotation;
                 var sca = bone.Scale;
-                var m = Matrix.AffineTransformation(1.0f, ori, pos);//(local transform)
+                var m = Matrix4x4.AffineTransformation(1.0f, ori, pos);//(local transform)
                 m.ScaleVector *= sca;
                 m.Column4 = bone.TransformUnk;// new Vector4(0, 4, -3, 0);//???
 
@@ -1885,8 +1886,8 @@ public enum ShaderParamTypeG9 : byte
                     ori = pbone.Rotation * ori;
                     pbone = pbone.Parent;
                 }
-                var m2 = Matrix.AffineTransformation(1.0f, ori, pos);//(global transform)
-                var mi = Matrix.Invert(m2);
+                var m2 = Matrix4x4.AffineTransformation(1.0f, ori, pos);//(global transform)
+                var mi = Matrix4x4.Invert(m2);
                 mi.Column4 = Vector4.Zero;
 
                 transforms.Add(m);
@@ -1974,7 +1975,7 @@ public enum ShaderParamTypeG9 : byte
         for (int i = 0; i < Bones.Items.Length; i++)
         {
             var bone = Bones.Items[i];
-            Matrix b = bone.SkinTransform;
+            Matrix4x4 b = bone.SkinTransform;
             Matrix3_s bt = new Matrix3_s();
             bt.Row1 = b.Column1;
             bt.Row2 = b.Column2;
@@ -2058,8 +2059,8 @@ public enum ShaderParamTypeG9 : byte
             }
         }
 
-        skel.TransformationsInverted = (Matrix[])TransformationsInverted?.Clone();
-        skel.Transformations = (Matrix[])Transformations?.Clone();
+        skel.TransformationsInverted = (Matrix4x4[])TransformationsInverted?.Clone();
+        skel.Transformations = (Matrix4x4[])Transformations?.Clone();
         skel.ParentIndices = (short[])ParentIndices?.Clone();
         skel.ChildIndices = (short[])ChildIndices?.Clone();
 
@@ -2625,16 +2626,16 @@ enum EPedBoneId : ushort
     public Quaternion AnimRotation;//relative to parent
     public Vector3 AnimTranslation;//relative to parent
     public Vector3 AnimScale;
-    public Matrix AnimTransform;//absolute world transform, animated
-    public Matrix BindTransformInv;//inverse of bind pose transform
-    public Matrix SkinTransform;//transform to use for skin meshes
-    public Matrix AbsTransform;//original absolute transform from loaded file, calculated from bones hierarchy
+    public Matrix4x4 AnimTransform;//absolute world transform, animated
+    public Matrix4x4 BindTransformInv;//inverse of bind pose transform
+    public Matrix4x4 SkinTransform;//transform to use for skin meshes
+    public Matrix4x4 AbsTransform;//original absolute transform from loaded file, calculated from bones hierarchy
     public Vector4 TransformUnk { get; set; } //unknown value (column 4) from skeleton's transform array, used for IO purposes
 
     public override void Read(ResourceDataReader reader, params Span<object> parameters)
     {
         // read structure data
-        this.Rotation = new Quaternion(reader.ReadVector4());
+        this.Rotation = reader.ReadVector4().ToQuaternion();
         this.Translation = reader.ReadVector3();
         this.Unknown_1Ch = reader.ReadUInt32();
         this.Scale = reader.ReadVector3();
@@ -2738,14 +2739,14 @@ enum EPedBoneId : ushort
 
     public void UpdateAnimTransform()
     {
-        AnimTransform = Matrix.AffineTransformation(1.0f, AnimRotation, AnimTranslation);
+        AnimTransform = Matrix4x4.AffineTransformation(1.0f, AnimRotation, AnimTranslation);
         AnimTransform.ScaleVector *= AnimScale;
         if (Parent != null)
         {
             AnimTransform = AnimTransform * Parent.AnimTransform;
         }
 
-        ////AnimTransform = Matrix.AffineTransformation(1.0f, AnimRotation, AnimTranslation);//(local transform)
+        ////AnimTransform = Matrix4x4.AffineTransformation(1.0f, AnimRotation, AnimTranslation);//(local transform)
 
         //var pos = AnimTranslation;
         //var ori = AnimRotation;
@@ -2757,13 +2758,13 @@ enum EPedBoneId : ushort
         //    ori = pbone.AnimRotation * ori;
         //    pbone = pbone.Parent;
         //}
-        //AnimTransform = Matrix.AffineTransformation(1.0f, ori, pos);//(global transform)
+        //AnimTransform = Matrix4x4.AffineTransformation(1.0f, ori, pos);//(global transform)
         //AnimTransform.ScaleVector *= sca;
     }
     public void UpdateSkinTransform()
     {
         SkinTransform = BindTransformInv * AnimTransform;
-        //SkinTransform = Matrix.Identity;//(for testing)
+        //SkinTransform = Matrix4x4.Identity;//(for testing)
     }
 
     public void ResetAnimTransform()
@@ -4897,7 +4898,7 @@ enum EPedBoneId : ushort
             var y = BitConverter.ToUInt16(VertexBytes, o + 2);
             return new Half2(x, y);
         }
-        return new Half2(0, 0);
+        return default;
     }
     public Half4 GetHalf4(int v, int c)
     {
@@ -4915,7 +4916,7 @@ enum EPedBoneId : ushort
             var w = BitConverter.ToUInt16(VertexBytes, o + 6);
             return new Half4(x, y, z, w);
         }
-        return new Half4(0, 0, 0, 0);
+        return default;
     }
     public Color GetColour(int v, int c)
     {
@@ -5776,23 +5777,23 @@ public enum LightType : byte
                     return Quaternion.Identity;
                 case LightType.Spot:
                 case LightType.Capsule:
-                    tx = Vector3.Normalize(Tangent);
-                    ty = Vector3.Normalize(Vector3.Cross(Direction, Tangent));
+                    tx = Vector3.SafeNormalize(Tangent);
+                    ty = Vector3.SafeNormalize(Vector3.Cross(Direction, Tangent));
                     break;
             }
 
-            var m = new Matrix();
-            m.Row1 = new Vector4(tx, 0);
-            m.Row2 = new Vector4(ty, 0);
-            m.Row3 = new Vector4(Direction, 0);
+            var m = new Matrix4x4();
+            m.X = new Vector4(tx, 0);
+            m.Y = new Vector4(ty, 0);
+            m.Z = new Vector4(Direction, 0);
             return Quaternion.RotationMatrix(m);
         }
         set
         {
             var inv = Quaternion.Invert(Orientation);
             var delta = value * inv;
-            Direction = Vector3.Normalize(delta.Multiply(Direction));
-            Tangent = Vector3.Normalize(delta.Multiply(Tangent));
+            Direction = Vector3.SafeNormalize(delta.Multiply(Direction));
+            Tangent = Vector3.SafeNormalize(delta.Multiply(Tangent));
         }
     }
 

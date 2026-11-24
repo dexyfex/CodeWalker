@@ -23,7 +23,8 @@
 //shamelessly stolen and mangled
 
 
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -211,8 +212,8 @@ public enum BoundsType : byte
         return r;
     }
 
-    public Matrix Transform { get; set; } = Matrix.Identity; //when it's the child of a bound composite
-    public Matrix TransformInv { get; set; } = Matrix.Identity;
+    public Matrix4x4 Transform { get; set; } = Matrix4x4.Identity; //when it's the child of a bound composite
+    public Matrix4x4 TransformInv { get; set; } = Matrix4x4.Identity;
 
     public BoundCompositeChildrenFlags CompositeFlags1 { get; set; }
     public BoundCompositeChildrenFlags CompositeFlags2 { get; set; }
@@ -222,28 +223,29 @@ public enum BoundsType : byte
     {
         get
         {
-            return Transform.ScaleVector;
+            var m = Transform;
+            return m.ScaleVector;
         }
         set
         {
             var m = Transform;
             m.ScaleVector = value;
             Transform = m;
-            TransformInv = Matrix.Invert(m);
+            TransformInv = Matrix4x4.Invert(m);
         }
     }
     public virtual Vector3 Position
     {
         get
         {
-            return Transform.TranslationVector;
+            return Transform.Translation;
         }
         set
         {
             var m = Transform;
-            m.TranslationVector = value;
+            m.Translation = value;
             Transform = m;
-            TransformInv = Matrix.Invert(m);
+            TransformInv = Matrix4x4.Invert(m);
         }
     }
     public virtual Quaternion Orientation
@@ -255,10 +257,11 @@ public enum BoundsType : byte
         set
         {
             var m = value.ToMatrix();
-            m.TranslationVector = Transform.TranslationVector;
-            m.ScaleVector = Transform.ScaleVector;
+            var transform = Transform;
+            m.Translation = transform.Translation;
+            m.ScaleVector = transform.ScaleVector;
             Transform = m;
-            TransformInv = Matrix.Invert(m);
+            TransformInv = Matrix4x4.Invert(m);
         }
     }
 
@@ -444,8 +447,8 @@ public enum BoundsType : byte
         Unknown_3Ch = (byte)Xml.GetChildUIntAttribute(node, "UnkType", "value");
         if (Parent != null)
         {
-            Transform = new Matrix(Xml.GetChildRawFloatArray(node, "CompositeTransform"));
-            TransformInv = Matrix.Invert(Transform);
+            Transform = Matrix4x4.FromArray(Xml.GetChildRawFloatArray(node, "CompositeTransform"));
+            TransformInv = Matrix4x4.Invert(Transform);
             if (!Parent.OwnerIsFragment)
             {
                 var f = new BoundCompositeChildrenFlags();
@@ -553,10 +556,10 @@ public enum BoundsType : byte
         var bsph = new BoundingSphere();
         bsph.Center = SphereCenter;
         bsph.Radius = SphereRadius;
-        if (sph.Intersects(ref bsph))
+        if (sph.Intersects(bsph))
         {
             res.Hit = true;
-            res.Normal = Vector3.Normalize(sph.Center - SphereCenter);
+            res.Normal = Vector3.SafeNormalize(sph.Center - SphereCenter);
         }
         return res;
     }
@@ -567,13 +570,13 @@ public enum BoundsType : byte
         bsph.Center = SphereCenter;
         bsph.Radius = SphereRadius;
         float testdist;
-        if (ray.Intersects(ref bsph, out testdist) && (testdist < maxdist))
+        if (ray.Intersects(bsph, out testdist) && (testdist < maxdist))
         {
             res.Hit = true;
             res.HitDist = testdist;
             res.HitBounds = this;
             res.Position = ray.Position + ray.Direction * testdist;
-            res.Normal = Vector3.Normalize(res.Position - SphereCenter);
+            res.Normal = Vector3.SafeNormalize(res.Position - SphereCenter);
             res.Material.Type = MaterialIndex;
         }
         return res;
@@ -664,7 +667,7 @@ public enum BoundsType : byte
     {
         var res = new SpaceSphereIntersectResult();
         var bbox = new BoundingBox(BoxMin, BoxMax);
-        if (sph.Intersects(ref bbox))
+        if (sph.Intersects(bbox))
         {
             var sphmin = sph.Center - sph.Radius;
             var sphmax = sph.Center + sph.Radius;
@@ -678,7 +681,7 @@ public enum BoundsType : byte
             else if (Math.Abs(sphmin.Z - BoxMax.Z) < eps) n += Vector3.UnitZ;
             else
             { n = Vector3.UnitZ; } //ray starts inside the box...
-            res.Normal = Vector3.Normalize(n);
+            res.Normal = Vector3.SafeNormalize(n);
             res.Hit = true;
         }
         return res;
@@ -688,7 +691,7 @@ public enum BoundsType : byte
         var res = new SpaceRayIntersectResult();
         var bbox = new BoundingBox(BoxMin, BoxMax);
         float testdist;
-        if (ray.Intersects(ref bbox, out testdist) && (testdist < maxdist))
+        if (ray.Intersects(bbox, out testdist) && (testdist < maxdist))
         {
             const float eps = 0.002f;
             var n = Vector3.Zero;
@@ -757,10 +760,10 @@ public enum BoundsType : byte
         var bsph = new BoundingSphere();
         bsph.Center = SphereCenter;
         bsph.Radius = SphereRadius;
-        if (sph.Intersects(ref bsph))
+        if (sph.Intersects(bsph))
         {
             res.Hit = true;
-            res.Normal = Vector3.Normalize(sph.Center - SphereCenter);
+            res.Normal = Vector3.SafeNormalize(sph.Center - SphereCenter);
         }
         return res;
     }
@@ -1399,13 +1402,13 @@ public enum BoundsType : byte
     public Vector3 GetVertexPos(int index)
     {
         var v = GetVertex(index) + CenterGeom;
-        return Vector3.Transform(v, Transform).XYZ();
+        return Vector3.Transform(v, Transform);
     }
     public void SetVertexPos(int index, Vector3 v)
     {
         if ((index >= 0) && (index < Vertices.Length))
         {
-            var t = Vector3.Transform(v, TransformInv).XYZ() - CenterGeom;
+            var t = Vector3.Transform(v, TransformInv) - CenterGeom;
             Vertices[index] = t;
         }
     }
@@ -1434,7 +1437,7 @@ public enum BoundsType : byte
 
         box.Minimum = BoxMin;
         box.Maximum = BoxMax;
-        if (!sph.Intersects(ref box))
+        if (!sph.Intersects(box))
         { return res; }
 
         SphereIntersectPolygons(ref sph, ref res, 0, Polygons.Length);
@@ -1452,7 +1455,7 @@ public enum BoundsType : byte
         box.Minimum = BoxMin;
         box.Maximum = BoxMax;
         float bvhboxhittest;
-        if (!ray.Intersects(ref box, out bvhboxhittest))
+        if (!ray.Intersects(box, out bvhboxhittest))
         { return res; }
         if (bvhboxhittest > maxdist)
         { return res; } //already a closer hit.
@@ -1486,15 +1489,15 @@ public enum BoundsType : byte
                     p1 = GetVertexPos(ptri.vertIndex1);
                     p2 = GetVertexPos(ptri.vertIndex2);
                     p3 = GetVertexPos(ptri.vertIndex3);
-                    polyhit = sph.Intersects(ref p1, ref p2, ref p3);
-                    if (polyhit) n1 = Vector3.Normalize(Vector3.Cross(p2 - p1, p3 - p1));
+                    polyhit = sph.Intersects(p1, p2, p3);
+                    if (polyhit) n1 = Vector3.SafeNormalize(Vector3.Cross(p2 - p1, p3 - p1));
                     break;
                 case BoundPolygonType.Sphere:
                     var psph = polygon as BoundPolygonSphere;
                     tsph.Center = GetVertexPos(psph.sphereIndex);
                     tsph.Radius = psph.sphereRadius;
-                    polyhit = sph.Intersects(ref tsph);
-                    if (polyhit) n1 = Vector3.Normalize(sph.Center - tsph.Center);
+                    polyhit = sph.Intersects(tsph);
+                    if (polyhit) n1 = Vector3.SafeNormalize(sph.Center - tsph.Center);
                     break;
                 case BoundPolygonType.Capsule:
                     var pcap = polygon as BoundPolygonCapsule;
@@ -1525,7 +1528,7 @@ public enum BoundsType : byte
                     spht.Radius = sph.Radius;
                     box.Minimum = Vector3.Zero;
                     box.Maximum = bs;
-                    polyhit = spht.Intersects(ref box);
+                    polyhit = spht.Intersects(box);
                     if (polyhit)
                     {
                         Vector3 smin = spht.Center - spht.Radius;
@@ -1593,15 +1596,15 @@ public enum BoundsType : byte
                     p1 = GetVertexPos(ptri.vertIndex1);
                     p2 = GetVertexPos(ptri.vertIndex2);
                     p3 = GetVertexPos(ptri.vertIndex3);
-                    polyhit = ray.Intersects(ref p1, ref p2, ref p3, out polyhittestdist);
-                    if (polyhit) n1 = Vector3.Normalize(Vector3.Cross(p2 - p1, p3 - p1));
+                    polyhit = ray.Intersects(p1, p2, p3, out polyhittestdist);
+                    if (polyhit) n1 = Vector3.SafeNormalize(Vector3.Cross(p2 - p1, p3 - p1));
                     break;
                 case BoundPolygonType.Sphere:
                     var psph = polygon as BoundPolygonSphere;
                     tsph.Center = GetVertexPos(psph.sphereIndex);
                     tsph.Radius = psph.sphereRadius;
-                    polyhit = ray.Intersects(ref tsph, out polyhittestdist);
-                    if (polyhit) n1 = Vector3.Normalize((ray.Position + ray.Direction * polyhittestdist) - tsph.Center);
+                    polyhit = ray.Intersects(tsph, out polyhittestdist);
+                    if (polyhit) n1 = Vector3.SafeNormalize((ray.Position + ray.Direction * polyhittestdist) - tsph.Center);
                     break;
                 case BoundPolygonType.Capsule:
                     var pcap = polygon as BoundPolygonCapsule;
@@ -1634,7 +1637,7 @@ public enum BoundsType : byte
                     rayt.Direction = new Vector3(Vector3.Dot(rd, m1), Vector3.Dot(rd, m2), Vector3.Dot(rd, m3));
                     box.Minimum = Vector3.Zero;
                     box.Maximum = bs;
-                    polyhit = rayt.Intersects(ref box, out polyhittestdist);
+                    polyhit = rayt.Intersects(box, out polyhittestdist);
                     if (polyhit)
                     {
                         Vector3 hpt = rayt.Position + rayt.Direction * polyhittestdist;
@@ -1830,7 +1833,7 @@ public enum BoundsType : byte
             var vertex = VerticesShrunk[i];
             vertex = Vector3.Min(vertex, shrunkMax);
             vertex = Vector3.Max(vertex, shrunkMin);
-            if (VerticesShrunk[i] != vertex)
+            if (!Vector3.NearEqual(VerticesShrunk[i], vertex))
             {
                 VerticesShrunk[i] = vertex;
             }
@@ -1857,7 +1860,7 @@ public enum BoundsType : byte
             var v1 = vertices[vi1];//test against non-shrunk triangle
             var v2 = vertices[vi2];
             var v3 = vertices[vi3];
-            polyNormals[polyIndex] = Vector3.Normalize(Vector3.Cross(v3 - v2, v1 - v2));
+            polyNormals[polyIndex] = Vector3.SafeNormalize(Vector3.Cross(v3 - v2, v1 - v2));
         }
 
         var normals = ArrayPool<Vector3>.Shared.Rent(64);//first is current poly normal, and remaining are neighbours (assumes 63 neighbours is enough!) 
@@ -1928,7 +1931,7 @@ public enum BoundsType : byte
                         break;//too many neighbours! possibly a mesh error
                     }
                 }
-                averageNormal = Vector3.Normalize(averageNormal);
+                averageNormal = Vector3.SafeNormalize(averageNormal);
 
                 if (normalCount == 1)
                 {
@@ -1936,7 +1939,7 @@ public enum BoundsType : byte
                 }
                 else if (normalCount == 2)
                 {
-                    Vector3.Cross(ref normal, ref normals[1], out var cross);
+                    var cross = Vector3.Cross(normal, normals[1]);
                     var crossMagSq = cross.LengthSquared();
                     if (crossMagSq < 0.1f)//small angle between normals, just shrink by base normal
                     {
@@ -1963,13 +1966,13 @@ public enum BoundsType : byte
                             ref var normal1 = ref normals[i];
                             ref var normal2 = ref normals[i + j + 1];
                             ref var normal3 = ref normals[i + j + k + 2];
-                            Vector3.Cross(ref normal2, ref normal3, out var cross23);
-                            Vector3.Dot(ref normal1, ref cross23, out var dot);
+                            var cross23 = Vector3.Cross(normal2, normal3);
+                            var dot = Vector3.Dot(normal1, cross23);
                             if (Math.Abs(dot) > 0.25f)//check only neighbours with large angle between neighbour normals and poly normal
                             {
                                 var dotinv = 1.0f / dot;//normals with angle closer to 0.25 will contribute more to weighted normal
-                                Vector3.Cross(ref normal3, ref normal1, out var cross31);
-                                Vector3.Cross(ref normal1, ref normal2, out var cross12);
+                                var cross31 = Vector3.Cross(normal3, normal1);
+                                var cross12 = Vector3.Cross(normal1, normal2);
                                 var newNormal = (cross23 + cross31 + cross12) * dotinv;//compute weighted normal
                                 var newShrink = vertex + (newNormal * negMargin);
                                 var toOld = shrunk - vertex;//choose shrunk vertex that is furthest from original vertex
@@ -1995,7 +1998,7 @@ public enum BoundsType : byte
     {
         static bool rayIntersects(ref Ray ray, ref Vector3 v1, ref Vector3 v2, ref Vector3 v3, float maxDist)
         {
-            var hit = ray.Intersects(ref v1, ref v2, ref v3, out float dist);
+            var hit = ray.Intersects(v1, v2, v3, out float dist);
             return hit && (dist <= maxDist);
         }
         var vc = verts.Length;
@@ -2010,7 +2013,7 @@ public enum BoundsType : byte
             ref var vertex = ref vertices[i];
             ref var shrunkVertex = ref verts[i];
             var segmentPos = shrunkVertex;
-            Vector3.Subtract(ref vertex, ref shrunkVertex, out var segmentDir);
+            var segmentDir = Vector3.Subtract(vertex, shrunkVertex);
             var segmentLength = segmentDir.Length();
             if (segmentLength == 0)
             {
@@ -2075,17 +2078,17 @@ public enum BoundsType : byte
             var p3 = tri.Vertex3;
             var p1Local = p1 - p2;
             var p3Local = p3 - p2;
-            Vector3.Cross(ref p1Local, ref p3Local, out var normal);
+            var normal = Vector3.Cross(p1Local, p3Local);
             normal.Normalize();
 
-            Vector3.Add(ref vertNormals[tri.vertIndex1], ref normal, out vertNormals[tri.vertIndex1]);
-            Vector3.Add(ref vertNormals[tri.vertIndex2], ref normal, out vertNormals[tri.vertIndex2]);
-            Vector3.Add(ref vertNormals[tri.vertIndex3], ref normal, out vertNormals[tri.vertIndex3]);
+            vertNormals[tri.vertIndex1] = Vector3.Add(vertNormals[tri.vertIndex1], normal);
+            vertNormals[tri.vertIndex2] = Vector3.Add(vertNormals[tri.vertIndex2], normal);
+            vertNormals[tri.vertIndex3] = Vector3.Add(vertNormals[tri.vertIndex3], normal);
         }
 
         for (int i = 0; i < vertNormals.Length; i++)
         {
-            if (vertNormals[i].IsZero) { continue; }
+            if (vertNormals[i] == Vector3.Zero) { continue; }
 
             vertNormals[i].Normalize();
         }
@@ -2102,16 +2105,16 @@ public enum BoundsType : byte
         {
             foreach (ref var v in Vertices.AsSpan())
             {
-                Vector3.Min(ref min, ref v, out min);
-                Vector3.Max(ref max, ref v, out max);
+                min = Vector3.Min(min, v);
+                max = Vector3.Max(max, v);
             }
         }
         if (VerticesShrunk != null)//this shouldn't be needed
         {
             foreach (ref var v in VerticesShrunk.AsSpan())
             {
-                Vector3.Min(ref min, ref v, out min);
-                Vector3.Max(ref max, ref v, out max);
+                min = Vector3.Min(min, v);
+                max = Vector3.Max(max, v);
             }
         }
         if (min.X == float.MaxValue) min = Vector3.Zero;
@@ -2730,7 +2733,7 @@ public enum BoundsType : byte
 
         box.Minimum = BoxMin;
         box.Maximum = BoxMax;
-        if (!sph.Intersects(ref box))
+        if (!sph.Intersects(box))
         { return res; }
 
         var q = BVH.Quantum.XYZ();
@@ -2740,7 +2743,7 @@ public enum BoundsType : byte
             var tree = BVH.Trees.data_items[t];
             box.Minimum = tree.Min * q + c;
             box.Maximum = tree.Max * q + c;
-            if (!sph.Intersects(ref box))
+            if (!sph.Intersects(box))
             { continue; }
 
             int nodeind = tree.NodeIndex1;
@@ -2750,7 +2753,7 @@ public enum BoundsType : byte
                 var node = BVH.Nodes.data_items[nodeind];
                 box.Minimum = node.Min * q + c;
                 box.Maximum = node.Max * q + c;
-                bool nodehit = sph.Intersects(ref box);
+                bool nodehit = sph.Intersects(box);
                 bool nodeskip = !nodehit;
                 if (node.ItemCount <= 0) //intermediate node with child nodes
                 {
@@ -2793,7 +2796,7 @@ public enum BoundsType : byte
         box.Minimum = BoxMin;
         box.Maximum = BoxMax;
         float bvhboxhittest;
-        if (!ray.Intersects(ref box, out bvhboxhittest))
+        if (!ray.Intersects(box, out bvhboxhittest))
         { return res; }
         if (bvhboxhittest > maxdist)
         { return res; } //already a closer hit.
@@ -2807,7 +2810,7 @@ public enum BoundsType : byte
             var tree = BVH.Trees.data_items[t];
             box.Minimum = tree.Min * q + c;
             box.Maximum = tree.Max * q + c;
-            if (!ray.Intersects(ref box, out bvhboxhittest))
+            if (!ray.Intersects(box, out bvhboxhittest))
             { continue; }
             if (bvhboxhittest > res.HitDist)
             { continue; } //already a closer hit.
@@ -2819,7 +2822,7 @@ public enum BoundsType : byte
                 var node = BVH.Nodes.data_items[nodeind];
                 box.Minimum = node.Min * q + c;
                 box.Maximum = node.Max * q + c;
-                bool nodehit = ray.Intersects(ref box, out bvhboxhittest);
+                bool nodehit = ray.Intersects(box, out bvhboxhittest);
                 bool nodeskip = !nodehit || (bvhboxhittest > res.HitDist);
                 if (node.ItemCount <= 0) //intermediate node with child nodes
                 {
@@ -2933,9 +2936,9 @@ public enum BoundsType : byte
                 {
                     child.Parent = this;
 
-                    var xform = ((childTransforms != null) && (i < childTransforms.Length)) ? childTransforms[i].ToMatrix() : Matrix.Identity;
+                    var xform = ((childTransforms != null) && (i < childTransforms.Length)) ? childTransforms[i].ToMatrix() : Matrix4x4.Identity;
                     child.Transform = xform;
-                    child.TransformInv = Matrix.Invert(xform);
+                    child.TransformInv = Matrix4x4.Invert(xform);
                     child.CompositeFlags1 = ((ChildrenFlags1 != null) && (i < ChildrenFlags1.Length)) ? ChildrenFlags1[i] : new BoundCompositeChildrenFlags();
                     child.CompositeFlags2 = ((ChildrenFlags2 != null) && (i < ChildrenFlags2.Length)) ? ChildrenFlags2[i] : new BoundCompositeChildrenFlags();
 
@@ -3608,7 +3611,7 @@ public enum BoundPolygonType : byte
             var v3 = Vertex3;
             var dir = v2 - v1;
             var side = Vector3.Cross((v3 - v1), dir);
-            var up = Vector3.Normalize(Vector3.Cross(dir, side));
+            var up = Vector3.SafeNormalize(Vector3.Cross(dir, side));
             var ori = Quaternion.Invert(Quaternion.LookAtRH(Vector3.Zero, side, up));
             OrientationCached = ori;
             return ori;
@@ -3966,7 +3969,7 @@ public enum BoundPolygonType : byte
             var v1 = Vertex1;
             var v2 = Vertex2;
             var dir = v2 - v1;
-            var up = Vector3.Normalize(dir.GetPerpVec());
+            var up = Vector3.SafeNormalize(dir.GetPerpVec());
             var ori = Quaternion.Invert(Quaternion.LookAtRH(Vector3.Zero, dir, up));
             OrientationCached = ori;
             return ori;
@@ -4155,7 +4158,7 @@ public enum BoundPolygonType : byte
             var v3 = Vertex3;
             var v4 = Vertex4;
             var dir = (v1+v4) - (v2+v3);
-            var up = Vector3.Normalize((v3+v4) - (v1+v2));
+            var up = Vector3.SafeNormalize((v3+v4) - (v1+v2));
             var ori = Quaternion.Invert(Quaternion.LookAtRH(Vector3.Zero, dir, up));
             OrientationCached = ori;
             return ori;
@@ -4341,7 +4344,7 @@ public enum BoundPolygonType : byte
             var v1 = Vertex1;
             var v2 = Vertex2;
             var dir = v2 - v1;
-            var up = Vector3.Normalize(dir.GetPerpVec());
+            var up = Vector3.SafeNormalize(dir.GetPerpVec());
             var ori = Quaternion.Invert(Quaternion.LookAtRH(Vector3.Zero, dir, up));
             OrientationCached = ori;
             return ori;
@@ -4668,12 +4671,13 @@ public enum BoundPolygonType : byte
 
 
 
-[TC(typeof(EXP))] public sealed class BVH : ResourceSystemBlock
+[TC(typeof(EXP))]
+public sealed class BVH : ResourceSystemBlock
 {
     public override long BlockLength => 128;
 
     // structure data
-    public ResourceSimpleList64b_s<BVHNode_s> Nodes { get; set; }
+    public ResourceSimpleList64b_s<BVHNode_s>? Nodes { get; set; }
     public uint Unknown_10h { get; set; } // 0x00000000
     public uint Unknown_14h { get; set; } // 0x00000000
     public uint Unknown_18h { get; set; } // 0x00000000
@@ -4683,7 +4687,7 @@ public enum BoundPolygonType : byte
     public Vector4 BoundingBoxCenter { get; set; }
     public Vector4 QuantumInverse { get; set; }
     public Vector4 Quantum { get; set; } // bounding box dimension / 2^16
-    public ResourceSimpleList64_s<BVHTreeInfo_s> Trees { get; set; }
+    public ResourceSimpleList64_s<BVHTreeInfo_s>? Trees { get; set; }
 
     /// <summary>
     /// Reads the data-block from a stream.
@@ -4742,7 +4746,8 @@ public enum BoundPolygonType : byte
         ];
     }
 }
-[TC(typeof(EXP))] public struct BVHTreeInfo_s
+[TC(typeof(EXP))]
+public struct BVHTreeInfo_s
 {
     public short MinX { get; set; }
     public short MinY { get; set; }
@@ -4755,21 +4760,22 @@ public enum BoundPolygonType : byte
 
     public Vector3 Min
     {
-        get { return new Vector3(MinX, MinY, MinZ); }
+        get => new(MinX, MinY, MinZ);
         set { MinX = (short)value.X; MinY = (short)value.Y; MinZ = (short)value.Z; }
     }
     public Vector3 Max
     {
-        get { return new Vector3(MaxX, MaxY, MaxZ); }
+        get => new(MaxX, MaxY, MaxZ);
         set { MaxX = (short)value.X; MaxY = (short)value.Y; MaxZ = (short)value.Z; }
     }
 
     public override string ToString()
     {
-        return NodeIndex1.ToString() + ", " + NodeIndex2.ToString() + "  (" + (NodeIndex2 - NodeIndex1).ToString() + " nodes)";
+        return $"{NodeIndex1}, {NodeIndex2}  ({(NodeIndex2 - NodeIndex1)} nodes)";
     }
 }
-[TC(typeof(EXP))] public struct BVHNode_s
+[TC(typeof(EXP))]
+public struct BVHNode_s
 {
     public short MinX { get; set; }
     public short MinY { get; set; }
@@ -4782,18 +4788,18 @@ public enum BoundPolygonType : byte
 
     public Vector3 Min
     {
-        get { return new Vector3(MinX, MinY, MinZ); }
+        get => new(MinX, MinY, MinZ);
         set { MinX = (short)value.X; MinY = (short)value.Y; MinZ = (short)value.Z; }
     }
     public Vector3 Max
     {
-        get { return new Vector3(MaxX, MaxY, MaxZ); }
+        get => new(MaxX, MaxY, MaxZ);
         set { MaxX = (short)value.X; MaxY = (short)value.Y; MaxZ = (short)value.Z; }
     }
 
     public override string ToString()
     {
-        return ItemId.ToString() + ": " + ItemCount.ToString();
+        return $"{ItemId}: {ItemCount}";
     }
 }
 
@@ -4806,17 +4812,14 @@ public sealed class BVHBuilder
 
     public static BVH Build(List<BVHBuilderItem> items, int itemThreshold)
     {
-        if (items == null) return null;
         var bvh = new BVH();
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
         var nodes = new List<BVHBuilderNode>();
         var trees = new List<BVHBuilderNode>();
         var iteml = new List<BVHBuilderItem>();
-        for (int i = 0; i < items.Count; i++)
+        foreach (var item in items)
         {
-            var item = items[i];
-            if (item == null) continue;
             iteml.Add(item);
             min = Vector3.Min(min, item.Min);
             max = Vector3.Max(max, item.Max);
@@ -4828,8 +4831,10 @@ public sealed class BVHBuilder
         bvh.Quantum = new Vector4(Vector3.Max((min - cen).Abs(), (max - cen).Abs()) / 32767.0f, float.NaN);
         bvh.QuantumInverse = new Vector4(1.0f / bvh.Quantum.XYZ(), float.NaN);
 
-        var root = new BVHBuilderNode();
-        root.Items = iteml.ToList();
+        var root = new BVHBuilderNode
+        {
+            Items = iteml
+        };
         root.Build(itemThreshold);
         root.GatherNodes(nodes);
         root.GatherTrees(trees);
@@ -4922,8 +4927,8 @@ public sealed class BVHBuilder
 }
 public sealed class BVHBuilderNode
 {
-    public List<BVHBuilderNode> Children;
-    public List<BVHBuilderItem> Items;
+    public List<BVHBuilderNode>? Children;
+    public List<BVHBuilderItem>? Items;
     public Vector3 Min;
     public Vector3 Max;
     public int Index;
@@ -4933,7 +4938,7 @@ public sealed class BVHBuilderNode
         get
         {
             int c = 1;
-            if (Children != null)
+            if (Children is not null)
             {
                 foreach (var child in Children)
                 {
@@ -4948,7 +4953,7 @@ public sealed class BVHBuilderNode
         get
         {
             int c = Items?.Count ?? 0;
-            if (Children != null)
+            if (Children is not null)
             {
                 foreach (var child in Children)
                 {
@@ -5006,38 +5011,46 @@ public sealed class BVHBuilderNode
             else l2.Add(item);
         }
 
-        if ((l1.Count == 0) || (l2.Count == 0)) //don't get stuck in a stack overflow...
+        if (l1.Count == 0 || l2.Count == 0) //don't get stuck in a stack overflow...
         {
-            var l3 = new List<BVHBuilderItem>();//we can recover from this...
-            l3.AddRange(l1);
-            l3.AddRange(l2);
+            List<BVHBuilderItem> l3 = [.. l1, .. l2];//we can recover from this...
             if (l3.Count > 0)
             {
                 l3.Sort((a, b) =>
                 {
-                    var c = a.Min.CompareTo(b.Min); if (c != 0) return c;
+                    var c = a.Min.CompareTo(b.Min);
+                    if (c != 0)
+                        return c;
                     return a.Max.CompareTo(b.Max);
                 });
                 l1.Clear();
                 l2.Clear();
                 var hidx = l3.Count / 2;
-                for (int i = 0; i < hidx; i++) l1.Add(l3[i]);
-                for (int i = hidx; i < l3.Count; i++) l2.Add(l3[i]);
+                for (int i = 0; i < hidx; i++)
+                    l1.Add(l3[i]);
+                for (int i = hidx; i < l3.Count; i++)
+                    l2.Add(l3[i]);
             }
             else
-            { return; }//nothing to see here?
+            {
+                return;
+            }//nothing to see here?
         }
 
         Items = null;
         Children = new List<BVHBuilderNode>();
 
-        var n1 = new BVHBuilderNode();
-        n1.Items = l1;
+        var n1 = new BVHBuilderNode
+        {
+            Items = l1
+        };
         n1.Build(itemThreshold);
         Children.Add(n1);
 
-        var n2 = new BVHBuilderNode();
-        n2.Items = l2;
+        var n2 = new BVHBuilderNode
+        {
+            Items = l2
+        };
         n2.Build(itemThreshold);
         Children.Add(n2);
 
@@ -5051,7 +5064,7 @@ public sealed class BVHBuilderNode
     {
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
-        if (Items != null)
+        if (Items is not null)
         {
             foreach (var item in Items)
             {
@@ -5059,7 +5072,7 @@ public sealed class BVHBuilderNode
                 max = Vector3.Max(max, item.Max);
             }
         }
-        if (Children != null)
+        if (Children is not null)
         {
             foreach (var child in Children)
             {

@@ -1,4 +1,5 @@
-using SharpDX;
+using System.Numerics;
+using CodeWalker.Mathematics;
 using CodeWalker.GameFiles;
 using static CodeWalker.Core.Tests.MetaConversion.TestData;
 

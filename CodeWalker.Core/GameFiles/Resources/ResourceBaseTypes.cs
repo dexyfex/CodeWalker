@@ -23,7 +23,8 @@
 //shamelessly stolen and mangled
 
 
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -192,7 +193,7 @@ public sealed class string_r : ResourceSystemBlock
         Flags3 = 0x7f800001;
         Flags4 = 0x7f800001;
     }
-    public Matrix4F_s(Matrix m)
+    public Matrix4F_s(Matrix4x4 m)
     {
         Column1 = new Vector3(m.M11, m.M12, m.M13);
         Column2 = new Vector3(m.M21, m.M22, m.M23);
@@ -209,9 +210,9 @@ public sealed class string_r : ResourceSystemBlock
         return [Column1.X, Column1.Y, Column1.Z, Column2.X, Column2.Y, Column2.Z, Column3.X, Column3.Y, Column3.Z, Column4.X, Column4.Y, Column4.Z];
     }
 
-    public Matrix ToMatrix()
+    public Matrix4x4 ToMatrix()
     {
-        return new Matrix(Column1.X, Column1.Y, Column1.Z, 0, Column2.X, Column2.Y, Column2.Z, 0, Column3.X, Column3.Y, Column3.Z, 0, Column4.X, Column4.Y, Column4.Z, 1);
+        return new Matrix4x4(Column1.X, Column1.Y, Column1.Z, 0, Column2.X, Column2.Y, Column2.Z, 0, Column3.X, Column3.Y, Column3.Z, 0, Column4.X, Column4.Y, Column4.Z, 1);
     }
 
 

@@ -1,5 +1,6 @@
 ﻿using System;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 
 namespace CodeWalker.Core.Utils;
 

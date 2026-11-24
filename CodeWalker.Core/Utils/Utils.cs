@@ -12,9 +12,9 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using csFastFloat;
-using SharpDX;
-using Color = SharpDX.Color;
-using Half = SharpDX.Half;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Color = CodeWalker.Mathematics.Color;
 
 namespace CodeWalker;
 
@@ -253,7 +253,7 @@ public static class FloatUtil
     public static string GetHalf4String(Half4 v, string d = ", ")
     {
         Span<char> buffer = stackalloc char[122];
-        return $"{ToStringSpan(v.X, buffer)}{d}{ToStringSpan(v.Y, buffer)}{d}{ToStringSpan(v.Z, buffer)}{d}{ToStringSpan(v.W, buffer)}";
+        return $"{ToStringSpan((float)v.X, buffer)}{d}{ToStringSpan((float)v.Y, buffer)}{d}{ToStringSpan((float)v.Z, buffer)}{d}{ToStringSpan((float)v.W, buffer)}";
     }
     public static string GetColourString(Color v, string d = ", ")
     {

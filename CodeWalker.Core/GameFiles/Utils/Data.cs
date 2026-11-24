@@ -24,7 +24,8 @@
 
 
 
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Buffers;
 using System.Collections.Generic;
@@ -290,9 +291,9 @@ public class DataReader
         return new Vector4(ReadSingle(), ReadSingle(), ReadSingle(), ReadSingle());
     }
 
-    public Matrix ReadMatrix()
+    public Matrix4x4 ReadMatrix()
     {
-        return new Matrix
+        return new Matrix4x4
         {
             M11 = ReadSingle(),
             M21 = ReadSingle(),
@@ -510,7 +511,7 @@ public class DataWriter
         Write(value.W);
     }
 
-    public void Write(Matrix value)
+    public void Write(Matrix4x4 value)
     {
         Write(value.M11);
         Write(value.M21);

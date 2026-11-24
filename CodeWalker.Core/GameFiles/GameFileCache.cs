@@ -1,6 +1,7 @@
 using CodeWalker.Core.GameFiles.Utils;
 using CommunityToolkit.HighPerformance;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -5881,7 +5882,7 @@ public sealed class GameFileCache
                             bool match = true;
                             for (int j = 0; j < exarr.Length; j++)
                             {
-                                if (exarr[j] != arr[j])
+                                if (!Vector4.NearEqual(exarr[j], arr[j]))
                                 {
                                     match = false;
                                     break;

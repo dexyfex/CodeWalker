@@ -4,7 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System.Xml;
 using System.ComponentModel;
 

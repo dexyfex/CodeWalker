@@ -1,7 +1,8 @@
 using System.ComponentModel;
 using System.Threading;
 using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 
 namespace CodeWalker.World;
 

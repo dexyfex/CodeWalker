@@ -676,7 +676,8 @@ public interface IResourceNoCacheBlock : IResourceBlock
 /// <summary>
 /// Represents a data block of the system segement in a resource file.
 /// </summary>
-[TypeConverter(typeof(ExpandableObjectConverter))] public abstract class ResourceSystemBlock : IResourceSystemBlock
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public abstract class ResourceSystemBlock : IResourceSystemBlock
 {
     private long position;
 
