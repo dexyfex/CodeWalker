@@ -28,4 +28,15 @@
     <Content Include="testsettings.local.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('testsettings.local.json')" />
     <Content Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- CodeWalker.Core moved from SharpDX to System.Numerics. The harness compiles against either, so it can run on older baselines. -->
+  <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)..\CodeWalker.Core\Mathematics')">
+    <DefineConstants>$(DefineConstants);CORE_NUMERICS</DefineConstants>
+  </PropertyGroup>
+  <!-- compare-versions.ps1 builds this project against an older CodeWalker.Core (BaselineHarness=true) to record
+       a baseline snapshot. That only needs the game-data harness, and the other tests can use APIs the older
+       Core doesn't have yet (such as CodeWalker.Mathematics), so leave them out there. -->
+  <ItemGroup Condition="'$(BaselineHarness)' == 'true'">
+    <Compile Remove="@(Compile)" />
+    <Compile Include="GameFileTests.cs;FormatRun.cs;GameData.cs;GameFormats.cs;RoundTrip.cs;TestSettings.cs;BoundsEquivalence.cs" />
+  </ItemGroup>
 </Project>

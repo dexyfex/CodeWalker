@@ -46,6 +46,11 @@ dotnet test --project CodeWalker.Core.Tests -- --filter-not-trait "Category=Game
 ./CodeWalker.Core.Tests/compare-versions.ps1 -Baseline 7c92002  # vs the .NET 8 port
 ```
 
+To record a baseline, the script builds this project against the old revision's CodeWalker.Core with
+`-p:BaselineHarness=true`, which compiles only the game-data harness (`GameFileTests.cs` and the files it needs,
+listed in the .csproj). The other tests may use APIs an older Core doesn't have. Keep the harness compiling
+against older Cores too: `BoundsEquivalence.cs` switches between SharpDX and System.Numerics on `CORE_NUMERICS`.
+
 Snapshots end up in `.test-baselines/` (gitignored). Each format folder has a `results.tsv` and one
 export per file, so you can diff a regression directly, for example
 `git diff --no-index .test-baselines/30873a2-n20/ydr .test-baselines/current-n20/ydr`.

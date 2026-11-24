@@ -58,7 +58,8 @@ try {
         $env:CODEWALKER_SNAPSHOT_DIR = $baselineDir
         Remove-Item Env:CODEWALKER_BASELINE_DIR -ErrorAction SilentlyContinue
         # Test failures here are expected: they are what the baseline already got wrong.
-        dotnet test --project (Join-Path $worktree "CodeWalker.Core.Tests") | Out-Null
+        # BaselineHarness builds only the game-data tests, which are all the snapshot needs (see the .csproj).
+        dotnet test --project (Join-Path $worktree "CodeWalker.Core.Tests") -p:BaselineHarness=true | Out-Null
         if (-not (Test-Path (Join-Path $baselineDir "ymap/results.tsv"))) {
             throw "Baseline run produced no snapshot; run 'dotnet test' in $worktree to see why."
         }

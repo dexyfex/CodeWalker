@@ -1,6 +1,10 @@
 using CodeWalker.GameFiles;
+// The game-data harness also runs against older Cores that still use SharpDX (see the .csproj).
+#if CORE_NUMERICS
 using System.Numerics;
-using CodeWalker.Mathematics;
+#else
+using SharpDX;
+#endif
 
 namespace CodeWalker.Core.Tests;
 
