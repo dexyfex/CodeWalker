@@ -56,16 +56,22 @@ public sealed class Weather
             WeatherGpuFx[weathergpufxi.Name] = weathergpufxi;
         }
 
-        XmlNodeList weathertypes = weather.SelectNodes("WeatherTypes/Item");
-        WeatherTypes.Clear();
-        for (int i = 0; i < weathertypes.Count; i++)
+        XmlNodeList weathertypes = weather.SelectNodesFast("WeatherTypes/Item");
+        var types = new WeatherType[weathertypes.Count];
+        for (int i = 0; i < types.Length; i++)
         {
-            var weathertype = new WeatherType();
-            weathertype.Init(gameFileCache, weathertypes[i]);
+            types[i] = new WeatherType();
+            types[i].Init(weathertypes[i]);
+        }
+        // each weather type has its own timecycle XML to load and parse, which is most of the time spent here
+        Parallel.ForEach(types, weathertype => weathertype.LoadTimeCycleData(gameFileCache));
+        WeatherTypes.Clear();
+        foreach (var weathertype in types)
+        {
             WeatherTypes[weathertype.Name] = weathertype;
         }
 
-        XmlNodeList weathercycles = weather.SelectNodes("WeatherCycles/Item");
+        XmlNodeList weathercycles = weather.SelectNodesFast("WeatherCycles/Item");
         WeatherCycles.Clear();
         for (int i = 0; i < weathercycles.Count; i++)
         {
@@ -283,7 +289,7 @@ public sealed class WeatherType
 
     public WeatherCycleKeyframeData TimeCycleData;
 
-    public void Init(GameFileCache gameFileCache, XmlNode node)
+    public void Init(XmlNode node)
     {
         Name = Xml.GetChildInnerText(node, "Name");
         NameHash = new MetaHash(JenkHash.GenHash(Name.ToLowerInvariant()));
@@ -324,8 +330,11 @@ public sealed class WeatherType
         GroundSettingName = Xml.GetChildInnerText(node, "GroundSettingName");
         TimeCycleFilename = Xml.GetChildInnerText(node, "TimeCycleFilename");
         CloudSettingsName = Xml.GetChildInnerText(node, "CloudSettingsName");
+    }
 
-
+    /// <summary>Loads <see cref="TimeCycleData"/> from <see cref="TimeCycleFilename"/>, read by <see cref="Init"/>.</summary>
+    public void LoadTimeCycleData(GameFileCache gameFileCache)
+    {
         if (!string.IsNullOrEmpty(TimeCycleFilename))
         {
 
@@ -471,11 +480,12 @@ public sealed class WeatherCycleKeyframeDataEntry
     {
         //read data node
         Name = node.Name;
-        string[] strvals = node.InnerText.Trim().Split(' ');
-        Values = new float[strvals.Length];
-        for (int i = 0; i < strvals.Length; i++)
+        var text = node.InnerText.AsSpan().Trim();
+        Values = new float[text.Count(' ') + 1];
+        int i = 0;
+        foreach (var range in text.Split(' '))
         {
-            if (!FloatUtil.TryParse(strvals[i], out Values[i]))
+            if (!FloatUtil.TryParse(text[range], out Values[i++]))
             {
                 //System.Windows.Forms.MessageBox.Show("Error parsing float value: " + strvals[i] + "\n" +
                 //    "Node: " + node.OuterXml.ToString());

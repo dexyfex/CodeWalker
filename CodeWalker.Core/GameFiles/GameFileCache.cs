@@ -1508,91 +1508,155 @@ public sealed class GameFileCache
         var allCarVariationsDict = new Dictionary<MetaHash, CVehicleModelInfoVariation_418053801>();
         var allVehicleLayouts = new List<VehicleLayoutsFile>();
 
-        var addVehicleFiles = new Action<IEnumerable<RpfFile>>((from) =>
+        // The files are loaded in parallel (with DLC there are a few hundred, mostly PSO converted to XML), then
+        // merged in their original order so later files still override earlier ones.
+        var entries = new List<(RpfEntry Entry, VehicleFileKind Kind)>();
+        void addVehicleEntries(IEnumerable<RpfFile> from)
         {
             foreach (RpfFile file in from)
             {
                 if (file.AllEntries == null) continue;
                 foreach (RpfEntry entry in file.AllEntries)
                 {
-#if !DEBUG
-                    try
-#endif
+                    var kind = GetVehicleFileKind(entry.Name);
+                    if (kind != VehicleFileKind.None)
                     {
-                        if (entry.Name.Equals("vehicles.meta", StringComparison.InvariantCultureIgnoreCase))
-                        {
-                            VehiclesFile vf = RpfMan.GetFile<VehiclesFile>(entry);
-                            if (vf.InitDatas != null)
-                            {
-                                foreach (var initData in vf.InitDatas)
-                                {
-                                    var name = initData.modelName.ToLowerInvariant();
-                                    var hash = JenkHash.GenHash(name);
-                                    if (allVehicles.ContainsKey(hash))
-                                    { }
-                                    allVehicles[hash] = initData;
-                                }
-                            }
-                        }
-                        if (entry.Name.Equals("carcols.ymt", StringComparison.InvariantCultureIgnoreCase) || entry.Name.Equals("carcols.meta", StringComparison.InvariantCultureIgnoreCase))
-                        {
-                            var cf = RpfMan.GetFile<CarColsFile>(entry);
-                            if (cf.VehicleModelInfo != null)
-                            { }
-                            allCarCols.Add(cf);
-                        }
-                        if (entry.Name.Equals("carmodcols.ymt", StringComparison.InvariantCultureIgnoreCase))
-                        {
-                            var cf = RpfMan.GetFile<CarModColsFile>(entry);
-                            if (cf.VehicleModColours != null)
-                            { }
-                            allCarModCols.Add(cf);
-                        }
-                        if (entry.Name.Equals("carvariations.ymt", StringComparison.InvariantCultureIgnoreCase) || entry.Name.Equals("carvariations.meta", StringComparison.InvariantCultureIgnoreCase))
-                        {
-                            var cf = RpfMan.GetFile<CarVariationsFile>(entry);
-                            if (cf.VehicleModelInfo?.variationData != null)
-                            {
-                                foreach (var variation in cf.VehicleModelInfo.variationData)
-                                {
-                                    var name = variation.modelName.ToLowerInvariant();
-                                    var hash = JenkHash.GenHash(name);
-                                    allCarVariationsDict[hash] = variation;
-                                }
-                            }
-                            allCarVariations.Add(cf);
-                        }
-                        if (entry.Name.StartsWith("vehiclelayouts", StringComparison.InvariantCultureIgnoreCase) && entry.Name.EndsWith(".meta", StringComparison.InvariantCultureIgnoreCase))
-                        {
-                            var lf = RpfMan.GetFile<VehicleLayoutsFile>(entry);
-                            if (lf.Xml != null)
-                            { }
-                            allVehicleLayouts.Add(lf);
-                        }
+                        entries.Add((entry, kind));
                     }
-#if !DEBUG
-                    catch (Exception ex)
-                    {
-                        string errstr = entry.Path + "\n" + ex.ToString();
-                        ErrorLog(errstr);
-                    }
-#endif
                 }
             }
+        }
 
-        });
-
-
-        addVehicleFiles(rpfs);
+        addVehicleEntries(rpfs);
 
         if (EnableDlc)
         {
-            addVehicleFiles(DlcActiveRpfs);
+            addVehicleEntries(DlcActiveRpfs);
+        }
+
+        var files = new GameFile?[entries.Count];
+        var failed = new bool[entries.Count];
+        Parallel.For(0, entries.Count, i =>
+        {
+            var (entry, kind) = entries[i];
+#if !DEBUG
+            try
+#endif
+            {
+                files[i] = kind switch
+                {
+                    VehicleFileKind.Vehicles => RpfMan.GetFile<VehiclesFile>(entry),
+                    VehicleFileKind.CarCols => RpfMan.GetFile<CarColsFile>(entry),
+                    VehicleFileKind.CarModCols => RpfMan.GetFile<CarModColsFile>(entry),
+                    VehicleFileKind.CarVariations => RpfMan.GetFile<CarVariationsFile>(entry),
+                    VehicleFileKind.VehicleLayouts => RpfMan.GetFile<VehicleLayoutsFile>(entry),
+                    _ => null,
+                };
+            }
+#if !DEBUG
+            catch (Exception ex)
+            {
+                failed[i] = true;
+                string errstr = entry.Path + "\n" + ex.ToString();
+                ErrorLog(errstr);
+            }
+#endif
+        });
+
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (failed[i]) continue;
+            var (entry, kind) = entries[i];
+#if !DEBUG
+            try
+#endif
+            {
+                switch (kind)
+                {
+                    case VehicleFileKind.Vehicles:
+                    {
+                        var vf = (VehiclesFile)files[i];
+                        if (vf.InitDatas != null)
+                        {
+                            foreach (var initData in vf.InitDatas)
+                            {
+                                var name = initData.modelName.ToLowerInvariant();
+                                var hash = JenkHash.GenHash(name);
+                                allVehicles[hash] = initData;
+                            }
+                        }
+                        break;
+                    }
+                    case VehicleFileKind.CarCols:
+                    {
+                        var cf = (CarColsFile)files[i];
+                        if (cf.VehicleModelInfo != null)
+                        { }
+                        allCarCols.Add(cf);
+                        break;
+                    }
+                    case VehicleFileKind.CarModCols:
+                    {
+                        var cf = (CarModColsFile)files[i];
+                        if (cf.VehicleModColours != null)
+                        { }
+                        allCarModCols.Add(cf);
+                        break;
+                    }
+                    case VehicleFileKind.CarVariations:
+                    {
+                        var cf = (CarVariationsFile)files[i];
+                        if (cf.VehicleModelInfo?.variationData != null)
+                        {
+                            foreach (var variation in cf.VehicleModelInfo.variationData)
+                            {
+                                var name = variation.modelName.ToLowerInvariant();
+                                var hash = JenkHash.GenHash(name);
+                                allCarVariationsDict[hash] = variation;
+                            }
+                        }
+                        allCarVariations.Add(cf);
+                        break;
+                    }
+                    case VehicleFileKind.VehicleLayouts:
+                    {
+                        var lf = (VehicleLayoutsFile)files[i];
+                        if (lf.Xml != null)
+                        { }
+                        allVehicleLayouts.Add(lf);
+                        break;
+                    }
+                }
+            }
+#if !DEBUG
+            catch (Exception ex)
+            {
+                string errstr = entry.Path + "\n" + ex.ToString();
+                ErrorLog(errstr);
+            }
+#endif
         }
 
 
         VehiclesInitDict = allVehicles;
 
+    }
+
+    private enum VehicleFileKind { None, Vehicles, CarCols, CarModCols, CarVariations, VehicleLayouts }
+
+    private static VehicleFileKind GetVehicleFileKind(string name)
+    {
+        if (name.Equals("vehicles.meta", StringComparison.InvariantCultureIgnoreCase))
+            return VehicleFileKind.Vehicles;
+        if (name.Equals("carcols.ymt", StringComparison.InvariantCultureIgnoreCase) || name.Equals("carcols.meta", StringComparison.InvariantCultureIgnoreCase))
+            return VehicleFileKind.CarCols;
+        if (name.Equals("carmodcols.ymt", StringComparison.InvariantCultureIgnoreCase))
+            return VehicleFileKind.CarModCols;
+        if (name.Equals("carvariations.ymt", StringComparison.InvariantCultureIgnoreCase) || name.Equals("carvariations.meta", StringComparison.InvariantCultureIgnoreCase))
+            return VehicleFileKind.CarVariations;
+        if (name.StartsWith("vehiclelayouts", StringComparison.InvariantCultureIgnoreCase) && name.EndsWith(".meta", StringComparison.InvariantCultureIgnoreCase))
+            return VehicleFileKind.VehicleLayouts;
+        return VehicleFileKind.None;
     }
 
     public void InitPeds()

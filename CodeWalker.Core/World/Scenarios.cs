@@ -1664,12 +1664,18 @@ public sealed class ScenarioTypes
     {
         lock (SyncRoot)
         {
-            Types = LoadTypes(gfc, "common:\\data\\ai\\scenarios.meta");
-            TypeGroups = LoadTypeGroups(gfc, "common:\\data\\ai\\scenarios.meta");
-            PropSets = LoadModelSets(gfc, "common:\\data\\ai\\propsets.meta");
-            PedModelSets = LoadModelSets(gfc, "common:\\data\\ai\\ambientpedmodelsets.meta");
-            VehicleModelSets = LoadModelSets(gfc, "common:\\data\\ai\\vehiclemodelsets.meta");
-            AnimGroups = LoadAnimGroups(gfc, "common:\\data\\ai\\conditionalanims.meta");
+            // separate files, so they load in parallel
+            Parallel.Invoke(
+                () =>
+                {
+                    var xml = LoadXml(gfc, "common:\\data\\ai\\scenarios.meta");
+                    Types = LoadTypes(xml);
+                    TypeGroups = LoadTypeGroups(xml);
+                },
+                () => PropSets = LoadModelSets(gfc, "common:\\data\\ai\\propsets.meta"),
+                () => PedModelSets = LoadModelSets(gfc, "common:\\data\\ai\\ambientpedmodelsets.meta"),
+                () => VehicleModelSets = LoadModelSets(gfc, "common:\\data\\ai\\vehiclemodelsets.meta"),
+                () => AnimGroups = LoadAnimGroups(gfc, "common:\\data\\ai\\conditionalanims.meta"));
 
             TypeRefs = new Dictionary<uint, ScenarioTypeRef>();
             foreach (var kvp in Types)
@@ -1697,11 +1703,9 @@ public sealed class ScenarioTypes
         return xml;
     }
 
-    private Dictionary<uint, ScenarioType> LoadTypes(GameFileCache gfc, string filename)
+    private Dictionary<uint, ScenarioType> LoadTypes(XmlDocument xml)
     {
         Dictionary<uint, ScenarioType> types = new Dictionary<uint, ScenarioType>();
-
-        var xml = LoadXml(gfc, filename);
 
         if ((xml == null) || (xml.DocumentElement == null))
         {
@@ -1756,11 +1760,9 @@ public sealed class ScenarioTypes
         return types;
     }
 
-    private Dictionary<uint, ScenarioTypeGroup> LoadTypeGroups(GameFileCache gfc, string filename)
+    private Dictionary<uint, ScenarioTypeGroup> LoadTypeGroups(XmlDocument xml)
     {
         Dictionary<uint, ScenarioTypeGroup> types = new Dictionary<uint, ScenarioTypeGroup>();
-
-        var xml = LoadXml(gfc, filename);
 
         if ((xml == null) || (xml.DocumentElement == null))
         {

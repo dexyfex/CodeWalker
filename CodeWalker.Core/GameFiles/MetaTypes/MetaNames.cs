@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -10,27 +11,26 @@ namespace CodeWalker.GameFiles;
 
 public static class MetaNames
 {
-    public static Dictionary<uint, string> Names = new Dictionary<uint, string>();
+    // Concurrent because GameFileCache loads metas (e.g. vehicles and peds) on several threads at once.
+    public static readonly ConcurrentDictionary<uint, string?> Names = new ConcurrentDictionary<uint, string?>();
 
     public static bool TryGetString(uint h, out string str)
     {
-        ref var value = ref CollectionsMarshal.GetValueRefOrAddDefault(Names, h, out bool exists);
-        if (exists)
+        if (Names.TryGetValue(h, out var cached))
         {
-            str = value;
+            str = cached;
             return str is not null;
         }
 
+        string? name = null;
         if (Enum.IsDefined((MetaName)h))
         {
-            str = ((MetaName)h).ToString();
-            if (str.StartsWith('@')) str = str.Substring(1); //mainly to handle the @null entry
-            value = str;
-            return true;
+            name = ((MetaName)h).ToString();
+            if (name.StartsWith('@')) name = name.Substring(1); //mainly to handle the @null entry
         }
-        value = null;
-        str = null;
-        return false;
+        Names.TryAdd(h, name);
+        str = name;
+        return name is not null;
     }
 }
 
