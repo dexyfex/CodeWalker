@@ -9,9 +9,9 @@
     <Features>runtime-async=on</Features>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.0" />
-    <PackageReference Include="csFastFloat" Version="4.1.5" />
-    <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="9.0.1" />
+    <PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
+    <PackageReference Include="csFastFloat" Version="4.1.6" />
+    <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Properties\" />
