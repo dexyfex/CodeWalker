@@ -16,6 +16,7 @@
   <Target Name="CodeWalker_ModManager:Restore"><MSBuild Projects="CodeWalker.ModManager/CodeWalker.ModManager.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
   <Target Name="CodeWalker_Peds:Restore"><MSBuild Projects="CodeWalker.Peds/CodeWalker.Peds.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
   <Target Name="CodeWalker_RPFExplorer:Restore"><MSBuild Projects="CodeWalker.RPFExplorer/CodeWalker.RPFExplorer.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_Tests:Restore"><MSBuild Projects="CodeWalker.Tests/CodeWalker.Tests.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
   <Target Name="CodeWalker_Vehicles:Restore"><MSBuild Projects="CodeWalker.Vehicles/CodeWalker.Vehicles.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
   <Target Name="CodeWalker_WinForms:Restore"><MSBuild Projects="CodeWalker.WinForms/CodeWalker.WinForms.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
 </Project>
