@@ -273,10 +273,13 @@ namespace CodeWalker.Forms
             float elapsed = (float)frametimer.Elapsed.TotalSeconds;
             frametimer.Restart();
 
-            if (pauserendering) return;
+            if (pauserendering)
+                return;
 
-            if (!Monitor.TryEnter(renderer.RenderSyncRoot, 50))
-            { return; } //couldn't get a lock, try again next time
+            if (!renderer.RenderSyncRoot.TryEnter(50))
+            {
+                return;
+            } //couldn't get a lock, try again next time
 
             UpdateControlInputs(elapsed);
 
@@ -308,7 +311,7 @@ namespace CodeWalker.Forms
 
             renderer.EndRender();
 
-            Monitor.Exit(renderer.RenderSyncRoot);
+            renderer.RenderSyncRoot.Exit();
         }
         public bool ConfirmQuit()
         {

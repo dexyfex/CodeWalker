@@ -1735,7 +1735,7 @@ public sealed class YmapEntityDef
 
     public uint EntityHash { get; set; } = 0; //used by CW as a unique position+name identifier
 
-    public LinkedList<YmapEntityDef>? LodManagerChildren = null;
+    public List<YmapEntityDef>? LodManagerChildren = null;
     public object? LodManagerRenderable = null;
 
 
@@ -2204,14 +2204,14 @@ public sealed class YmapEntityDef
 
     public void LodManagerAddChild(YmapEntityDef child)
     {
-        LodManagerChildren ??= new LinkedList<YmapEntityDef>();
-        LodManagerChildren.AddLast(child);
-    }
-    public void LodManagerRemoveChild(YmapEntityDef child)
-    {
-        LodManagerChildren?.Remove(child);//could improve this by caching the list node....
+        LodManagerChildren ??= new List<YmapEntityDef>();
+        LodManagerChildren.Add(child);
     }
 
+    public void LodManagerRemoveChild(YmapEntityDef child)
+    {
+        LodManagerChildren?.Remove(child);
+    }
 
     public override string ToString()
     {

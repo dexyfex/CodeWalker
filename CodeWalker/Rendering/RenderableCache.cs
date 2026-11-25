@@ -83,6 +83,20 @@ namespace CodeWalker.Rendering
                 return renderables.CurrentCacheCount;// cacheRenderables.Count;
             }
         }
+        /// <summary>Totals since startup, of items uploaded to and freed from the GPU, and their sizes.</summary>
+        public long LoadCount => Sum(c => c.LoadCount);
+        public long LoadedBytes => Sum(c => c.LoadedBytes);
+        public long UnloadCount => Sum(c => c.UnloadCount);
+        public long UnloadedBytes => Sum(c => c.UnloadedBytes);
+        private IRenderableCacheStats[] all;
+        private long Sum(Func<IRenderableCacheStats, long> value) //read every frame by the profiler, so no allocations
+        {
+            all ??= [renderables, textures, boundcomps, instbatches, lodlights, distlodlights, pathbatches, waterquads];
+            long sum = 0;
+            foreach (var c in all) sum += value(c);
+            return sum;
+        }
+
         public int MemCachedTextureCount
         {
             get
@@ -287,8 +301,22 @@ namespace CodeWalker.Rendering
         public abstract void Unload();
     }
 
-    public class RenderableCacheLookup<TKey, TVal> where TVal: RenderableCacheItem<TKey>, new()
+    public interface IRenderableCacheStats
     {
+        long LoadCount { get; }
+        long LoadedBytes { get; }
+        long UnloadCount { get; }
+        long UnloadedBytes { get; }
+    }
+
+    public class RenderableCacheLookup<TKey, TVal> : IRenderableCacheStats where TVal: RenderableCacheItem<TKey>, new()
+    {
+        private long loadCount, loadedBytes, unloadCount, unloadedBytes;
+        public long LoadCount => Interlocked.Read(ref loadCount);
+        public long LoadedBytes => Interlocked.Read(ref loadedBytes);
+        public long UnloadCount => Interlocked.Read(ref unloadCount);
+        public long UnloadedBytes => Interlocked.Read(ref unloadedBytes);
+
         private ConcurrentQueue<TVal> itemsToLoad = new ConcurrentQueue<TVal>();
         private ConcurrentQueue<TVal> itemsToUnload = new ConcurrentQueue<TVal>();
         private ConcurrentQueue<TKey> keysToInvalidate = new ConcurrentQueue<TKey>();
@@ -369,6 +397,8 @@ namespace CodeWalker.Rendering
                         item.Load(device);
                         loadeditems.AddLast(item);
                         Interlocked.Add(ref CacheUse, item.DataSize);
+                        Interlocked.Increment(ref loadCount);
+                        Interlocked.Add(ref loadedBytes, item.DataSize);
                     }
                     catch //(Exception ex)
                     {
@@ -432,6 +462,8 @@ namespace CodeWalker.Rendering
                 item.Unload();
                 item.LoadQueued = false;
                 Interlocked.Add(ref CacheUse, -item.DataSize);
+                Interlocked.Increment(ref unloadCount);
+                Interlocked.Add(ref unloadedBytes, item.DataSize);
             }
         }
 

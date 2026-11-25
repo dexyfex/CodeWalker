@@ -23,11 +23,11 @@ namespace CodeWalker
 {
     public partial class PedsForm : Form, DXForm
     {
-        public Form Form { get { return this; } } //for DXForm/DXManager use
+        public Form Form => this; //for DXForm/DXManager use
         public readonly Renderer renderer = null;
 
         public Renderer Renderer => renderer;
-        public object RenderSyncRoot { get { return renderer.RenderSyncRoot; } }
+        public Lock RenderSyncRoot => renderer.RenderSyncRoot;
 
         volatile bool formopen = false;
         volatile bool running = false;
@@ -221,68 +221,76 @@ namespace CodeWalker
 
             GameFileCache.BeginFrame();
 
-            if (!Monitor.TryEnter(renderer.RenderSyncRoot, 50))
-            { return; } //couldn't get a lock, try again next time
+            if (!renderer.RenderSyncRoot.TryEnter(50))
+            {
+                return;
+            } //couldn't get a lock, try again next time
 
-            UpdateControlInputs(elapsed);
-            //space.Update(elapsed);
+            try
+            {
+                UpdateControlInputs(elapsed);
+                //space.Update(elapsed);
 
-            renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
-
-
-
-            //UpdateWidgets();
-            //BeginMouseHitTest();
-
+                renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
 
 
 
-            renderer.BeginRender(context);
-
-            renderer.RenderSkyAndClouds();
-
-            renderer.SelectedDrawable = null;// SelectedItem.Drawable;
+                //UpdateWidgets();
+                //BeginMouseHitTest();
 
 
-            renderer.RenderPed(SelectedPed);
-
-            //UpdateMouseHitsFromRenderer();
-            //RenderSelection();
 
 
-            RenderGrid(context);
+                renderer.BeginRender(context);
+
+                renderer.RenderSkyAndClouds();
+
+                renderer.SelectedDrawable = null;// SelectedItem.Drawable;
 
 
-            renderer.RenderQueued();
+                renderer.RenderPed(SelectedPed);
 
-            //Renderer.RenderBounds(MapSelectionMode.Entity);
+                //UpdateMouseHitsFromRenderer();
+                //RenderSelection();
 
-            //Renderer.RenderSelectionGeometry(MapSelectionMode.Entity);
 
-            //RenderMoused();
+                RenderGrid(context);
 
-            renderer.RenderFinalPass();
 
-            //RenderMarkers();
-            //RenderWidgets();
+                renderer.RenderQueued();
 
-            renderer.EndRender();
+                //Renderer.RenderBounds(MapSelectionMode.Entity);
 
-            Monitor.Exit(renderer.RenderSyncRoot);
+                //Renderer.RenderSelectionGeometry(MapSelectionMode.Entity);
 
-            //UpdateMarkerSelectionPanelInvoke();
+                //RenderMoused();
+
+                renderer.RenderFinalPass();
+
+                //RenderMarkers();
+                //RenderWidgets();
+
+                renderer.EndRender();
+
+                
+
+                //UpdateMarkerSelectionPanelInvoke();
+            }
+            finally
+            {
+                renderer.RenderSyncRoot.Exit();
+            }
         }
+        
         public void BuffersResized(int w, int h)
         {
             renderer.BuffersResized(w, h);
         }
+        
         public bool ConfirmQuit()
         {
             return true;
         }
-
-
-
 
 
         private void Init()

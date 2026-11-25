@@ -27,7 +27,7 @@ namespace CodeWalker
         public Renderer renderer = null;
 
         public Renderer Renderer => renderer;
-        public object RenderSyncRoot { get { return renderer.RenderSyncRoot; } }
+        public Lock RenderSyncRoot => renderer.RenderSyncRoot;
 
         volatile bool formopen = false;
         volatile bool running = false;
@@ -420,77 +420,115 @@ namespace CodeWalker
 
             if (pauserendering) return;
 
+            if (!firstFrameTraced)
+            {
+                firstFrameTraced = true;
+                StartupTrace.Mark("first frame");
+            }
+            if (initialised && !firstLoadedFrameTraced)
+            {
+                firstLoadedFrameTraced = true;
+                StartupTrace.Mark("first frame after world loaded");
+            }
+
+            var profiler = renderer.Profiler;
+
             GameFileCache.BeginFrame();
+            profiler.Mark("file cache");
 
-            if (!Monitor.TryEnter(renderer.RenderSyncRoot, 50))
-            { return; } //couldn't get a lock, try again next time
-
-            UpdateControlInputs(elapsed);
-
-            space.Update(elapsed);
-
-            if (CutsceneForm != null)
+            if (!renderer.RenderSyncRoot.TryEnter(50))
             {
-                CutsceneForm.UpdateAnimation(elapsed);
-            }
+                profiler.Mark("render lock timed out");
+                return;
+            } //couldn't get a lock, try again next time
+            profiler.Mark("render lock");
 
-            renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
-
-
-
-            UpdateWidgets();
-
-            BeginMouseHitTest();
-
-
-
-
-            renderer.BeginRender(context);
-
-            renderer.RenderSkyAndClouds();
-
-            renderer.SelectedDrawable = SelectedItem.Drawable;
-
-            if (renderworld)
+            try
             {
-                RenderWorld();
+                UpdateControlInputs(elapsed);
+                profiler.Mark("input");
+
+                space.Update(elapsed);
+                profiler.Mark("space update");
+
+                if (CutsceneForm != null)
+                {
+                    CutsceneForm.UpdateAnimation(elapsed);
+                    profiler.Mark("cutscene");
+                }
+
+                renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
+                profiler.Mark("renderer update");
+
+
+
+                UpdateWidgets();
+
+                BeginMouseHitTest();
+                profiler.Mark("widgets");
+
+
+
+
+                renderer.BeginRender(context);
+                profiler.Mark("begin render");
+
+                renderer.RenderSkyAndClouds();
+                profiler.Mark("sky");
+
+                renderer.SelectedDrawable = SelectedItem.Drawable;
+
+                if (renderworld)
+                {
+                    RenderWorld();
+                }
+                else if (rendermaps)
+                {
+                    RenderYmaps();
+                }
+                else
+                {
+                    RenderSingleItem();
+                }
+                profiler.Mark("gather");
+
+                UpdateMouseHits();
+
+                RenderSelection();
+
+                RenderMoused();
+                profiler.Mark("selection");
+
+                renderer.RenderQueued();
+                profiler.Mark("draw");
+
+                renderer.RenderBounds(SelectionMode);
+
+                renderer.RenderSelectionGeometry(SelectionMode);
+                profiler.Mark("draw bounds");
+
+                renderer.RenderFinalPass();
+                profiler.Mark("final pass");
+
+                RenderMarkers();
+
+                RenderWidgets();
+                profiler.Mark("markers");
+
+                renderer.EndRender();
+                profiler.Mark("cache sync");
             }
-            else if (rendermaps)
+            finally
             {
-                RenderYmaps();
+                renderer.RenderSyncRoot.Exit();
             }
-            else
-            {
-                RenderSingleItem();
-            }
-
-            UpdateMouseHits();
-
-            RenderSelection();
-
-            RenderMoused();
-
-            renderer.RenderQueued();
-
-            renderer.RenderBounds(SelectionMode);
-
-            renderer.RenderSelectionGeometry(SelectionMode);
-
-            renderer.RenderFinalPass();
-
-            RenderMarkers();
-
-            RenderWidgets();
-
-            renderer.EndRender();
-
-            Monitor.Exit(renderer.RenderSyncRoot);
 
             UpdateMarkerSelectionPanelInvoke();
+            profiler.Mark("ui");
         }
         public bool ConfirmQuit()
         {
-            if ((ProjectForm != null) && (ProjectForm.CurrentProjectFile != null))
+            if (ProjectForm?.CurrentProjectFile is not null)
             {
                 if (MessageBox.Show("Are you sure you want to quit CodeWalker?", "Confirm quit", MessageBoxButtons.YesNo) != DialogResult.Yes)
                 {
@@ -707,6 +745,7 @@ namespace CodeWalker
                 space.GetVisibleYmaps(camera, hour, weathertype, renderworldVisibleYmapDict);
 
                 spaceEnts = space.TemporaryEntities;
+                renderer.Profiler.Mark("visible ymaps");
             }
 
             if (ProjectForm != null)
@@ -720,6 +759,7 @@ namespace CodeWalker
             }
 
             renderer.RenderWorld(renderworldVisibleYmapDict, spaceEnts);
+            renderer.Profiler.Mark("world entities");
 
 
             foreach (var ymap in renderer.VisibleYmaps)
