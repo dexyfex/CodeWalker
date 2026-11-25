@@ -9,6 +9,8 @@ using CodeWalker.World;
 using Vortice.Direct3D;
 using CodeWalker.Mathematics;
 using System.Numerics;
+using System.Buffers;
+using System.Runtime.InteropServices;
 
 namespace CodeWalker.Rendering
 {
@@ -71,6 +73,8 @@ namespace CodeWalker.Rendering
         public RenderableModel[] LowModels;
         public RenderableModel[] VlowModels;
         public RenderableModel[] AllModels;
+        /// <summary>The indices and vertices of all geometries; see <see cref="LoadGeometryBuffer"/>.</summary>
+        public ID3D11Buffer GeometryBuffer;
         //public Dictionary<uint, Texture> TextureDict { get; private set; }
         //public long EmbeddedTextureSize { get; private set; }
 
@@ -358,20 +362,90 @@ namespace CodeWalker.Rendering
 
         public override void Load(ID3D11Device device)
         {
-            if (AllModels != null)
+            LoadGeometryBuffer(device);
+            //LastUseTime = DateTime.Now; //reset usage timer
+            IsLoaded = true;
+        }
+
+        /// <summary>
+        /// Puts the indices and vertices of every geometry into one buffer. Creating a buffer has a fixed cost of
+        /// around 45µs whatever its size, so one buffer per drawable instead of two per geometry loads models
+        /// several times faster. Indices come first so each geometry's start is a whole index; each geometry's
+        /// vertices start on a 16 byte boundary.
+        /// </summary>
+        private void LoadGeometryBuffer(ID3D11Device device)
+        {
+            if (AllModels == null) return;
+
+            int size = 0;
+            foreach (var model in AllModels)
             {
+                if (model.Geometries == null) continue;
+                foreach (var geom in model.Geometries)
+                {
+                    size += (geom.DrawableGeom.IndexBuffer?.Indices?.Length ?? 0) * sizeof(ushort);
+                }
+            }
+            foreach (var model in AllModels)
+            {
+                if (model.Geometries == null) continue;
+                foreach (var geom in model.Geometries)
+                {
+                    var vertices = geom.DrawableGeom.VertexData?.VertexBytes;
+                    if (vertices?.Length > 0) size = AlignVertexOffset(size) + vertices.Length;
+                }
+            }
+            if (size == 0) return;
+
+            var data = ArrayPool<byte>.Shared.Rent(size);
+            try
+            {
+                int offset = 0;
                 foreach (var model in AllModels)
                 {
                     if (model.Geometries == null) continue;
                     foreach (var geom in model.Geometries)
                     {
-                        geom.Load(device);
+                        var indices = geom.DrawableGeom.IndexBuffer?.Indices;
+                        geom.IndexStart = offset / sizeof(ushort);
+                        geom.IndexCount = Math.Min(geom.IndexCount, indices?.Length ?? 0);
+                        if (indices == null) continue;
+                        MemoryMarshal.AsBytes(indices.AsSpan()).CopyTo(data.AsSpan(offset));
+                        offset += indices.Length * sizeof(ushort);
                     }
                 }
+                foreach (var model in AllModels)
+                {
+                    if (model.Geometries == null) continue;
+                    foreach (var geom in model.Geometries)
+                    {
+                        var vertices = geom.DrawableGeom.VertexData?.VertexBytes;
+                        geom.VertexOffset = -1;
+                        if (!(vertices?.Length > 0)) continue;
+                        offset = AlignVertexOffset(offset);
+                        vertices.CopyTo(data.AsSpan(offset));
+                        geom.VertexOffset = offset;
+                        offset += vertices.Length;
+                    }
+                }
+
+                GeometryBuffer = device.CreateBuffer(new ReadOnlySpan<byte>(data, 0, size), BindFlags.VertexBuffer | BindFlags.IndexBuffer, ResourceUsage.Immutable);
             }
-            //LastUseTime = DateTime.Now; //reset usage timer
-            IsLoaded = true;
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(data);
+            }
+
+            foreach (var model in AllModels)
+            {
+                if (model.Geometries == null) continue;
+                foreach (var geom in model.Geometries)
+                {
+                    geom.SetBuffer(GeometryBuffer);
+                }
+            }
         }
+        private static int AlignVertexOffset(int offset) => (offset + 15) & ~15;
 
         public override void Unload()
         {
@@ -387,6 +461,8 @@ namespace CodeWalker.Rendering
                     }
                 }
             }
+            GeometryBuffer?.Dispose();
+            GeometryBuffer = null;
             LoadQueued = false;
         }
 
@@ -811,23 +887,26 @@ namespace CodeWalker.Rendering
 
     public class RenderableGeometry
     {
-        public RenderableModel Owner;
-        public ID3D11Buffer VertexBuffer { get; set; }
-        public ID3D11Buffer IndexBuffer { get; set; }
+        public RenderableModel? Owner;
+        public ID3D11Buffer? VertexBuffer { get; set; }
+        public ID3D11Buffer? IndexBuffer { get; set; }
         public VertexBufferBinding VBBinding;
-        public DrawableGeometry DrawableGeom;
+        public DrawableGeometry? DrawableGeom;
         public VertexType VertexType { get; set; }
         public int VertexStride { get; set; }
         public int VertexCount { get; set; }
         public int IndexCount { get; set; }
+        /// <summary>Where this geometry's indices and vertices start in <see cref="Renderable.GeometryBuffer"/>.</summary>
+        public int IndexStart;
+        public int VertexOffset = -1;
         public uint VertexDataSize { get; set; }
         public uint IndexDataSize { get; set; }
         public uint TotalDataSize { get; set; }
-        public TextureBase[] Textures;
-        public Texture[] TexturesHD;
-        public RenderableTexture[] RenderableTextures;
-        public RenderableTexture[] RenderableTexturesHD;
-        public ShaderParamNames[] TextureParamHashes;
+        public TextureBase[]? Textures;
+        public Texture[]? TexturesHD;
+        public RenderableTexture[]? RenderableTextures;
+        public RenderableTexture[]? RenderableTexturesHD;
+        public ShaderParamNames[]? TextureParamHashes;
         public PrimitiveTopology Topology { get; set; }
         public bool IsFragment = false;
         public bool IsEmissive { get; set; } = false;
@@ -1084,108 +1163,26 @@ namespace CodeWalker.Rendering
 
         }
 
-        public void Load(ID3D11Device device)
+        /// <summary>Points this geometry at its owner's <see cref="Renderable.GeometryBuffer"/>, which owns the buffer.</summary>
+        public void SetBuffer(ID3D11Buffer buffer)
         {
-
-            VertexBuffer = device.CreateBuffer(DrawableGeom.VertexData.VertexBytes, BindFlags.VertexBuffer);
-
-            //object v = DrawableGeom.VertexData.Vertices;
-            //switch (VertexType)
-            //{
-            //    case VertexType.Default:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypeDefault[], BindFlags.VertexBuffer);
-            //        break; //P,N,C,T
-            //    case VertexType.DefaultEx:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypeDefaultEx[], BindFlags.VertexBuffer);
-            //        break; //P,N,C,T,Ext
-            //    case VertexType.PNCCT:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCT[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCCTTTT:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTTTT[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PCCNCCTTX:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCCTTX[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PCCNCCT:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCCT[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCTTTX:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCTTTX[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCTTTX_2:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCTTTX_2[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCTTTX_3:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCTTTX_3[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCTTX:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCTTX[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCCTTX:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTTX[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCCTTX_2:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTTX_2[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCCTTTX:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTTTX[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PCCNCCTX:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCCTX[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PCCNCTX:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCTX[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PCCNCT:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCCNCT[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCCTT:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTT[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNCCTX:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNCCTX[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PTT:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePTT[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PNC:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePNC[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PCT:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePCT[], BindFlags.VertexBuffer);
-            //        break;
-            //    case VertexType.PT:
-            //        VertexBuffer = device.CreateBuffer(v as VertexTypePT[], BindFlags.VertexBuffer);
-            //        break;
-            //    default:
-            //        break;
-            //}
-            if (VertexBuffer != null)
+            if (VertexOffset >= 0)
             {
-                VBBinding = new VertexBufferBinding(VertexBuffer, VertexStride, 0);
+                VertexBuffer = buffer;
+                VBBinding = new VertexBufferBinding(buffer, VertexStride, VertexOffset);
             }
-
-            if (DrawableGeom.IndexBuffer != null)
+            if (IndexCount > 0)
             {
-                IndexBuffer = device.CreateBuffer(DrawableGeom.IndexBuffer.Indices, BindFlags.IndexBuffer);
+                IndexBuffer = buffer;
             }
-
         }
 
         public void Unload()
         {
-            if (VertexBuffer != null)
-            {
-                VBBinding.Buffer = null;
-                VertexBuffer.Dispose();
-                VertexBuffer = null;
-            }
-            if (IndexBuffer != null)
-            {
-                IndexBuffer.Dispose();
-                IndexBuffer = null;
-            }
+            //the buffer belongs to the Renderable, which disposes it.
+            VBBinding.Buffer = null;
+            VertexBuffer = null;
+            IndexBuffer = null;
             //DrawableGeom = null;
 
             if (RenderableTextures != null)
@@ -1218,7 +1215,7 @@ namespace CodeWalker.Rendering
             context.IASetVertexBuffer(0, VBBinding);
             context.IASetIndexBuffer(IndexBuffer, Vortice.DXGI.Format.R16_UInt, 0);
 
-            context.DrawIndexed((uint)IndexCount, 0, 0);
+            context.DrawIndexed((uint)IndexCount, (uint)IndexStart, 0);
         }
 
         public void RenderInstanced(ID3D11DeviceContext context, int instCount)
@@ -1232,7 +1229,7 @@ namespace CodeWalker.Rendering
             context.IASetVertexBuffer(0, VBBinding);
             context.IASetIndexBuffer(IndexBuffer, Vortice.DXGI.Format.R16_UInt, 0);
 
-            context.DrawIndexedInstanced((uint)IndexCount, (uint)instCount, 0, 0, 0);
+            context.DrawIndexedInstanced((uint)IndexCount, (uint)instCount, (uint)IndexStart, 0, 0);
         }
 
     }
