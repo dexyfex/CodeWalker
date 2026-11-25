@@ -10,6 +10,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -296,38 +297,41 @@ public sealed class GameFileCache
     {
 
         UpdateStatus("Building DLC List...");
-        InitDlcList();
+        using (StartupTrace.Phase("GameFileCache.InitDlcList")) InitDlcList();
 
         UpdateStatus("Building active RPF dictionary...");
-        InitActiveMapRpfFiles();
+        using (StartupTrace.Phase("GameFileCache.InitActiveMapRpfFiles")) InitActiveMapRpfFiles();
 
-        UpdateStatus("Building map dictionaries...");
-        InitMapDicts();
+        // Everything below only reads the RPF lists and ActiveMapRpfFiles/DlcActiveRpfs and writes its own fields, so
+        // it runs in parallel. The only dependency is InitMapCaches on YmapDict from InitMapDicts. Slowest first.
+        UpdateStatus("Loading game data...");
+        RunInParallel(
+            () => { using (StartupTrace.Phase("GameFileCache.InitVehicles")) InitVehicles(); },
+            () => { using (StartupTrace.Phase("GameFileCache.InitPeds")) InitPeds(); },
+            () => { using (StartupTrace.Phase("GameFileCache.InitAudio")) InitAudio(); },
+            () => { using (StartupTrace.Phase("GameFileCache.InitArchetypeDicts")) InitArchetypeDicts(); },
+            () => { using (StartupTrace.Phase("GameFileCache.InitGtxds")) InitGtxds(); },
+            () => { using (StartupTrace.Phase("GameFileCache.InitManifestDicts")) InitManifestDicts(); },
+            () =>
+            {
+                using (StartupTrace.Phase("GameFileCache.InitMapDicts")) InitMapDicts();
+                using (StartupTrace.Phase("GameFileCache.InitMapCaches")) InitMapCaches();
+            },
+            () => { using (StartupTrace.Phase("GameFileCache.InitStringDicts")) InitStringDicts(); });
 
-        UpdateStatus("Loading manifests...");
-        InitManifestDicts();
+    }
 
-        UpdateStatus("Loading global texture list...");
-        InitGtxds();
-
-        UpdateStatus("Loading cache...");
-        InitMapCaches();
-
-        UpdateStatus("Loading archetypes...");
-        InitArchetypeDicts();
-
-        UpdateStatus("Loading strings...");
-        InitStringDicts();
-
-        UpdateStatus("Loading vehicles...");
-        InitVehicles();
-
-        UpdateStatus("Loading peds...");
-        InitPeds();
-
-        UpdateStatus("Loading audio...");
-        InitAudio();
-
+    /// <summary>Runs the actions in parallel and rethrows the first failure as itself rather than as an AggregateException.</summary>
+    private static void RunInParallel(params Action[] actions)
+    {
+        try
+        {
+            Parallel.Invoke(actions);
+        }
+        catch (AggregateException ex)
+        {
+            ExceptionDispatchInfo.Throw(ex.InnerExceptions[0]);
+        }
     }
 
     private void InitDlcList()

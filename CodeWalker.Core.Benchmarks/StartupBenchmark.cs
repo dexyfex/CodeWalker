@@ -26,15 +26,8 @@ public static class StartupBenchmark
         ["Building global dictionaries..."] = "Global dictionaries",
         ["Building DLC List..."] = "DLC list",
         ["Building active RPF dictionary..."] = "Active RPF dictionary",
-        ["Building map dictionaries..."] = "Map dictionaries",
-        ["Loading manifests..."] = "Manifests",
-        ["Loading global texture list..."] = "Global texture list",
-        ["Loading cache..."] = "Map cache",
-        ["Loading archetypes..."] = "Archetypes",
-        ["Loading strings..."] = "Strings",
-        ["Loading vehicles..."] = "Vehicles",
-        ["Loading peds..."] = "Peds",
-        ["Loading audio..."] = "Audio",
+        // map dictionaries, manifests, texture list, map cache, archetypes, strings, vehicles, peds and audio, in parallel
+        ["Loading game data..."] = "Game data",
     };
 
     /// <summary>Runs startup once in this process and returns the per-stage timings.</summary>
