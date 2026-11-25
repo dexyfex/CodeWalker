@@ -1223,7 +1223,7 @@ public enum BoundsType : byte
         Vertices = Xml.GetChildRawVector3ArrayNullable(node, "Vertices");
         VertexColours = XmlYbn.GetChildRawBoundMaterialColourArray(node, "VertexColours");
 
-        var pnode = node.SelectSingleNode("Polygons");
+        var pnode = node.SelectSingleNodeFast("Polygons");
         if (pnode != null)
         {
             var inodes = pnode.ChildNodes;
@@ -3081,10 +3081,10 @@ public enum BoundsType : byte
     {
         base.ReadXml(node);
 
-        var cnode = node.SelectSingleNode("Children");
+        var cnode = node.SelectSingleNodeFast("Children");
         if (cnode != null)
         {
-            var cnodes = cnode.SelectNodes("Item");
+            var cnodes = cnode.SelectNodesFast("Item");
             if (cnodes?.Count > 0)
             {
                 var blist = new List<Bounds>();

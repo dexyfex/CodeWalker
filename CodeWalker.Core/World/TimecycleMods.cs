@@ -58,7 +58,7 @@ public sealed class TimecycleMods
 
         float version = Xml.GetFloatAttribute(root, "version");
 
-        var modnodes = root.SelectNodes("modifier");
+        var modnodes = root.SelectNodesFast("modifier");
         foreach (XmlNode modnode in modnodes)
         {
             if (!(modnode is XmlElement)) continue; 

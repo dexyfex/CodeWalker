@@ -88,7 +88,7 @@ namespace CodeWalker.GameFiles;
         var expressions = new List<Expression>();
         var expressionhashes = new List<MetaHash>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)
@@ -546,10 +546,10 @@ namespace CodeWalker.GameFiles;
         Depth = (ushort)Xml.GetChildUIntAttribute(node, "Depth", "value");
 
         var items = new List<ExpressionInstrBase>();
-        var instnode = node.SelectSingleNode("Instructions");
+        var instnode = node.SelectSingleNodeFast("Instructions");
         if (instnode != null)
         {
-            var inodes = instnode.SelectNodes("Item");
+            var inodes = instnode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 foreach (XmlNode inode in inodes)
@@ -904,11 +904,11 @@ public enum ExpressionInstrType : byte
             info.ComponentOffset = (ushort)(Xml.GetChildUIntAttribute(node, "ComponentIndex", "value") * 4);
             Info = info;
             X = new SourceComponent();
-            X.ReadXml(node.SelectSingleNode("X"));
+            X.ReadXml(node.SelectSingleNodeFast("X"));
             Y = new SourceComponent();
-            Y.ReadXml(node.SelectSingleNode("Y"));
+            Y.ReadXml(node.SelectSingleNodeFast("Y"));
             Z = new SourceComponent();
-            Z.ReadXml(node.SelectSingleNode("Z"));
+            Z.ReadXml(node.SelectSingleNodeFast("Z"));
         }
 
         public void UpdateValues(uint numSourceWeights, int index, Vector4[] values)

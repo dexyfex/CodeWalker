@@ -93,7 +93,7 @@ public sealed class TextureDictionary : ResourceFileBase
     {
         var textures = new List<Texture>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)

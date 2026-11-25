@@ -59,7 +59,7 @@ namespace CodeWalker.Project
 
 
 
-            var placements = root.SelectNodes("Placement");
+            var placements = root.SelectNodesFast("Placement");
 
             foreach (XmlNode node in placements)
             {

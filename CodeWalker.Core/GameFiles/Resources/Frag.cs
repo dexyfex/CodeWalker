@@ -463,15 +463,15 @@ namespace CodeWalker.GameFiles;
         UnbrokenElasticity = Xml.GetChildFloatAttribute(node, "UnknownCC", "value");
         GravityFactor = Xml.GetChildFloatAttribute(node, "GravityFactor", "value");
         BuoyancyFactor = Xml.GetChildFloatAttribute(node, "BuoyancyFactor", "value");
-        var dnode = node.SelectSingleNode("Drawable");
+        var dnode = node.SelectSingleNodeFast("Drawable");
         if (dnode != null)
         {
             Drawable = FragDrawable.ReadXmlNode(dnode, ddsfolder);
         }
-        var danode = node.SelectSingleNode("DrawableArray");
+        var danode = node.SelectSingleNodeFast("DrawableArray");
         if (danode != null)
         {
-            var dnodes = danode.SelectNodes("Item");
+            var dnodes = danode.SelectNodesFast("Item");
             var dlist = new List<FragDrawable>(dnodes.Count);
             var nlist = new List<string_r>(dnodes.Count);
             foreach (XmlNode dn in dnodes)
@@ -485,19 +485,19 @@ namespace CodeWalker.GameFiles;
             DrawableArrayNames = new ResourcePointerArray64<string_r>();
             DrawableArrayNames.DataItems = nlist.ToArray();
         }
-        var btnode = node.SelectSingleNode("BoneTransforms");
+        var btnode = node.SelectSingleNodeFast("BoneTransforms");
         if (btnode != null)
         {
             BoneTransforms = new FragBoneTransforms();
             BoneTransforms.ReadXml(btnode);
         }
-        var pnode = node.SelectSingleNode("Physics");
+        var pnode = node.SelectSingleNodeFast("Physics");
         if (pnode != null)
         {
             PhysicsLODGroup = new FragPhysicsLODGroup();
             PhysicsLODGroup.ReadXml(pnode, ddsfolder);
         }
-        var vgnode = node.SelectSingleNode("VehicleGlassWindows");
+        var vgnode = node.SelectSingleNodeFast("VehicleGlassWindows");
         if (vgnode != null)
         {
             VehicleGlassWindows = new FragVehicleGlassWindows();
@@ -516,10 +516,10 @@ namespace CodeWalker.GameFiles;
             LightAttributes.data_items = new LightAttributes[0];
         }
         Cloths = new ResourcePointerList64<EnvironmentCloth>();
-        var cnode = node.SelectSingleNode("Cloths");
+        var cnode = node.SelectSingleNodeFast("Cloths");
         if (cnode != null)
         {
-            var inodes = cnode.SelectNodes("Item");
+            var inodes = cnode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var vlist = new List<EnvironmentCloth>(inodes.Count);
@@ -936,13 +936,13 @@ namespace CodeWalker.GameFiles;
         Name = Xml.GetChildInnerText(node, "Name"); if (string.IsNullOrEmpty(Name)) Name = null;
         FragMatrix = new Matrix4F_s(Xml.GetChildRawFloatArray(node, "Matrix"));
 
-        var msnode = node.SelectSingleNode("Matrices");
+        var msnode = node.SelectSingleNodeFast("Matrices");
         if (msnode != null)
         {
             var cap = Xml.GetIntAttribute(msnode, "capacity");
             var mats = new List<Matrix4F_s>(cap);
             var matinds = new List<ulong>(cap);
-            var inodes = msnode.SelectNodes("Item");
+            var inodes = msnode.SelectNodesFast("Item");
             foreach (XmlNode inode in inodes)
             {
                 var id = Xml.GetULongAttribute(inode, "id");
@@ -962,7 +962,7 @@ namespace CodeWalker.GameFiles;
 
         base.ReadXml(node, ddsfolder);
 
-        var bnode = node.SelectSingleNode("Bounds");
+        var bnode = node.SelectSingleNodeFast("Bounds");
         if (bnode != null)
         {
             Bound = Bounds.ReadXmlNode(bnode, this);
@@ -1086,7 +1086,7 @@ namespace CodeWalker.GameFiles;
     public void ReadXml(XmlNode node)
     {
         Unknown_12h = (ushort)Xml.GetUIntAttribute(node, "unk");
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             var mats = new List<Matrix3_s>();
@@ -1249,7 +1249,7 @@ namespace CodeWalker.GameFiles;
         UnkFloat19 = Xml.GetChildFloatAttribute(node, "UnkFloat19", "value");
         Tangent = Xml.GetChildVector3Attributes(node, "Tangent");
         VertexDeclaration = new VertexDeclaration();
-        VertexDeclaration.ReadXml(node.SelectSingleNode("Layout"));
+        VertexDeclaration.ReadXml(node.SelectSingleNodeFast("Layout"));
     }
 
     private VertexDeclaration CreateVertexDeclaration()
@@ -1521,7 +1521,7 @@ namespace CodeWalker.GameFiles;
             UnkFloat17 = Xml.GetChildFloatAttribute(node, "UnkFloat17", "value");
             UnkFloat18 = Xml.GetChildFloatAttribute(node, "UnkFloat18", "value");
             CracksTextureTiling = Xml.GetChildFloatAttribute(node, "CracksTextureTiling", "value");
-            var smnode = node.SelectSingleNode("ShatterMap");
+            var smnode = node.SelectSingleNodeFast("ShatterMap");
             if (smnode != null)
             {
                 var smlist = new List<WindowShatterMapRow>();
@@ -1925,7 +1925,7 @@ namespace CodeWalker.GameFiles;
     }
     public void ReadXml(XmlNode node)
     {
-        var inodes = node.SelectNodes("Window");
+        var inodes = node.SelectNodesFast("Window");
         var ilist = new List<Window>();
         if (inodes != null)
         {
@@ -2073,19 +2073,19 @@ namespace CodeWalker.GameFiles;
     }
     public void ReadXml(XmlNode node, string ddsfolder)
     {
-        var l1node = node.SelectSingleNode("LOD1");
+        var l1node = node.SelectSingleNodeFast("LOD1");
         if (l1node != null)
         {
             PhysicsLOD1 = new FragPhysicsLOD();
             PhysicsLOD1.ReadXml(l1node, ddsfolder);
         }
-        var l2node = node.SelectSingleNode("LOD2");
+        var l2node = node.SelectSingleNodeFast("LOD2");
         if (l2node != null)
         {
             PhysicsLOD2 = new FragPhysicsLOD();
             PhysicsLOD2.ReadXml(l2node, ddsfolder);
         }
-        var l3node = node.SelectSingleNode("LOD3");
+        var l3node = node.SelectSingleNodeFast("LOD3");
         if (l3node != null)
         {
             PhysicsLOD3 = new FragPhysicsLOD();
@@ -2531,27 +2531,27 @@ namespace CodeWalker.GameFiles;
         DampingAngularC = Xml.GetChildVector3Attributes(node, "DampingAngularC");
         DampingAngularV = Xml.GetChildVector3Attributes(node, "DampingAngularV");
         DampingAngularV2 = Xml.GetChildVector3Attributes(node, "DampingAngularV2");
-        var a1node = node.SelectSingleNode("Archetype");
+        var a1node = node.SelectSingleNodeFast("Archetype");
         if (a1node != null)
         {
             Archetype1 = new FragPhysArchetype();
             Archetype1.Owner = this;
             Archetype1.ReadXml(a1node);
         }
-        var a2node = node.SelectSingleNode("Archetype2");
+        var a2node = node.SelectSingleNodeFast("Archetype2");
         if (a2node != null)
         {
             Archetype2 = new FragPhysArchetype();
             Archetype2.Owner = this;
             Archetype2.ReadXml(a2node);
         }
-        var abnode = node.SelectSingleNode("ArticulatedBody");
+        var abnode = node.SelectSingleNodeFast("ArticulatedBody");
         if (abnode != null)
         {
             ArticulatedBodyType = new FragPhysArticulatedBodyType();
             ArticulatedBodyType.ReadXml(abnode);
         }
-        var tnode = node.SelectSingleNode("Transforms");
+        var tnode = node.SelectSingleNodeFast("Transforms");
         if (tnode != null)
         {
             FragTransforms = new FragPhysTransforms();
@@ -2563,11 +2563,11 @@ namespace CodeWalker.GameFiles;
             Groups = new ResourcePointerArray64<FragPhysTypeGroup>();
             Groups.DataItems = grps;
         }
-        var chnode = node.SelectSingleNode("Children");
+        var chnode = node.SelectSingleNodeFast("Children");
         if (chnode != null)
         {
             var clist = new List<FragPhysTypeChild>();
-            var cnodes = chnode.SelectNodes("Item");
+            var cnodes = chnode.SelectNodesFast("Item");
             if ((cnodes?.Count ?? 0) > 0)
             {
                 foreach (XmlNode cnode in cnodes)
@@ -2587,7 +2587,7 @@ namespace CodeWalker.GameFiles;
             Children = new ResourcePointerArray64<FragPhysTypeChild>();
             Children.DataItems = clist.ToArray();
         }
-        //var bnode = node.SelectSingleNode("Bounds");
+        //var bnode = node.SelectSingleNodeFast("Bounds");
         //if (bnode != null)
         //{
         //    Bound = Bounds.ReadXmlNode(bnode, this);
@@ -2893,11 +2893,11 @@ namespace CodeWalker.GameFiles;
         ItemIndices = ((ii?.Length ?? 0) == 22) ? ii : new uint[22];
         ItemFlags = ((fi?.Length ?? 0) == 22) ? fi : new byte[22];
         UnknownVectors = ((uv?.Length ?? 0) > 0) ? uv : null;
-        var jsnode = node.SelectSingleNode("Joints");
+        var jsnode = node.SelectSingleNodeFast("Joints");
         if (jsnode != null)
         {
             var jlist = new List<FragPhysJointType>();
-            var jnodes = jsnode.SelectNodes("Item");
+            var jnodes = jsnode.SelectNodesFast("Item");
             foreach (XmlNode jnode in jnodes)
             {
                 var type = Xml.GetEnumValue<FragJointType>(Xml.GetStringAttribute(jnode, "type"));
@@ -3301,7 +3301,7 @@ public enum FragJointType : byte
     {
         var mats = new List<Matrix4x4>();
         var matinds = new List<ulong>();
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         foreach (XmlNode inode in inodes)
         {
             var mat = Xml.GetMatrix(inode);
@@ -3561,7 +3561,7 @@ public enum FragJointType : byte
         Unknown_54h = Xml.GetChildFloatAttribute(node, "Unknown54", "value");
         InertiaTensor = Xml.GetChildVector3Attributes(node, "InertiaTensor");
         InertiaTensorInv = Xml.GetChildVector3Attributes(node, "InertiaTensorInv");
-        var bnode = node.SelectSingleNode("Bounds");
+        var bnode = node.SelectSingleNodeFast("Bounds");
         if (bnode != null)
         {
             Bound = Bounds.ReadXmlNode(bnode, this);
@@ -3836,18 +3836,18 @@ public enum FragJointType : byte
         UnkFloatFromParent = Xml.GetChildFloatAttribute(node, "UnkFloat", "value");
         UnkVecFromParent = Xml.GetChildVector4Attributes(node, "UnkVec");
         InertiaTensorFromParent = Xml.GetChildVector4Attributes(node, "InertiaTensor");
-        var esnode = node.SelectSingleNode("EventSet");
+        var esnode = node.SelectSingleNodeFast("EventSet");
         if (esnode != null)
         {
             EvtSet = new FragPhysEvtSet();
             //EvtSet.ReadXml(esnode);//nothing to read...
         }
-        var dnode = node.SelectSingleNode("Drawable");
+        var dnode = node.SelectSingleNodeFast("Drawable");
         if (dnode != null)
         {
             Drawable1 = FragDrawable.ReadXmlNode(dnode, ddsfolder);
         }
-        var dnode2 = node.SelectSingleNode("Drawable2");
+        var dnode2 = node.SelectSingleNodeFast("Drawable2");
         if (dnode2 != null)
         {
             Drawable2 = FragDrawable.ReadXmlNode(dnode2, ddsfolder);

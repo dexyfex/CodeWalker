@@ -45,7 +45,7 @@ public sealed class VehiclesFile : GameFile, PackedFile
             xmldoc.Load(xml);
 
 
-            ResidentTxd = Xml.GetChildInnerText(xmldoc.SelectSingleNode("CVehicleModelInfo__InitDataList"), "residentTxd");
+            ResidentTxd = Xml.GetChildInnerText(xmldoc.SelectSingleNodeFast("CVehicleModelInfo__InitDataList"), "residentTxd");
 
             LoadInitDatas(xmldoc);
 
@@ -58,7 +58,7 @@ public sealed class VehiclesFile : GameFile, PackedFile
 
     private void LoadInitDatas(XmlDocument xmldoc)
     {
-        XmlNodeList items = xmldoc.SelectNodes("CVehicleModelInfo__InitDataList/InitDatas/Item | CVehicleModelInfo__InitDataList/InitDatas/item");
+        XmlNodeList items = xmldoc.SelectNodesFast("CVehicleModelInfo__InitDataList/InitDatas/Item | CVehicleModelInfo__InitDataList/InitDatas/item");
 
         InitDatas = new List<VehicleInitData>(items.Count);
         for (int i = 0; i < items.Count; i++)
@@ -72,7 +72,7 @@ public sealed class VehiclesFile : GameFile, PackedFile
 
     private void LoadTxdRelationships(XmlDocument xmldoc)
     {
-        XmlNodeList items = xmldoc.SelectNodes("CVehicleModelInfo__InitDataList/txdRelationships/Item | CVehicleModelInfo__InitDataList/txdRelationships/item");
+        XmlNodeList items = xmldoc.SelectNodesFast("CVehicleModelInfo__InitDataList/txdRelationships/Item | CVehicleModelInfo__InitDataList/txdRelationships/item");
 
         TxdRelationships = new Dictionary<string, string>(items.Count);
         for (int i = 0; i < items.Count; i++)
@@ -263,10 +263,10 @@ public sealed class VehicleInitData
         wheelType = Xml.GetChildInnerText(node, "wheelType");
         trailers = GetStringItemArray(node, "trailers");
         additionalTrailers = GetStringItemArray(node, "additionalTrailers");
-        var dnode = node.SelectSingleNode("drivers");
+        var dnode = node.SelectSingleNodeFast("drivers");
         if (dnode != null)
         {
-            var items = dnode.SelectNodes("Item");
+            var items = dnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 drivers = new VehicleDriver[items.Count];
@@ -291,7 +291,7 @@ public sealed class VehicleInitData
         NmBraceOverrideSet = Xml.GetChildInnerText(node, "NmBraceOverrideSet");
         buoyancySphereOffset = Xml.GetChildVector3Attributes(node, "buoyancySphereOffset");
         buoyancySphereSizeScale = Xml.GetChildFloatAttribute(node, "buoyancySphereSizeScale", "value");
-        var tnode = node.SelectSingleNode("pOverrideRagdollThreshold");
+        var tnode = node.SelectSingleNodeFast("pOverrideRagdollThreshold");
         if (tnode != null)
         {
             var ttype = tnode.Attributes["type"]?.Value;
@@ -313,10 +313,10 @@ public sealed class VehicleInitData
 
     private string[] GetStringItemArray(XmlNode node, string childName)
     {
-        var cnode = node.SelectSingleNode(childName);
+        var cnode = node.SelectSingleNodeFast(childName);
         if (cnode == null) return null;
         var items = cnode
-            .SelectNodes("Item")
+            .SelectNodesFast("Item")
             .OfType<XmlNode>()
             .Select(p => p.InnerText)
             .Where(p => !string.IsNullOrEmpty(p))

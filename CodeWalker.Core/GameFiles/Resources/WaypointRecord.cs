@@ -75,7 +75,7 @@ public sealed class WaypointRecordList : ResourceFileBase
     {
         var entries = new List<WaypointRecordEntry>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)

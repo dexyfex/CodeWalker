@@ -1978,10 +1978,10 @@ public enum MrfInfluenceOverride
         ChildrenFlags = null;
         ChildrenOffsets = null;
         ChildrenCount = 0;
-        var statesNode = node.SelectSingleNode("Children");
+        var statesNode = node.SelectSingleNodeFast("Children");
         if (statesNode != null)
         {
-            var inodes = statesNode.SelectNodes("Item");
+            var inodes = statesNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 ChildrenCount = (uint)inodes.Count;
@@ -2398,10 +2398,10 @@ public enum MrfWeightModifierType
         UnkFlag19 = Xml.GetChildBoolAttribute(node, "UnkFlag19");
 
         Conditions = null;
-        var conditionsNode = node.SelectSingleNode("Conditions");
+        var conditionsNode = node.SelectSingleNodeFast("Conditions");
         if (conditionsNode != null)
         {
-            var inodes = conditionsNode.SelectNodes("Item");
+            var inodes = conditionsNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 Conditions = new MrfCondition[inodes.Count];
@@ -3441,10 +3441,10 @@ public enum MrfOperatorType : uint
         NodeParameterId = (ushort)Xml.GetChildUIntAttribute(node, "NodeParameterId");
         NodeParameterExtraArg = (ushort)Xml.GetChildUIntAttribute(node, "NodeParameterExtraArg");
         Operators = null;
-        var operatorsNode = node.SelectSingleNode("Operators");
+        var operatorsNode = node.SelectSingleNodeFast("Operators");
         if (operatorsNode != null)
         {
-            var inodes = operatorsNode.SelectNodes("Item");
+            var inodes = operatorsNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 Operators = new MrfStateOperator[inodes.Count];
@@ -3537,10 +3537,10 @@ public enum MrfOperatorType : uint
         base.ReadXml(node);
 
         States = null;
-        var statesNode = node.SelectSingleNode("States");
+        var statesNode = node.SelectSingleNodeFast("States");
         if (statesNode != null)
         {
-            var inodes = statesNode.SelectNodes("Item");
+            var inodes = statesNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 States = new MrfStateRef[inodes.Count];
@@ -3654,10 +3654,10 @@ public enum MrfOperatorType : uint
         base.ReadXml(node);
 
         States = null;
-        var statesNode = node.SelectSingleNode("States");
+        var statesNode = node.SelectSingleNodeFast("States");
         if (statesNode != null)
         {
-            var inodes = statesNode.SelectNodes("Item");
+            var inodes = statesNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 States = new MrfStateRef[inodes.Count];
@@ -4473,10 +4473,10 @@ public enum MrfClipContainerType : uint
         Variables = null;
         VariableFlags = 0;
         VariableCount = 0;
-        var variablesNode = node.SelectSingleNode("Variables");
+        var variablesNode = node.SelectSingleNodeFast("Variables");
         if (variablesNode != null)
         {
-            var inodes = variablesNode.SelectNodes("Item");
+            var inodes = variablesNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 VariableCount = (uint)inodes.Count;
@@ -5472,7 +5472,7 @@ public sealed class XmlMrf
 
     public static MrfNode ReadChildNode(XmlNode node, string name)
     {
-        return ReadNode(node.SelectSingleNode(name));
+        return ReadNode(node.SelectSingleNodeFast(name));
     }
     public static MrfNode ReadNode(XmlNode node)
     {
@@ -5487,7 +5487,7 @@ public sealed class XmlMrf
     }
     public static MetaHash ReadChildNodeRef(XmlNode node, string name)
     {
-        return ReadNodeRef(node.SelectSingleNode(name));
+        return ReadNodeRef(node.SelectSingleNodeFast(name));
     }
     public static MetaHash ReadNodeRef(XmlNode node)
     {
@@ -5523,7 +5523,7 @@ public sealed class XmlMrf
         var value = 0.0f;
         var parameter = default(MetaHash);
 
-        var childNode = node.SelectSingleNode(name);
+        var childNode = node.SelectSingleNodeFast(name);
         if (childNode?.Attributes["value"] != null)
         {
             type = MrfValueType.Literal;
@@ -5544,7 +5544,7 @@ public sealed class XmlMrf
         var value = false;
         var parameter = default(MetaHash);
 
-        var childNode = node.SelectSingleNode(name);
+        var childNode = node.SelectSingleNodeFast(name);
         if (childNode?.Attributes["value"] != null)
         {
             type = MrfValueType.Literal;
@@ -5566,9 +5566,9 @@ public sealed class XmlMrf
         var assetName = default(MetaHash);
         var parameter = default(MetaHash);
 
-        var childNode = node.SelectSingleNode(name);
-        var dictionaryNode = childNode?.SelectSingleNode("DictionaryName");
-        var nameNode = childNode?.SelectSingleNode("Name");
+        var childNode = node.SelectSingleNodeFast(name);
+        var dictionaryNode = childNode?.SelectSingleNodeFast("DictionaryName");
+        var nameNode = childNode?.SelectSingleNodeFast("Name");
         if (dictionaryNode != null && nameNode != null)
         {
             type = MrfValueType.Literal;
@@ -5592,10 +5592,10 @@ public sealed class XmlMrf
         var assetName = default(MetaHash);
         var parameter = default(MetaHash);
 
-        var childNode = node.SelectSingleNode(name);
-        var containerTypeNode = childNode?.SelectSingleNode("ContainerType");
-        var containerNode = childNode?.SelectSingleNode("ContainerName");
-        var nameNode = childNode?.SelectSingleNode("Name");
+        var childNode = node.SelectSingleNodeFast(name);
+        var containerTypeNode = childNode?.SelectSingleNodeFast("ContainerType");
+        var containerNode = childNode?.SelectSingleNodeFast("ContainerName");
+        var nameNode = childNode?.SelectSingleNodeFast("Name");
         if (containerTypeNode != null && containerNode != null && nameNode != null)
         {
             type = MrfValueType.Literal;

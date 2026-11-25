@@ -83,10 +83,10 @@ namespace CodeWalker.GameFiles;
     public CVehicleModColours(XmlNode node)
     {
         XmlNode cnode;
-        cnode = node.SelectSingleNode("metallic");
+        cnode = node.SelectSingleNodeFast("metallic");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 metallic = new CVehicleModColor[items.Count];
@@ -96,10 +96,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("classic");
+        cnode = node.SelectSingleNodeFast("classic");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 classic = new CVehicleModColor[items.Count];
@@ -109,10 +109,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("matte");
+        cnode = node.SelectSingleNodeFast("matte");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 matte = new CVehicleModColor[items.Count];
@@ -122,10 +122,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("metals");
+        cnode = node.SelectSingleNodeFast("metals");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 metals = new CVehicleModColor[items.Count];
@@ -135,10 +135,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("chrome");
+        cnode = node.SelectSingleNodeFast("chrome");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 chrome = new CVehicleModColor[items.Count];
@@ -148,7 +148,7 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("pearlescent");
+        cnode = node.SelectSingleNodeFast("pearlescent");
         if (cnode != null)
         {
             pearlescent = new CVehicleModPearlescentColors(cnode);
@@ -181,10 +181,10 @@ namespace CodeWalker.GameFiles;
     public CVehicleModPearlescentColors(XmlNode node)
     {
         XmlNode cnode;
-        cnode = node.SelectSingleNode("baseCols");
+        cnode = node.SelectSingleNodeFast("baseCols");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 baseCols = new CVehicleModColor[items.Count];
@@ -194,10 +194,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("specCols");
+        cnode = node.SelectSingleNodeFast("specCols");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 specCols = new CVehicleModColor[items.Count];

@@ -160,30 +160,30 @@ namespace CodeWalker.GameFiles;
     public void ReadXml(XmlNode node, string ddsfolder)
     {
         Name = (string_r)Xml.GetChildInnerText(node, "Name");
-        var efnode = node.SelectSingleNode("EffectRuleDictionary");
+        var efnode = node.SelectSingleNodeFast("EffectRuleDictionary");
         if (efnode != null)
         {
             EffectRuleDictionary = new ParticleEffectRuleDictionary();
             EffectRuleDictionary.ReadXml(efnode);
         }
-        var emnode = node.SelectSingleNode("EmitterRuleDictionary");
+        var emnode = node.SelectSingleNodeFast("EmitterRuleDictionary");
         if (emnode != null)
         {
             EmitterRuleDictionary = new ParticleEmitterRuleDictionary();
             EmitterRuleDictionary.ReadXml(emnode);
         }
-        var ptnode = node.SelectSingleNode("ParticleRuleDictionary");
+        var ptnode = node.SelectSingleNodeFast("ParticleRuleDictionary");
         if (ptnode != null)
         {
             ParticleRuleDictionary = new ParticleRuleDictionary();
             ParticleRuleDictionary.ReadXml(ptnode, ddsfolder);
         }
-        var dnode = node.SelectSingleNode("DrawableDictionary");
+        var dnode = node.SelectSingleNodeFast("DrawableDictionary");
         if (dnode != null)
         {
             DrawableDictionary = DrawablePtfxDictionary.ReadXmlNode(dnode, ddsfolder);
         }
-        var tnode = node.SelectSingleNode("TextureDictionary");
+        var tnode = node.SelectSingleNodeFast("TextureDictionary");
         if (tnode != null)
         {
             TextureDictionary = TextureDictionary.ReadXmlNode(tnode, ddsfolder);
@@ -432,7 +432,7 @@ namespace CodeWalker.GameFiles;
         var rules = new List<ParticleRule>();
         var hashes = new List<MetaHash>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)
@@ -530,7 +530,7 @@ namespace CodeWalker.GameFiles;
         var rules = new List<ParticleEffectRule>();
         var hashes = new List<MetaHash>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)
@@ -631,7 +631,7 @@ namespace CodeWalker.GameFiles;
         var rules = new List<ParticleEmitterRule>();
         var hashes = new List<MetaHash>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)
@@ -1027,17 +1027,17 @@ namespace CodeWalker.GameFiles;
         Flags = (byte)Xml.GetChildUIntAttribute(node, "Flags");
         RuntimeFlags = (byte)Xml.GetChildUIntAttribute(node, "RuntimeFlags");
         EffectSpawnerAtRatio = new ParticleEffectSpawner();
-        EffectSpawnerAtRatio.ReadXml(node.SelectSingleNode("EffectSpawnerAtRatio"));
+        EffectSpawnerAtRatio.ReadXml(node.SelectSingleNodeFast("EffectSpawnerAtRatio"));
         EffectSpawnerOnCollision = new ParticleEffectSpawner();
-        EffectSpawnerOnCollision.ReadXml(node.SelectSingleNode("EffectSpawnerOnCollision"));
+        EffectSpawnerOnCollision.ReadXml(node.SelectSingleNodeFast("EffectSpawnerOnCollision"));
 
 
 
-        var bnode = node.SelectSingleNode("AllBehaviours");
+        var bnode = node.SelectSingleNodeFast("AllBehaviours");
         var blist = new List<ParticleBehaviour>();
         if (bnode != null)
         {
-            var inodes = bnode.SelectNodes("Item");
+            var inodes = bnode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 foreach (XmlNode inode in inodes)
@@ -1059,10 +1059,10 @@ namespace CodeWalker.GameFiles;
         ResourcePointerList64<ParticleShaderVar> readShaderVars(string name)
         {
             var sha = new ResourcePointerList64<ParticleShaderVar>();
-            var snode = node.SelectSingleNode(name);
+            var snode = node.SelectSingleNodeFast(name);
             if (snode != null)
             {
-                var inodes = snode.SelectNodes("Item");
+                var inodes = snode.SelectNodesFast("Item");
                 if (inodes?.Count > 0)
                 {
                     var slist = new List<ParticleShaderVar>();
@@ -1920,7 +1920,7 @@ namespace CodeWalker.GameFiles;
         KeyframePropsCount = 5;//this should always be 5.......
         KeyframePropsCapacity = 16;//should always be 16...
 
-        var udnode = node.SelectSingleNode("EvolutionList");
+        var udnode = node.SelectSingleNodeFast("EvolutionList");
         if (udnode != null)
         {
             EvolutionList = new ParticleEvolutionList();
@@ -2102,7 +2102,7 @@ namespace CodeWalker.GameFiles;
         ZoomScalarMax = Xml.GetChildFloatAttribute(node, "ZoomScalarMax");
         ColourTintMin = Xml.GetChildUIntAttribute(node, "ColourTintMin");
         ColourTintMax = Xml.GetChildUIntAttribute(node, "ColourTintMax");
-        var udnode = node.SelectSingleNode("EvolutionList");
+        var udnode = node.SelectSingleNodeFast("EvolutionList");
         if (udnode != null)
         {
             EvolutionList = new ParticleEvolutionList();
@@ -2184,10 +2184,10 @@ namespace CodeWalker.GameFiles;
     public void ReadXml(XmlNode node)
     {
         Evolutions = new ResourceSimpleList64<ParticleEvolutions>();
-        var unode = node.SelectSingleNode("Evolutions");
+        var unode = node.SelectSingleNodeFast("Evolutions");
         if (unode != null)
         {
-            var inodes = unode.SelectNodes("Item");
+            var inodes = unode.SelectNodesFast("Item");
             var ilist = new List<ParticleEvolutions>();
             foreach (XmlNode inode in inodes)
             {
@@ -2601,9 +2601,9 @@ namespace CodeWalker.GameFiles;
         NameHash = JenkHash.GenHash(Name?.Value ?? "");
         RefCount = Xml.GetChildUIntAttribute(node, "RefCount");
         IsOneShot = (byte)Xml.GetChildUIntAttribute(node, "IsOneShot");
-        CreationDomainObj = ParticleDomain.ReadXmlNode(node.SelectSingleNode("CreationDomainObj")); if (CreationDomainObj != null) CreationDomainObj.Index = 0;
-        TargetDomainObj = ParticleDomain.ReadXmlNode(node.SelectSingleNode("TargetDomainObj")); if (TargetDomainObj != null) TargetDomainObj.Index = 1;
-        AttractorDomainObj = ParticleDomain.ReadXmlNode(node.SelectSingleNode("AttractorDomainObj")); if (AttractorDomainObj != null) AttractorDomainObj.Index = 2;
+        CreationDomainObj = ParticleDomain.ReadXmlNode(node.SelectSingleNodeFast("CreationDomainObj")); if (CreationDomainObj != null) CreationDomainObj.Index = 0;
+        TargetDomainObj = ParticleDomain.ReadXmlNode(node.SelectSingleNodeFast("TargetDomainObj")); if (TargetDomainObj != null) TargetDomainObj.Index = 1;
+        AttractorDomainObj = ParticleDomain.ReadXmlNode(node.SelectSingleNodeFast("AttractorDomainObj")); if (AttractorDomainObj != null) AttractorDomainObj.Index = 2;
 
         var kflist = XmlMeta.ReadItemArray<ParticleKeyframeProp>(node, "KeyframeProps")?.ToList() ?? new List<ParticleKeyframeProp>();
         KeyframeProps = new ParticleKeyframeProp[10];
@@ -3091,28 +3091,28 @@ public enum ParticleDomainType : byte
         FileVersion = Xml.GetChildFloatAttribute(node, "FileVersion");
 
         PositionKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("PositionKFP");
+        var pnode0 = node.SelectSingleNodeFast("PositionKFP");
         if (pnode0 != null)
         {
             PositionKFP.ReadXml(pnode0);
         }
 
         RotationKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("RotationKFP");
+        var pnode1 = node.SelectSingleNodeFast("RotationKFP");
         if (pnode1 != null)
         {
             RotationKFP.ReadXml(pnode1);
         }
 
         SizeOuterKFP = new ParticleKeyframeProp();
-        var pnode2 = node.SelectSingleNode("SizeOuterKFP");
+        var pnode2 = node.SelectSingleNodeFast("SizeOuterKFP");
         if (pnode2 != null)
         {
             SizeOuterKFP.ReadXml(pnode2);
         }
 
         SizeInnerKFP = new ParticleKeyframeProp();
-        var pnode3 = node.SelectSingleNode("SizeInnerKFP");
+        var pnode3 = node.SelectSingleNodeFast("SizeInnerKFP");
         if (pnode3 != null)
         {
             SizeInnerKFP.ReadXml(pnode3);
@@ -3502,14 +3502,14 @@ public sealed class ParticleBehaviourAcceleration : ParticleBehaviour
         EnableGravity = (byte)Xml.GetChildUIntAttribute(node, "EnableGravity");
 
         XYZMinKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("XYZMinKFP");
+        var pnode0 = node.SelectSingleNodeFast("XYZMinKFP");
         if (pnode0 != null)
         {
             XYZMinKFP.ReadXml(pnode0);
         }
 
         XYZMaxKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("XYZMaxKFP");
+        var pnode1 = node.SelectSingleNodeFast("XYZMaxKFP");
         if (pnode1 != null)
         {
             XYZMaxKFP.ReadXml(pnode1);
@@ -3645,28 +3645,28 @@ public sealed class ParticleBehaviourRotation : ParticleBehaviour
         SpeedFadeThreshold = Xml.GetChildFloatAttribute(node, "SpeedFadeThreshold");
 
         InitialAngleMinKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("InitialAngleMinKFP");
+        var pnode0 = node.SelectSingleNodeFast("InitialAngleMinKFP");
         if (pnode0 != null)
         {
             InitialAngleMinKFP.ReadXml(pnode0);
         }
 
         InitialAngleMaxKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("InitialAngleMaxKFP");
+        var pnode1 = node.SelectSingleNodeFast("InitialAngleMaxKFP");
         if (pnode1 != null)
         {
             InitialAngleMaxKFP.ReadXml(pnode1);
         }
 
         AngleMinKFP = new ParticleKeyframeProp();
-        var pnode2 = node.SelectSingleNode("AngleMinKFP");
+        var pnode2 = node.SelectSingleNodeFast("AngleMinKFP");
         if (pnode2 != null)
         {
             AngleMinKFP.ReadXml(pnode2);
         }
 
         AngleMaxKFP = new ParticleKeyframeProp();
-        var pnode3 = node.SelectSingleNode("AngleMaxKFP");
+        var pnode3 = node.SelectSingleNodeFast("AngleMaxKFP");
         if (pnode3 != null)
         {
             AngleMaxKFP.ReadXml(pnode3);
@@ -3771,28 +3771,28 @@ public sealed class ParticleBehaviourSize : ParticleBehaviour
         IsProportional = (byte)Xml.GetChildUIntAttribute(node, "IsProportional");
 
         WhdMinKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("WhdMinKFP");
+        var pnode0 = node.SelectSingleNodeFast("WhdMinKFP");
         if (pnode0 != null)
         {
             WhdMinKFP.ReadXml(pnode0);
         }
 
         WhdMaxKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("WhdMaxKFP");
+        var pnode1 = node.SelectSingleNodeFast("WhdMaxKFP");
         if (pnode1 != null)
         {
             WhdMaxKFP.ReadXml(pnode1);
         }
 
         TblrScalarKFP = new ParticleKeyframeProp();
-        var pnode2 = node.SelectSingleNode("TblrScalarKFP");
+        var pnode2 = node.SelectSingleNodeFast("TblrScalarKFP");
         if (pnode2 != null)
         {
             TblrScalarKFP.ReadXml(pnode2);
         }
 
         TblrVelScalarKFP = new ParticleKeyframeProp();
-        var pnode3 = node.SelectSingleNode("TblrVelScalarKFP");
+        var pnode3 = node.SelectSingleNodeFast("TblrVelScalarKFP");
         if (pnode3 != null)
         {
             TblrVelScalarKFP.ReadXml(pnode3);
@@ -3885,14 +3885,14 @@ public sealed class ParticleBehaviourDampening : ParticleBehaviour
         EnableAirResistance = (byte)Xml.GetChildIntAttribute(node, "EnableAirResistance");
 
         XYZMinKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("XYZMinKFP");
+        var pnode0 = node.SelectSingleNodeFast("XYZMinKFP");
         if (pnode0 != null)
         {
             XYZMinKFP.ReadXml(pnode0);
         }
 
         XYZMaxKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("XYZMaxKFP");
+        var pnode1 = node.SelectSingleNodeFast("XYZMaxKFP");
         if (pnode1 != null)
         {
             XYZMaxKFP.ReadXml(pnode1);
@@ -3959,7 +3959,7 @@ public sealed class ParticleBehaviourMatrixWeight : ParticleBehaviour
         ReferenceSpace = Xml.GetChildIntAttribute(node, "ReferenceSpace");
 
         mtxWeightKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("mtxWeightKFP");
+        var pnode0 = node.SelectSingleNodeFast("mtxWeightKFP");
         if (pnode0 != null)
         {
             mtxWeightKFP.ReadXml(pnode0);
@@ -4061,14 +4061,14 @@ public sealed class ParticleBehaviourCollision : ParticleBehaviour
         OverrideMinRadius = Xml.GetChildFloatAttribute(node, "OverrideMinRadius");
 
         BouncinessKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("BouncinessKFP");
+        var pnode0 = node.SelectSingleNodeFast("BouncinessKFP");
         if (pnode0 != null)
         {
             BouncinessKFP.ReadXml(pnode0);
         }
 
         BounceDirVarKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("BounceDirVarKFP");
+        var pnode1 = node.SelectSingleNodeFast("BounceDirVarKFP");
         if (pnode1 != null)
         {
             BounceDirVarKFP.ReadXml(pnode1);
@@ -4160,7 +4160,7 @@ public sealed class ParticleBehaviourAnimateTexture : ParticleBehaviour
         DoFrameBlending = (byte)Xml.GetChildUIntAttribute(node, "DoFrameBlending");
 
         AnimRateKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("AnimRateKFP");
+        var pnode0 = node.SelectSingleNodeFast("AnimRateKFP");
         if (pnode0 != null)
         {
             AnimRateKFP.ReadXml(pnode0);
@@ -4260,21 +4260,21 @@ public sealed class ParticleBehaviourColour : ParticleBehaviour
         RGBCanTint = (byte)Xml.GetChildUIntAttribute(node, "RGBCanTint");
 
         RGBAMinKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("RGBAMinKFP");
+        var pnode0 = node.SelectSingleNodeFast("RGBAMinKFP");
         if (pnode0 != null)
         {
             RGBAMinKFP.ReadXml(pnode0);
         }
 
         RGBAMaxKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("RGBAMaxKFP");
+        var pnode1 = node.SelectSingleNodeFast("RGBAMaxKFP");
         if (pnode1 != null)
         {
             RGBAMaxKFP.ReadXml(pnode1);
         }
 
         EmissiveIntensityKFP = new ParticleKeyframeProp();
-        var pnode2 = node.SelectSingleNode("EmissiveIntensityKFP");
+        var pnode2 = node.SelectSingleNodeFast("EmissiveIntensityKFP");
         if (pnode2 != null)
         {
             EmissiveIntensityKFP.ReadXml(pnode2);
@@ -4488,7 +4488,7 @@ public sealed class ParticleBehaviourWind : ParticleBehaviour
         LodLodDisturbanceMode = Xml.GetChildIntAttribute(node, "LodLodDisturbanceMode");
         IgnoreMtxWeight = (byte)Xml.GetChildUIntAttribute(node, "IgnoreMtxWeight");
         InfluenceKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("InfluenceKFP");
+        var pnode0 = node.SelectSingleNodeFast("InfluenceKFP");
         if (pnode0 != null)
         {
             InfluenceKFP.ReadXml(pnode0);
@@ -4666,63 +4666,63 @@ public sealed class ParticleBehaviourLight : ParticleBehaviour
         LightType = Xml.GetChildIntAttribute(node, "LightType");
 
         RGBMinKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("RGBMinKFP");
+        var pnode0 = node.SelectSingleNodeFast("RGBMinKFP");
         if (pnode0 != null)
         {
             RGBMinKFP.ReadXml(pnode0);
         }
 
         RGBMaxKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("RGBMaxKFP");
+        var pnode1 = node.SelectSingleNodeFast("RGBMaxKFP");
         if (pnode1 != null)
         {
             RGBMaxKFP.ReadXml(pnode1);
         }
 
         IntensityKFP = new ParticleKeyframeProp();
-        var pnode2 = node.SelectSingleNode("IntensityKFP");
+        var pnode2 = node.SelectSingleNodeFast("IntensityKFP");
         if (pnode2 != null)
         {
             IntensityKFP.ReadXml(pnode2);
         }
 
         RangeKFP = new ParticleKeyframeProp();
-        var pnode3 = node.SelectSingleNode("RangeKFP");
+        var pnode3 = node.SelectSingleNodeFast("RangeKFP");
         if (pnode3 != null)
         {
             RangeKFP.ReadXml(pnode3);
         }
 
         CoronaRGBMinKFP = new ParticleKeyframeProp();
-        var pnode4 = node.SelectSingleNode("CoronaRGBMinKFP");
+        var pnode4 = node.SelectSingleNodeFast("CoronaRGBMinKFP");
         if (pnode4 != null)
         {
             CoronaRGBMinKFP.ReadXml(pnode4);
         }
 
         CoronaRGBMaxKFP = new ParticleKeyframeProp();
-        var pnode5 = node.SelectSingleNode("CoronaRGBMaxKFP");
+        var pnode5 = node.SelectSingleNodeFast("CoronaRGBMaxKFP");
         if (pnode5 != null)
         {
             CoronaRGBMaxKFP.ReadXml(pnode5);
         }
 
         CoronaIntensityKFP = new ParticleKeyframeProp();
-        var pnode6 = node.SelectSingleNode("CoronaIntensityKFP");
+        var pnode6 = node.SelectSingleNodeFast("CoronaIntensityKFP");
         if (pnode6 != null)
         {
             CoronaIntensityKFP.ReadXml(pnode6);
         }
 
         CoronaSizeKFP = new ParticleKeyframeProp();
-        var pnode7 = node.SelectSingleNode("CoronaSizeKFP");
+        var pnode7 = node.SelectSingleNodeFast("CoronaSizeKFP");
         if (pnode7 != null)
         {
             CoronaSizeKFP.ReadXml(pnode7);
         }
 
         CoronaFlareKFP = new ParticleKeyframeProp();
-        var pnode8 = node.SelectSingleNode("CoronaFlareKFP");
+        var pnode8 = node.SelectSingleNodeFast("CoronaFlareKFP");
         if (pnode8 != null)
         {
             CoronaFlareKFP.ReadXml(pnode8);
@@ -4928,14 +4928,14 @@ public sealed class ParticleBehaviourDecal : ParticleBehaviour
         DistanceScale = Xml.GetChildFloatAttribute(node, "DistanceScale");
 
         DimensionsKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("DimensionsKFP");
+        var pnode0 = node.SelectSingleNodeFast("DimensionsKFP");
         if (pnode0 != null)
         {
             DimensionsKFP.ReadXml(pnode0);
         }
 
         AlphaKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("AlphaKFP");
+        var pnode1 = node.SelectSingleNodeFast("AlphaKFP");
         if (pnode1 != null)
         {
             AlphaKFP.ReadXml(pnode1);
@@ -5020,14 +5020,14 @@ public sealed class ParticleBehaviourZCull : ParticleBehaviour
         ReferenceSpace = Xml.GetChildIntAttribute(node, "ReferenceSpace");
 
         HeightKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("HeightKFP");
+        var pnode0 = node.SelectSingleNodeFast("HeightKFP");
         if (pnode0 != null)
         {
             HeightKFP.ReadXml(pnode0);
         }
 
         FadeDistKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("FadeDistKFP");
+        var pnode1 = node.SelectSingleNodeFast("FadeDistKFP");
         if (pnode1 != null)
         {
             FadeDistKFP.ReadXml(pnode1);
@@ -5130,28 +5130,28 @@ public sealed class ParticleBehaviourNoise : ParticleBehaviour
         KeepConstantSpeed = (byte)Xml.GetChildUIntAttribute(node, "KeepConstantSpeed");
 
         PosNoiseMinKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("PosNoiseMinKFP");
+        var pnode0 = node.SelectSingleNodeFast("PosNoiseMinKFP");
         if (pnode0 != null)
         {
             PosNoiseMinKFP.ReadXml(pnode0);
         }
 
         PosNoiseMaxKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("PosNoiseMaxKFP");
+        var pnode1 = node.SelectSingleNodeFast("PosNoiseMaxKFP");
         if (pnode1 != null)
         {
             PosNoiseMaxKFP.ReadXml(pnode1);
         }
 
         VelNoiseMinKFP = new ParticleKeyframeProp();
-        var pnode2 = node.SelectSingleNode("VelNoiseMinKFP");
+        var pnode2 = node.SelectSingleNodeFast("VelNoiseMinKFP");
         if (pnode2 != null)
         {
             VelNoiseMinKFP.ReadXml(pnode2);
         }
 
         VelNoiseMaxKFP = new ParticleKeyframeProp();
-        var pnode3 = node.SelectSingleNode("VelNoiseMaxKFP");
+        var pnode3 = node.SelectSingleNodeFast("VelNoiseMaxKFP");
         if (pnode3 != null)
         {
             VelNoiseMaxKFP.ReadXml(pnode3);
@@ -5212,7 +5212,7 @@ public sealed class ParticleBehaviourAttractor : ParticleBehaviour
         base.ReadXml(node);
 
         StrengthKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("StrengthKFP");
+        var pnode0 = node.SelectSingleNodeFast("StrengthKFP");
         if (pnode0 != null)
         {
             StrengthKFP.ReadXml(pnode0);
@@ -5333,7 +5333,7 @@ public sealed class ParticleBehaviourTrail : ParticleBehaviour
         DisableDraw = (byte)Xml.GetChildUIntAttribute(node, "DisableDraw");
 
         TexInfoKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("TexInfoKFP");
+        var pnode0 = node.SelectSingleNodeFast("TexInfoKFP");
         if (pnode0 != null)
         {
             TexInfoKFP.ReadXml(pnode0);
@@ -5478,49 +5478,49 @@ public sealed class ParticleBehaviourFogVolume : ParticleBehaviour
         UseEffectEvoValues = (byte)Xml.GetChildUIntAttribute(node, "UseEffectEvoValues");
 
         RGBTintMinKFP = new ParticleKeyframeProp();
-        var pnode0 = node.SelectSingleNode("RGBTintMinKFP");
+        var pnode0 = node.SelectSingleNodeFast("RGBTintMinKFP");
         if (pnode0 != null)
         {
             RGBTintMinKFP.ReadXml(pnode0);
         }
 
         RGBTintMaxKFP = new ParticleKeyframeProp();
-        var pnode1 = node.SelectSingleNode("RGBTintMaxKFP");
+        var pnode1 = node.SelectSingleNodeFast("RGBTintMaxKFP");
         if (pnode1 != null)
         {
             RGBTintMaxKFP.ReadXml(pnode1);
         }
 
         DensityRangeKFP = new ParticleKeyframeProp();
-        var pnode2 = node.SelectSingleNode("DensityRangeKFP");
+        var pnode2 = node.SelectSingleNodeFast("DensityRangeKFP");
         if (pnode2 != null)
         {
             DensityRangeKFP.ReadXml(pnode2);
         }
 
         ScaleMinKFP = new ParticleKeyframeProp();
-        var pnode3 = node.SelectSingleNode("ScaleMinKFP");
+        var pnode3 = node.SelectSingleNodeFast("ScaleMinKFP");
         if (pnode3 != null)
         {
             ScaleMinKFP.ReadXml(pnode3);
         }
 
         ScaleMaxKFP = new ParticleKeyframeProp();
-        var pnode4 = node.SelectSingleNode("ScaleMaxKFP");
+        var pnode4 = node.SelectSingleNodeFast("ScaleMaxKFP");
         if (pnode4 != null)
         {
             ScaleMaxKFP.ReadXml(pnode4);
         }
 
         RotationMinKFP = new ParticleKeyframeProp();
-        var pnode5 = node.SelectSingleNode("RotationMinKFP");
+        var pnode5 = node.SelectSingleNodeFast("RotationMinKFP");
         if (pnode5 != null)
         {
             RotationMinKFP.ReadXml(pnode5);
         }
 
         RotationMaxKFP = new ParticleKeyframeProp();
-        var pnode6 = node.SelectSingleNode("RotationMaxKFP");
+        var pnode6 = node.SelectSingleNodeFast("RotationMaxKFP");
         if (pnode6 != null)
         {
             RotationMaxKFP.ReadXml(pnode6);

@@ -33,13 +33,13 @@ public sealed class DlcSetupFile
         nameHash = Xml.GetChildInnerText(root, "nameHash");
         type = Xml.GetChildInnerText(root, "type");
         timeStamp = Xml.GetChildInnerText(root, "timeStamp");
-        order = Xml.GetIntAttribute(root.SelectSingleNode("order"), "value");
-        minorOrder = Xml.GetIntAttribute(root.SelectSingleNode("minorOrder"), "value");
-        subPackCount = Xml.GetIntAttribute(root.SelectSingleNode("subPackCount"), "value");
-        isLevelPack = Xml.GetBoolAttribute(root.SelectSingleNode("isLevelPack"), "value");
+        order = Xml.GetIntAttribute(root.SelectSingleNodeFast("order"), "value");
+        minorOrder = Xml.GetIntAttribute(root.SelectSingleNodeFast("minorOrder"), "value");
+        subPackCount = Xml.GetIntAttribute(root.SelectSingleNodeFast("subPackCount"), "value");
+        isLevelPack = Xml.GetBoolAttribute(root.SelectSingleNodeFast("isLevelPack"), "value");
 
         contentChangeSetGroups = new List<DlcSetupContentChangesetGroup>();
-        var groups = root.SelectNodes("contentChangeSetGroups/Item");
+        var groups = root.SelectNodesFast("contentChangeSetGroups/Item");
         foreach (XmlNode node in groups)
         {
             var group = new DlcSetupContentChangesetGroup();
@@ -68,7 +68,7 @@ public sealed class DlcSetupContentChangesetGroup
         { }
         NameHash = Xml.GetChildInnerText(node, "NameHash");
         ContentChangeSets = new List<string>();
-        var changesets = node.SelectNodes("ContentChangeSets/Item");
+        var changesets = node.SelectNodesFast("ContentChangeSets/Item");
         foreach (XmlNode changeset in changesets)
         {
             ContentChangeSets.Add(changeset.InnerText);

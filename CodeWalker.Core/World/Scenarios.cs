@@ -1709,7 +1709,7 @@ public sealed class ScenarioTypes
         }
 
         var typesxml = xml.DocumentElement;
-        var items = typesxml.SelectNodes("Scenarios/Item");
+        var items = typesxml.SelectNodesFast("Scenarios/Item");
 
         foreach (XmlNode item in items)
         {
@@ -1768,7 +1768,7 @@ public sealed class ScenarioTypes
         }
 
         var typesxml = xml.DocumentElement;
-        var items = typesxml.SelectNodes("ScenarioTypeGroups/Item");
+        var items = typesxml.SelectNodesFast("ScenarioTypeGroups/Item");
 
         foreach (XmlNode item in items)
         {
@@ -1802,7 +1802,7 @@ public sealed class ScenarioTypes
         }
 
         var setsxml = xml.DocumentElement;
-        var items = setsxml.SelectNodes("ModelSets/Item");
+        var items = setsxml.SelectNodesFast("ModelSets/Item");
 
 
         var noneset = new AmbientModelSet();
@@ -1839,7 +1839,7 @@ public sealed class ScenarioTypes
         }
 
         var setsxml = xml.DocumentElement;
-        var items = setsxml.SelectNodes("ConditionalAnimsGroup/Item");
+        var items = setsxml.SelectNodesFast("ConditionalAnimsGroup/Item");
 
         foreach (XmlNode item in items)
         {
@@ -2129,7 +2129,7 @@ public sealed class ScenarioTypes
         NameLower = Name.ToLowerInvariant();
         NameHash = JenkHash.GenHash(NameLower);
 
-        var models = node.SelectNodes("Models/Item");
+        var models = node.SelectNodesFast("Models/Item");
         var modellist = new List<AmbientModel>();
         foreach (XmlNode item in models)
         {
@@ -2159,7 +2159,7 @@ public sealed class ScenarioTypes
         NameLower = Name.ToLowerInvariant();
         Probability = Xml.GetChildFloatAttribute(node, "Probability", "value");
         VariationsType = Xml.GetChildStringAttribute(node, "Variations", "type");
-        var vars = node.SelectSingleNode("Variations");
+        var vars = node.SelectSingleNodeFast("Variations");
         switch (VariationsType)
         {
             case "NULL":

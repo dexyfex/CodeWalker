@@ -235,10 +235,10 @@ namespace CodeWalker.GameFiles;
         List<byte> jhmblist = new List<byte>();
         List<NodeJunctionRef> jreflist = new List<NodeJunctionRef>();
 
-        var nodesnode = node.SelectSingleNode("Nodes");
+        var nodesnode = node.SelectSingleNodeFast("Nodes");
         if (nodesnode != null)
         {
-            var nodeitems = nodesnode.SelectNodes("Item");
+            var nodeitems = nodesnode.SelectNodesFast("Item");
             foreach (XmlNode nodeitem in nodeitems)
             {
                 XmlNodeWrapper n = new XmlNodeWrapper(linklist);
@@ -247,10 +247,10 @@ namespace CodeWalker.GameFiles;
             }
         }
 
-        var juncsnode = node.SelectSingleNode("Junctions");
+        var juncsnode = node.SelectSingleNodeFast("Junctions");
         if (juncsnode != null)
         {
-            var juncitems = juncsnode.SelectNodes("Item");
+            var juncitems = juncsnode.SelectNodesFast("Item");
             foreach (XmlNode juncitem in juncitems)
             {
                 XmlJunctionWrapper j = new XmlJunctionWrapper(jhmblist);
@@ -259,10 +259,10 @@ namespace CodeWalker.GameFiles;
             }
         }
 
-        var jrefsnode = node.SelectSingleNode("JunctionRefs");
+        var jrefsnode = node.SelectSingleNodeFast("JunctionRefs");
         if (jrefsnode != null)
         {
-            var jrefitems = jrefsnode.SelectNodes("Item");
+            var jrefitems = jrefsnode.SelectNodesFast("Item");
             foreach (XmlNode jrefitem in jrefitems)
             {
                 NodeJunctionRef jref = new NodeJunctionRef();
@@ -425,10 +425,10 @@ namespace CodeWalker.GameFiles;
 
         LinkID = (ushort)allLinksList.Count;
         int linkCount = 0;
-        var linksnode = node.SelectSingleNode("Links");
+        var linksnode = node.SelectSingleNodeFast("Links");
         if (linksnode != null)
         {
-            var linkitems = linksnode.SelectNodes("Item");
+            var linkitems = linksnode.SelectNodesFast("Item");
             foreach (XmlNode linkitem in linkitems)
             {
                 NodeLink link = new NodeLink();

@@ -81,10 +81,10 @@ namespace CodeWalker.GameFiles;
     public CVehicleModelInfoVariation(XmlNode node)
     {
         XmlNode cnode;
-        cnode = node.SelectSingleNode("variationData");
+        cnode = node.SelectSingleNodeFast("variationData");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 variationData = new CVehicleModelInfoVariation_418053801[items.Count];
@@ -110,10 +110,10 @@ namespace CodeWalker.GameFiles;
     {
         modelName = Xml.GetChildInnerText(node, "modelName");
         XmlNode cnode;
-        cnode = node.SelectSingleNode("colors");
+        cnode = node.SelectSingleNodeFast("colors");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 colors = new CVehicleModelInfoVariation_2575850962[items.Count];
@@ -123,10 +123,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("kits");
+        cnode = node.SelectSingleNodeFast("kits");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 kits = new MetaHash[items.Count];
@@ -136,10 +136,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("windowsWithExposedEdges");
+        cnode = node.SelectSingleNodeFast("windowsWithExposedEdges");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 windowsWithExposedEdges = new MetaHash[items.Count];
@@ -149,7 +149,7 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("plateProbabilities");
+        cnode = node.SelectSingleNodeFast("plateProbabilities");
         if (cnode != null)
         {
             plateProbabilities = new PlateProbabilities(cnode);
@@ -171,7 +171,7 @@ namespace CodeWalker.GameFiles;
     public CVehicleModelInfoVariation_2575850962(XmlNode node)
     {
         XmlNode cnode;
-        cnode = node.SelectSingleNode("indices");
+        cnode = node.SelectSingleNodeFast("indices");
         if (cnode != null)
         {
             var astr = cnode.InnerText;
@@ -188,10 +188,10 @@ namespace CodeWalker.GameFiles;
             }
             indices = alist.ToArray();
         }
-        cnode = node.SelectSingleNode("liveries");
+        cnode = node.SelectSingleNodeFast("liveries");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 liveries = new bool[items.Count];
@@ -228,10 +228,10 @@ namespace CodeWalker.GameFiles;
     public PlateProbabilities(XmlNode node)
     {
         XmlNode cnode;
-        cnode = node.SelectSingleNode("Probabilities");
+        cnode = node.SelectSingleNodeFast("Probabilities");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 Probabilities = new PlateProbabilities_938618322[items.Count];

@@ -282,7 +282,7 @@ namespace CodeWalker.GameFiles;
     }
     public static T ReadObject<T>(XmlNode node, string name) where T : IMetaXmlItem, new()
     {
-        var onode = node.SelectSingleNode(name);
+        var onode = node.SelectSingleNodeFast(name);
         if (onode != null)
         {
             var o = new T();
@@ -293,10 +293,10 @@ namespace CodeWalker.GameFiles;
     }
     public static object[] ReadObjectArray(XmlNode node, string name)
     {
-        var aNode = node.SelectSingleNode(name);
+        var aNode = node.SelectSingleNodeFast(name);
         if (aNode != null)
         {
-            var inodes = aNode.SelectNodes("Item");
+            var inodes = aNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var oList = new List<object>();
@@ -900,7 +900,7 @@ public enum CutEventType : int
         StickyId = Xml.GetChildUIntAttribute(node, "StickyId", "value");
         IsChild = Xml.GetChildBoolAttribute(node, "IsChild", "value");
 
-        var cNode = node.SelectSingleNode("pChildEvents");
+        var cNode = node.SelectSingleNodeFast("pChildEvents");
         if ((cNode?.ChildNodes?.Count > 0) || (cNode?.Attributes?.Count > 0))
         { }//nothing gets here?
     }

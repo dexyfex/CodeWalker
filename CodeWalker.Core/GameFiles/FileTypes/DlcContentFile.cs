@@ -329,7 +329,7 @@ public sealed class DlcExtraFolderMountFile
 
     public void Load(XmlDocument doc)
     {
-        XmlNodeList? mountItems = doc.SelectNodes("SExtraFolderMountData/FolderMounts/Item");
+        XmlNodeList? mountItems = doc.SelectNodesFast("SExtraFolderMountData/FolderMounts/Item");
         FolderMounts.Clear();
         foreach (XmlNode mountitem in mountItems!)
         {
@@ -364,7 +364,7 @@ public sealed class DlcExtraTitleUpdateFile
 
     public void Load(XmlDocument doc)
     {
-        XmlNodeList mountItems = doc.SelectNodes("SExtraTitleUpdateData/Mounts/Item");
+        XmlNodeList mountItems = doc.SelectNodesFast("SExtraTitleUpdateData/Mounts/Item");
         Mounts.Clear();
         foreach (XmlNode mountItem in mountItems!)
         {

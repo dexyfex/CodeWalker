@@ -1,6 +1,7 @@
 ﻿using CodeWalker.Mathematics;
 using System.Numerics;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -13,6 +14,100 @@ namespace CodeWalker;
 
 public static partial class Xml
 {
+
+    // SelectSingleNode/SelectNodes compile and evaluate an XPath expression on every call, which made reading
+    // fields from XML (one lookup per field, e.g. ~100 per vehicle in vehicles.meta) far slower than parsing it.
+    // These give the same results, but match plain child paths like "Item" or "InitDatas/Item" by walking the
+    // child elements, and only fall back to XPath for anything else.
+
+    /// <summary>Same as <see cref="XmlNode.SelectSingleNode(string)"/>, without XPath for plain child paths.</summary>
+    public static XmlNode? SelectSingleNodeFast(this XmlNode node, string xpath)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (!IsChildPath(xpath))
+        {
+            return node.SelectSingleNode(xpath);
+        }
+        return FindFirstChild(node, xpath);
+    }
+
+    /// <summary>Same as <see cref="XmlNode.SelectNodes(string)"/>, without XPath for plain child paths.</summary>
+    public static XmlNodeList SelectNodesFast(this XmlNode node, string xpath)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (!IsChildPath(xpath))
+        {
+            return node.SelectNodes(xpath)!;
+        }
+        var nodes = new List<XmlNode>();
+        FindAllChildren(node, xpath, nodes);
+        return new ChildNodeList(nodes);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="xpath"/> is only element names separated by '/', so it selects child elements by name
+    /// and nothing else. Names are restricted to ASCII letters, digits and '_' to keep this obviously correct.
+    /// </summary>
+    private static bool IsChildPath(ReadOnlySpan<char> xpath)
+    {
+        bool segmentStart = true;
+        foreach (var c in xpath)
+        {
+            if (c == '/')
+            {
+                if (segmentStart) return false;
+                segmentStart = true;
+            }
+            else if (char.IsAsciiLetter(c) || c == '_' || (!segmentStart && char.IsAsciiDigit(c)))
+            {
+                segmentStart = false;
+            }
+            else
+            {
+                return false;
+            }
+        }
+        return !segmentStart;
+    }
+
+    // An XPath name test without a prefix matches elements in no namespace.
+    private static bool IsElementNamed(XmlNode node, ReadOnlySpan<char> name)
+        => node.NodeType == XmlNodeType.Element && name.SequenceEqual(node.LocalName) && node.NamespaceURI.Length == 0;
+
+    private static XmlNode? FindFirstChild(XmlNode node, ReadOnlySpan<char> path)
+    {
+        int slash = path.IndexOf('/');
+        var name = slash < 0 ? path : path[..slash];
+        for (var child = node.FirstChild; child != null; child = child.NextSibling)
+        {
+            if (!IsElementNamed(child, name)) continue;
+            if (slash < 0) return child;
+            var found = FindFirstChild(child, path[(slash + 1)..]);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    // Visiting parents in document order and each one's children in order keeps the results in document order, like XPath.
+    private static void FindAllChildren(XmlNode node, ReadOnlySpan<char> path, List<XmlNode> nodes)
+    {
+        int slash = path.IndexOf('/');
+        var name = slash < 0 ? path : path[..slash];
+        for (var child = node.FirstChild; child != null; child = child.NextSibling)
+        {
+            if (!IsElementNamed(child, name)) continue;
+            if (slash < 0) nodes.Add(child);
+            else FindAllChildren(child, path[(slash + 1)..], nodes);
+        }
+    }
+
+    private sealed class ChildNodeList(List<XmlNode> nodes) : XmlNodeList
+    {
+        public override int Count => nodes.Count;
+        public override XmlNode? Item(int index) => (uint)index < (uint)nodes.Count ? nodes[index] : null;
+        public override IEnumerator GetEnumerator() => nodes.GetEnumerator();
+    }
+
 
     public static string? GetStringAttribute(XmlNode node, string attribute)
     {
@@ -69,12 +164,12 @@ public static partial class Xml
     public static string? GetChildInnerText(XmlNode node, string name)
     {
         if (node == null) return null;
-        return node.SelectSingleNode(name)?.InnerText;
+        return node.SelectSingleNodeFast(name)?.InnerText;
     }
     public static bool GetChildBoolInnerText(XmlNode node, string name)
     {
         if (node == null) return false;
-        string val = node.SelectSingleNode(name)?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.InnerText;
         bool b;
         bool.TryParse(val, out b);
         return b;
@@ -82,7 +177,7 @@ public static partial class Xml
     public static int GetChildIntInnerText(XmlNode node, string name)
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNode(name)?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.InnerText;
         int i;
         int.TryParse(val, out i);
         return i;
@@ -90,7 +185,7 @@ public static partial class Xml
     public static float GetChildFloatInnerText(XmlNode node, string name)
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNode(name)?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.InnerText;
         float f;
         FloatUtil.TryParse(val, out f);
         return f;
@@ -98,7 +193,7 @@ public static partial class Xml
     public static T GetChildEnumInnerText<T>(XmlNode node, string name) where T : struct
     {
         if (node == null) return new T();
-        string val = node.SelectSingleNode(name)?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.InnerText;
         return GetEnumValue<T>(val);
     }
     public static T GetEnumValue<T>(string val) where T : struct
@@ -125,7 +220,7 @@ public static partial class Xml
     public static bool GetChildBoolAttribute(XmlNode node, string name, string attribute = "value")
     {
         if (node == null) return false;
-        string val = node.SelectSingleNode(name)?.Attributes[attribute]?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
         bool b;
         bool.TryParse(val, out b);
         return b;
@@ -133,7 +228,7 @@ public static partial class Xml
     public static int GetChildIntAttribute(XmlNode node, string name, string attribute = "value")
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNode(name)?.Attributes[attribute]?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
         int i;
         int.TryParse(val, out i);
         return i;
@@ -141,7 +236,7 @@ public static partial class Xml
     public static uint GetChildUIntAttribute(XmlNode node, string name, string attribute = "value")
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNode(name)?.Attributes[attribute]?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
         uint i;
         if (val?.StartsWith("0x") ?? false)
         {
@@ -157,7 +252,7 @@ public static partial class Xml
     public static ulong GetChildULongAttribute(XmlNode node, string name, string attribute = "value")
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNode(name)?.Attributes[attribute]?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
         ulong i;
         if (val?.StartsWith("0x") ?? false)
         {
@@ -173,7 +268,7 @@ public static partial class Xml
     public static float GetChildFloatAttribute(XmlNode node, string name, string attribute = "value")
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNode(name)?.Attributes[attribute]?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
         _ = FloatUtil.TryParse(val, out var f);
         return f;
     }
@@ -181,7 +276,7 @@ public static partial class Xml
     public static string GetChildStringAttribute(XmlNode node, string name, string attribute = "value")
     {
         if (node == null) return string.Empty;
-        string val = node.SelectSingleNode(name)?.Attributes[attribute]?.InnerText;
+        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
         return val;
     }
     public static Vector2 GetChildVector2Attributes(XmlNode node, string name, string x = "x", string y = "y")
@@ -208,7 +303,7 @@ public static partial class Xml
 
     public static XmlElement GetChild(XmlElement element, string name)
     {
-        return element.SelectSingleNode(name) as XmlElement;
+        return element.SelectSingleNodeFast(name) as XmlElement;
     }
 
     public static XmlElement AddChild(XmlDocument doc, XmlNode node, string name)
@@ -252,12 +347,12 @@ public static partial class Xml
     }
     public static byte[] GetChildRawByteArray(XmlNode node, string name, int fromBase = 16)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetRawByteArray(cnode, fromBase);
     }
     public static byte[] GetChildRawByteArrayNullable(XmlNode node, string name, int fromBase = 16)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawByteArray(cnode, fromBase);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
@@ -280,12 +375,12 @@ public static partial class Xml
     }
     public static ushort[] GetChildRawUshortArray(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetRawUshortArray(cnode);
     }
     public static ushort[] GetChildRawUshortArrayNullable(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawUshortArray(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
@@ -310,12 +405,12 @@ public static partial class Xml
     }
     public static uint[] GetChildRawUintArray(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetRawUintArray(cnode);
     }
     public static uint[] GetChildRawUintArrayNullable(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawUintArray(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
@@ -340,12 +435,12 @@ public static partial class Xml
     }
     public static int[] GetChildRawIntArray(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetRawIntArray(cnode);
     }
     public static int[] GetChildRawIntArrayNullable(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawIntArray(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
@@ -366,12 +461,12 @@ public static partial class Xml
     }
     public static float[] GetChildRawFloatArray(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetRawFloatArray(cnode);
     }
     public static float[] GetChildRawFloatArrayNullable(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawFloatArray(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
@@ -414,7 +509,7 @@ public static partial class Xml
     }
     public static Vector2[] GetChildRawVector2Array(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetRawVector2Array(cnode);
     }
 
@@ -457,12 +552,12 @@ public static partial class Xml
     }
     public static Vector3[] GetChildRawVector3Array(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetRawVector3Array(cnode);
     }
     public static Vector3[] GetChildRawVector3ArrayNullable(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawVector3Array(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
@@ -508,12 +603,12 @@ public static partial class Xml
     }
     public static Vector4[] GetChildRawVector4Array(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetRawVector4Array(cnode);
     }
     public static Vector4[] GetChildRawVector4ArrayNullable(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawVector4Array(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
@@ -527,7 +622,7 @@ public static partial class Xml
     }
     public static Matrix4x4 GetChildMatrix(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetMatrix(cnode);
     }
 

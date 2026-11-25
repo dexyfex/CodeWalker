@@ -340,14 +340,14 @@ namespace CodeWalker.GameFiles;
         VertexType = Xml.GetChildEnumInnerText<VertexType>(node, "VertexType");
         PresetParams = XmlMeta.ReadItemArray<FxcPresetParam>(node, "PresetParams");
 
-        var snode = node.SelectSingleNode("Shaders");
+        var snode = node.SelectSingleNodeFast("Shaders");
         if (snode != null)
         {
             var shaders = new List<FxcShader>();
             FxcShaderGroup getShaderGroup(FxcShaderType type)
             {
                 var gname = type.ToString() + "s";
-                var gnode = snode.SelectSingleNode(gname);
+                var gnode = snode.SelectSingleNodeFast(gname);
                 if (gnode == null) return null;
                 var group = new FxcShaderGroup();
                 group.Type = type;
@@ -861,7 +861,7 @@ public enum FxcShaderType
     public void ReadXml(XmlNode node, string csofolder)
     {
         Name = "NULL";
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes?.Count > 0)
         {
             var slist = new List<FxcShader>();
@@ -1086,10 +1086,10 @@ public enum FxcShaderType
         VersionMajor = (byte)Xml.GetChildUIntAttribute(node, "VersionMajor");
         VersionMinor = (byte)Xml.GetChildUIntAttribute(node, "VersionMinor");
 
-        var vnode = node.SelectSingleNode("Variables");
+        var vnode = node.SelectSingleNodeFast("Variables");
         if (vnode != null)
         {
-            var inodes = vnode.SelectNodes("Item");
+            var inodes = vnode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var slist = new List<string>();

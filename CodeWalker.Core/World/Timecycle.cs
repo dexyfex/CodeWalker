@@ -39,10 +39,10 @@ public sealed class Timecycle
         XmlDocument timexml = rpfman.GetFileXml(filename);
 
         XmlElement time = timexml.DocumentElement;
-        XmlNode suninfo = time.SelectSingleNode("suninfo");
-        XmlNode mooninfo = time.SelectSingleNode("mooninfo");
-        XmlNodeList samples = time.SelectNodes("sample");
-        XmlNodeList regions = time.SelectNodes("region");
+        XmlNode suninfo = time.SelectSingleNodeFast("suninfo");
+        XmlNode mooninfo = time.SelectSingleNodeFast("mooninfo");
+        XmlNodeList samples = time.SelectNodesFast("sample");
+        XmlNodeList regions = time.SelectNodesFast("region");
 
         sun_roll = Xml.GetFloatAttribute(suninfo, "sun_roll");
         sun_yaw = Xml.GetFloatAttribute(suninfo, "sun_yaw");

@@ -33,7 +33,7 @@ public sealed class Trains
         string tracksfilename = "common.rpf\\data\\levels\\gta5\\traintracks.xml";
         XmlDocument tracksxml = rpfman.GetFileXml(tracksfilename);
         XmlElement tracksdata = tracksxml.DocumentElement;
-        XmlNodeList tracks = tracksdata.SelectNodes("train_track");
+        XmlNodeList tracks = tracksdata.SelectNodesFast("train_track");
 
         TrainTracks.Clear();
         for (int i = 0; i < tracks.Count; i++)

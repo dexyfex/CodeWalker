@@ -132,7 +132,7 @@ namespace CodeWalker.GameFiles;
     }
     public void ReadXml(XmlNode node, string ddsfolder)
     {
-        var tnode = node.SelectSingleNode("TextureDictionary");
+        var tnode = node.SelectSingleNodeFast("TextureDictionary");
         if (tnode != null)
         {
             TextureDictionary = TextureDictionary.ReadXmlNode(tnode, ddsfolder);
@@ -403,7 +403,7 @@ namespace CodeWalker.GameFiles;
         FileName = XmlMeta.GetHash(Xml.GetChildInnerText(node, "FileName"));
         RenderBucket = (byte)Xml.GetChildUIntAttribute(node, "RenderBucket", "value");
         RenderBucketMask = ((1u << RenderBucket) | 0xFF00u);
-        var pnode = node.SelectSingleNode("Parameters");
+        var pnode = node.SelectSingleNodeFast("Parameters");
         if (pnode != null)
         {
             ParametersList = new ShaderParametersBlock();
@@ -1175,7 +1175,7 @@ namespace CodeWalker.GameFiles;
     {
         var plist = new List<ShaderParameter>();
         var hlist = new List<MetaName>();
-        var pnodes = node.SelectNodes("Item");
+        var pnodes = node.SelectNodesFast("Item");
         foreach (XmlNode pnode in pnodes)
         {
             var p = new ShaderParameter();
@@ -1184,7 +1184,7 @@ namespace CodeWalker.GameFiles;
             if (type == "Texture")
             {
                 p.DataType = 0;
-                if (pnode.SelectSingleNode("Name") != null)
+                if (pnode.SelectSingleNodeFast("Name") != null)
                 {
                     var tex = new TextureBase();
                     tex.ReadXml(pnode, null);//embedded textures will get replaced in ShaderFX ReadXML
@@ -1204,7 +1204,7 @@ namespace CodeWalker.GameFiles;
             else if (type == "Array")
             {
                 var vecs = new List<Vector4>();
-                var inodes = pnode.SelectNodes("Value");
+                var inodes = pnode.SelectNodesFast("Value");
                 foreach (XmlNode inode in inodes)
                 {
                     float fx = Xml.GetFloatAttribute(inode, "x");
@@ -3952,7 +3952,7 @@ enum EPedBoneId : ushort
         aabb.Min = Xml.GetChildVector4Attributes(node, "BoundingBoxMin");
         aabb.Max = Xml.GetChildVector4Attributes(node, "BoundingBoxMax");
         AABB = aabb;
-        var bnode = node.SelectSingleNode("BoneIDs");
+        var bnode = node.SelectSingleNodeFast("BoneIDs");
         if (bnode != null)
         {
             var astr = bnode.InnerText;
@@ -3969,14 +3969,14 @@ enum EPedBoneId : ushort
             }
             BoneIds = (blist.Count > 0) ? blist.ToArray() : null;
         }
-        var vnode = node.SelectSingleNode("VertexBuffer");
+        var vnode = node.SelectSingleNodeFast("VertexBuffer");
         if (vnode != null)
         {
             VertexBuffer = new VertexBuffer();
             VertexBuffer.ReadXml(vnode);
             VertexData = VertexBuffer.Data1 ?? VertexBuffer.Data2;
         }
-        var inode = node.SelectSingleNode("IndexBuffer");
+        var inode = node.SelectSingleNodeFast("IndexBuffer");
         if (inode != null)
         {
             IndexBuffer = new IndexBuffer();
@@ -4246,14 +4246,14 @@ enum EPedBoneId : ushort
     {
         Flags = (ushort)Xml.GetChildUIntAttribute(node, "Flags", "value");
 
-        var inode = node.SelectSingleNode("Layout");
+        var inode = node.SelectSingleNodeFast("Layout");
         if (inode != null)
         {
             Info = new VertexDeclaration();
             Info.ReadXml(inode);
             VertexStride = Info.Stride;
         }
-        var dnode = node.SelectSingleNode("Data");
+        var dnode = node.SelectSingleNodeFast("Data");
         if (dnode != null)
         {
             Data1 = new VertexData();
@@ -4261,7 +4261,7 @@ enum EPedBoneId : ushort
             Data2 = Data1;
             VertexCount = (uint)Data1.VertexCount;
         }
-        var dnode2 = node.SelectSingleNode("Data2");
+        var dnode2 = node.SelectSingleNodeFast("Data2");
         if (dnode2 != null)
         {
             Data2 = new VertexData();
@@ -5664,7 +5664,7 @@ public enum VertexDeclarationG9ElementFormat : byte
     }
     public void ReadXml(XmlNode node)
     {
-        var inode = node.SelectSingleNode("Data");
+        var inode = node.SelectSingleNodeFast("Data");
         if (inode != null)
         {
             Indices = Xml.GetRawUshortArray(node);
@@ -6421,19 +6421,19 @@ public class DrawableBase : ResourceFileBase
         FlagsMed = (byte)Xml.GetChildUIntAttribute(node, "FlagsMed", "value");
         FlagsLow = (byte)Xml.GetChildUIntAttribute(node, "FlagsLow", "value");
         FlagsVlow = (byte)Xml.GetChildUIntAttribute(node, "FlagsVlow", "value");
-        var sgnode = node.SelectSingleNode("ShaderGroup");
+        var sgnode = node.SelectSingleNodeFast("ShaderGroup");
         if (sgnode != null)
         {
             ShaderGroup = new ShaderGroup();
             ShaderGroup.ReadXml(sgnode, ddsfolder);
         }
-        var sknode = node.SelectSingleNode("Skeleton");
+        var sknode = node.SelectSingleNodeFast("Skeleton");
         if (sknode != null)
         {
             Skeleton = new Skeleton();
             Skeleton.ReadXml(sknode);
         }
-        var jnode = node.SelectSingleNode("Joints");
+        var jnode = node.SelectSingleNodeFast("Joints");
         if (jnode != null)
         {
             Joints = new Joints();
@@ -6797,7 +6797,7 @@ public class DrawableBase : ResourceFileBase
     {
         Name = Xml.GetChildInnerText(node, "Name");
         base.ReadXml(node, ddsfolder);
-        var bnode = node.SelectSingleNode("Bounds");
+        var bnode = node.SelectSingleNodeFast("Bounds");
         if (bnode != null)
         {
             Bound = Bounds.ReadXmlNode(bnode, this);
@@ -7002,7 +7002,7 @@ public class DrawableBase : ResourceFileBase
         var drawables = new List<DrawablePtfx>();
         var drawablehashes = new List<uint>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)
@@ -7167,7 +7167,7 @@ public class DrawableBase : ResourceFileBase
         var drawables = new List<Drawable>();
         var drawablehashes = new List<uint>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)

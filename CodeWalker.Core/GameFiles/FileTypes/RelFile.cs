@@ -1751,7 +1751,7 @@ public class RelData
 
     public virtual void ReadXml(XmlNode node)
     {
-        var rawnode = node.SelectSingleNode("RawData");
+        var rawnode = node.SelectSingleNodeFast("RawData");
         if (rawnode != null)
         {
             Data = Xml.GetRawByteArray(rawnode);
@@ -2185,7 +2185,7 @@ public class RelSound : RelData
 
     public void ReadHeaderXml(XmlNode node)
     {
-        var hnode = node.SelectSingleNode("Header");
+        var hnode = node.SelectSingleNodeFast("Header");
         if (hnode == null) return;
 
         Header = new RelSoundHeader(hnode);
@@ -2193,10 +2193,10 @@ public class RelSound : RelData
 
     public void ReadChildSoundsXml(XmlNode node, string nodeName = "ChildSounds")
     {
-        var atnode = node.SelectSingleNode(nodeName);
+        var atnode = node.SelectSingleNodeFast(nodeName);
         if (atnode == null) return;
 
-        var childnodes = atnode.SelectNodes("Item");
+        var childnodes = atnode.SelectNodesFast("Item");
         var childlist = new List<MetaHash>();
         foreach (XmlNode childnode in childnodes)
         {
@@ -2709,10 +2709,10 @@ public sealed class Dat54WrapperSound : Dat54Sound
         LastPlayTime = Xml.GetChildIntAttribute(node, "LastPlayTime", "value");
         FallBackSound = XmlRel.GetHash(Xml.GetChildInnerText(node, "FallBackSound"));
         MinRepeatTime = (short)Xml.GetChildIntAttribute(node, "MinRepeatTime", "value");
-        var vnode = node.SelectSingleNode("Variables");
+        var vnode = node.SelectSingleNodeFast("Variables");
         if (vnode != null)
         {
-            var inodes = vnode.SelectNodes("Item");
+            var inodes = vnode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var nlist = new List<MetaHash>();
@@ -3199,10 +3199,10 @@ public sealed class Dat54RandomizedSound : Dat54Sound
         HistoryIndex = (byte)Xml.GetChildUIntAttribute(node, "HistoryIndex", "value");
         HistorySpace = Xml.GetChildRawByteArray(node, "HistorySpace");
         HistorySpaceCount = (byte)HistorySpace.Length;
-        var vnode = node.SelectSingleNode("Variations");
+        var vnode = node.SelectSingleNodeFast("Variations");
         if (vnode != null)
         {
-            var inodes = vnode.SelectNodes("Item");
+            var inodes = vnode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var nlist = new List<MetaHash>();
@@ -3707,7 +3707,7 @@ public sealed class Dat54GranularSoundFile
     }
     public void ReadXml(XmlNode node, string varName)
     {
-        var cnode = node.SelectSingleNode(varName);
+        var cnode = node.SelectSingleNodeFast(varName);
         ContainerName = XmlRel.GetHash(Xml.GetChildInnerText(cnode, "ContainerName"));
         FileName = XmlRel.GetHash(Xml.GetChildInnerText(cnode, "FileName"));
     }
@@ -3753,7 +3753,7 @@ public sealed class Dat54GranularSoundData
     }
     public void ReadXml(XmlNode node, string varName)
     {
-        var cnode = node.SelectSingleNode(varName);
+        var cnode = node.SelectSingleNodeFast(varName);
         OutputBuffer = (byte)Xml.GetChildIntAttribute(cnode, "OutputBuffer", "value");
         GranularClockIndex = (byte)Xml.GetChildIntAttribute(cnode, "GranularClockIndex", "value");
         StretchToMinPitch = (byte)Xml.GetChildIntAttribute(cnode, "StretchToMinPitch", "value");
@@ -20931,7 +20931,7 @@ public sealed class Dat4SpeechData : RelData
                 ContainerHash = XmlRel.GetHash(Xml.GetChildInnerText(node, "ContainerHash"));
                 break;
             default:
-                var rawnode = node.SelectSingleNode("RawData");
+                var rawnode = node.SelectSingleNodeFast("RawData");
                 if (rawnode != null)
                 {
                     Data = Xml.GetRawByteArray(rawnode);
@@ -24703,11 +24703,11 @@ public sealed class XmlRel
         {
             rel.IndexStringFlags = Xml.GetChildUIntAttribute(node, "IndexStringFlags", "value");
         }
-        var ntnode = node.SelectSingleNode("ContainerPaths");
+        var ntnode = node.SelectSingleNodeFast("ContainerPaths");
         if (ntnode != null)
         {
             var ntstrs = new List<string>();
-            var ntitems = ntnode.SelectNodes("Item");
+            var ntitems = ntnode.SelectNodesFast("Item");
             foreach (XmlNode ntitem in ntitems)
             {
                 ntstrs.Add(ntitem.InnerText);
@@ -24716,11 +24716,11 @@ public sealed class XmlRel
             rel.NameTableCount = (uint)ntstrs.Count;
         }
 
-        var itemsnode = node.SelectSingleNode("Items");
+        var itemsnode = node.SelectSingleNodeFast("Items");
         if (itemsnode != null)
         {
             var itemslist = new List<RelData>();
-            var items = itemsnode.SelectNodes("Item");
+            var items = itemsnode.SelectNodesFast("Item");
             foreach (XmlNode item in items)
             {
                 var ntoffset = Xml.GetUIntAttribute(item, "ntOffset");
@@ -24874,10 +24874,10 @@ public sealed class XmlRel
 
     public static T[] ReadItemArray<T>(XmlNode node, string name) where T : IMetaXmlItem, new()
     {
-        var vnode2 = node.SelectSingleNode(name);
+        var vnode2 = node.SelectSingleNodeFast(name);
         if (vnode2 != null)
         {
-            var inodes = vnode2.SelectNodes("Item");
+            var inodes = vnode2.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var vlist = new List<T>();
@@ -24894,10 +24894,10 @@ public sealed class XmlRel
     }
     public static MetaHash[] ReadHashItemArray(XmlNode node, string name)
     {
-        var vnode = node.SelectSingleNode(name);
+        var vnode = node.SelectSingleNodeFast(name);
         if (vnode != null)
         {
-            var inodes = vnode.SelectNodes("Item");
+            var inodes = vnode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var vlist = new List<MetaHash>();

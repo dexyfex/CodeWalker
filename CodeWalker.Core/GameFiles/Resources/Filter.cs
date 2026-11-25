@@ -114,7 +114,7 @@ namespace CodeWalker.GameFiles;
     {
         var filters = new List<FrameFilterBase>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)

@@ -47,7 +47,7 @@ public sealed class Weather
 
         XmlElement weather = weatherxml.DocumentElement;
 
-        XmlNodeList weathergpufx = weather.SelectNodes("WeatherGpuFx/Item");
+        XmlNodeList weathergpufx = weather.SelectNodesFast("WeatherGpuFx/Item");
         WeatherGpuFx.Clear();
         for (int i = 0; i < weathergpufx.Count; i++)
         {

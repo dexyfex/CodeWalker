@@ -144,7 +144,7 @@ public sealed class XmlYbn
         YbnFile r = new YbnFile();
 
         var node = doc.DocumentElement;
-        var bnode = node?.SelectSingleNode("Bounds");
+        var bnode = node?.SelectSingleNodeFast("Bounds");
         if (bnode != null)
         {
             r.Bounds = Bounds.ReadXmlNode(bnode, r);
@@ -198,7 +198,7 @@ public sealed class XmlYbn
     }
     public static BoundMaterialColour[] GetChildRawBoundMaterialColourArray(XmlNode node, string name)
     {
-        var cnode = node.SelectSingleNode(name);
+        var cnode = node.SelectSingleNodeFast(name);
         return GetRawBoundMaterialColourArray(cnode);
     }
 

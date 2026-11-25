@@ -119,7 +119,7 @@ public sealed class CloudHatManager
     public void Init(XmlElement xml)
     {
         List<CloudHatFrag> fraglist = new List<CloudHatFrag>();
-        XmlNodeList frags = xml.SelectNodes("mCloudHatFrags/Item");
+        XmlNodeList frags = xml.SelectNodesFast("mCloudHatFrags/Item");
         foreach (XmlNode node in frags)
         {
             XmlElement fragel = node as XmlElement;
@@ -177,7 +177,7 @@ public sealed class CloudHatFrag
         Name = Xml.GetChildInnerText(xml, "mName");
 
         List<CloudHatFragLayer> layerlist = new List<CloudHatFragLayer>();
-        XmlNodeList layersxml = xml.SelectNodes("mLayers/Item");
+        XmlNodeList layersxml = xml.SelectNodesFast("mLayers/Item");
         foreach (XmlNode node in layersxml)
         {
             XmlElement layerel = node as XmlElement;
@@ -222,7 +222,7 @@ public sealed class CloudHatFrag
 
 
         //string showlayerstr = Xml.GetChildInnerText(xml, "mShowLayer").Trim();
-        XmlNodeList showlayersxml = xml.SelectNodes("mShowLayer/Item");
+        XmlNodeList showlayersxml = xml.SelectNodesFast("mShowLayer/Item");
         ShowLayer = new bool[showlayersxml.Count];
         for (int i = 0; i < showlayersxml.Count; i++)
         {
@@ -296,7 +296,7 @@ public sealed class CloudSettingsMap
 
 
         SettingsMap = new Dictionary<string, CloudSettingsMapItem>();
-        XmlNodeList mapxml = xml.SelectNodes("SettingsMap/Item");
+        XmlNodeList mapxml = xml.SelectNodesFast("SettingsMap/Item");
         foreach (XmlNode node in mapxml)
         {
             XmlElement itemel = node as XmlElement;
@@ -330,19 +330,19 @@ public sealed class CloudSettingsMapItem
     public void Init(XmlNode xml)
     {
         Name = Xml.GetChildInnerText(xml, "Name");
-        var snode = xml.SelectSingleNode("Settings");
-        CloudList.Init(snode.SelectSingleNode("CloudList"));
-        CloudColor.Init(snode.SelectSingleNode("CloudColor"));
-        CloudLightColor.Init(snode.SelectSingleNode("CloudLightColor"));
-        CloudAmbientColor.Init(snode.SelectSingleNode("CloudAmbientColor"));
-        CloudSkyColor.Init(snode.SelectSingleNode("CloudSkyColor"));
-        CloudBounceColor.Init(snode.SelectSingleNode("CloudBounceColor"));
-        CloudEastColor.Init(snode.SelectSingleNode("CloudEastColor"));
-        CloudWestColor.Init(snode.SelectSingleNode("CloudWestColor"));
-        CloudScaleFillColors.Init(snode.SelectSingleNode("CloudScaleFillColors"));
-        CloudDensityShift_Scale_ScatteringConst_Scale.Init(snode.SelectSingleNode("CloudDensityShift_Scale_ScatteringConst_Scale"));
-        CloudPiercingLightPower_Strength_NormalStrength_Thickness.Init(snode.SelectSingleNode("CloudPiercingLightPower_Strength_NormalStrength_Thickness"));
-        CloudScaleDiffuseFillAmbient_WrapAmount.Init(snode.SelectSingleNode("CloudScaleDiffuseFillAmbient_WrapAmount"));
+        var snode = xml.SelectSingleNodeFast("Settings");
+        CloudList.Init(snode.SelectSingleNodeFast("CloudList"));
+        CloudColor.Init(snode.SelectSingleNodeFast("CloudColor"));
+        CloudLightColor.Init(snode.SelectSingleNodeFast("CloudLightColor"));
+        CloudAmbientColor.Init(snode.SelectSingleNodeFast("CloudAmbientColor"));
+        CloudSkyColor.Init(snode.SelectSingleNodeFast("CloudSkyColor"));
+        CloudBounceColor.Init(snode.SelectSingleNodeFast("CloudBounceColor"));
+        CloudEastColor.Init(snode.SelectSingleNodeFast("CloudEastColor"));
+        CloudWestColor.Init(snode.SelectSingleNodeFast("CloudWestColor"));
+        CloudScaleFillColors.Init(snode.SelectSingleNodeFast("CloudScaleFillColors"));
+        CloudDensityShift_Scale_ScatteringConst_Scale.Init(snode.SelectSingleNodeFast("CloudDensityShift_Scale_ScatteringConst_Scale"));
+        CloudPiercingLightPower_Strength_NormalStrength_Thickness.Init(snode.SelectSingleNodeFast("CloudPiercingLightPower_Strength_NormalStrength_Thickness"));
+        CloudScaleDiffuseFillAmbient_WrapAmount.Init(snode.SelectSingleNodeFast("CloudScaleDiffuseFillAmbient_WrapAmount"));
     }
 
 
@@ -387,7 +387,7 @@ public sealed class CloudSettingsMapKeyData
 
     public void Init(XmlNode xml)
     {
-        var kdxml = xml.SelectSingleNode("keyData");
+        var kdxml = xml.SelectSingleNodeFast("keyData");
 
         numKeyEntries = Xml.GetChildIntAttribute(kdxml, "numKeyEntries", "value");
 

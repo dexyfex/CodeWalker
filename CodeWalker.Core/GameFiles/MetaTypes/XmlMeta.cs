@@ -965,7 +965,7 @@ public sealed partial class XmlMeta
         float z = 0f;
         float w = 0f;
 
-        var cnodes = node.SelectNodes("Item");
+        var cnodes = node.SelectNodesFast("Item");
         if (cnodes.Count > 0)
         {
             items.EnsureCapacity(cnodes.Count);
@@ -1172,10 +1172,10 @@ public sealed partial class XmlMeta
 
     public static T[] ReadItemArray<T>(XmlNode node, string name) where T : IMetaXmlItem, new()
     {
-        var vnode2 = node.SelectSingleNode(name);
+        var vnode2 = node.SelectSingleNodeFast(name);
         if (vnode2 != null)
         {
-            var inodes = vnode2.SelectNodes("Item");
+            var inodes = vnode2.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var length = inodes.Count;
@@ -1194,10 +1194,10 @@ public sealed partial class XmlMeta
 
     public static T[] ReadItemArrayNullable<T>(XmlNode node, string name) where T : IMetaXmlItem, new()
     {
-        var vnode2 = node.SelectSingleNode(name);
+        var vnode2 = node.SelectSingleNodeFast(name);
         if (vnode2 != null)
         {
-            var inodes = vnode2.SelectNodes("Item");
+            var inodes = vnode2.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var length = inodes.Count;
@@ -1225,10 +1225,10 @@ public sealed partial class XmlMeta
 
     public static MetaHash[] ReadHashItemArray(XmlNode node, string name)
     {
-        var vnode = node.SelectSingleNode(name);
+        var vnode = node.SelectSingleNodeFast(name);
         if (vnode != null)
         {
-            var inodes = vnode.SelectNodes("Item");
+            var inodes = vnode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var vlist = new List<MetaHash>();
@@ -1243,10 +1243,10 @@ public sealed partial class XmlMeta
     }
     public static string[] ReadStringItemArray(XmlNode node, string name)
     {
-        var vnode = node.SelectSingleNode(name);
+        var vnode = node.SelectSingleNodeFast(name);
         if (vnode != null)
         {
-            var inodes = vnode.SelectNodes("Item");
+            var inodes = vnode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var length = inodes.Count;

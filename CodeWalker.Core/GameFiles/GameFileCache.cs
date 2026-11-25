@@ -1450,7 +1450,7 @@ public sealed class GameFileCache
                     if (xml == null)
                     { continue; }
 
-                    var statnodes = xml.SelectNodes("StatsSetup/stats/stat");
+                    var statnodes = xml.SelectNodesFast("StatsSetup/stats/stat");
 
                     foreach (XmlNode statnode in statnodes)
                     {
@@ -5623,7 +5623,7 @@ public sealed class GameFileCache
         var legxml = File.ReadAllText("C:\\ShadersLegacyConversion.xml");
         var xdoc = new XmlDocument();
         xdoc.LoadXml(legxml);
-        var shaders = xdoc.SelectNodes("ShadersLegacyConversion/Item");
+        var shaders = xdoc.SelectNodesFast("ShadersLegacyConversion/Item");
         var shadernodes = new Dictionary<MetaHash, XmlNode>();
         var shadernames = new List<string>();
         foreach (XmlNode shader in shaders)
@@ -5652,7 +5652,7 @@ public sealed class GameFileCache
             if (sn == null) continue;//shouldn't happen
 
             var pdict = new Dictionary<MetaHash, (string, string)>();//gen9hash:(gen9str:legacystr)
-            var pnodes = sn.SelectNodes("Parameters/Item");
+            var pnodes = sn.SelectNodesFast("Parameters/Item");
             foreach (XmlNode p in pnodes)
             {
                 var old = Xml.GetStringAttribute(p, "name");
@@ -5743,7 +5743,7 @@ public sealed class GameFileCache
         var gen9xml = File.ReadAllText(fpath);
         var xdoc = new XmlDocument();
         xdoc.LoadXml(gen9xml);
-        var shaders = xdoc.SelectNodes("ShadersGen9Conversion/Item");
+        var shaders = xdoc.SelectNodesFast("ShadersGen9Conversion/Item");
         var dict = new Dictionary<MetaHash, ShaderGen9XmlDataCollection>();
         var infos = new List<ShaderParamInfoG9>();
         var svdict = new Dictionary<byte, byte>();
@@ -5760,7 +5760,7 @@ public sealed class GameFileCache
             dc.ParamsMapLegacyToGen9 = new Dictionary<MetaHash, MetaHash>();
             dc.ParamsMapGen9ToLegacy = new Dictionary<MetaHash, MetaHash>();
 
-            var pnodes = shader.SelectNodes("Parameters/Item");
+            var pnodes = shader.SelectNodesFast("Parameters/Item");
             foreach (XmlNode p in pnodes)
             {
                 var ptype = Xml.GetStringAttribute(p, "type");

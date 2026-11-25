@@ -294,10 +294,10 @@ namespace CodeWalker.GameFiles;
     {
 
         var clipList = new List<ClipMapEntry>();
-        var clipsNode = node.SelectSingleNode("Clips");
+        var clipsNode = node.SelectSingleNodeFast("Clips");
         if (clipsNode != null)
         {
-            var inodes = clipsNode.SelectNodes("Item");
+            var inodes = clipsNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 foreach (XmlNode inode in inodes)
@@ -2248,10 +2248,10 @@ public sealed class AnimChannelDataWriter
         //BoneId = b;
 
         //Channels = XmlMeta.ReadItemArrayNullable<AnimChannel>(node, "Channels");
-        var chansNode = node.SelectSingleNode("Channels");
+        var chansNode = node.SelectSingleNodeFast("Channels");
         if (chansNode != null)
         {
-            var inodes = chansNode.SelectNodes("Item");
+            var inodes = chansNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var clist = new List<AnimChannel>();
@@ -3742,10 +3742,10 @@ public enum ClipType : uint
         NameHash = XmlMeta.GetHash(Xml.GetChildInnerText(node, "NameHash"));
         Signature = XmlMeta.GetHash(Xml.GetChildInnerText(node, "UnkHash"));
 
-        var attrsNode = node.SelectSingleNode("Attributes");
+        var attrsNode = node.SelectSingleNodeFast("Attributes");
         if (attrsNode != null)
         {
-            var inodes = attrsNode.SelectNodes("Item");
+            var inodes = attrsNode.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var alist = new List<ClipPropertyAttribute>();

@@ -50,7 +50,7 @@ public sealed class VehicleRecordList : ResourceFileBase
     {
         var entries = new List<VehicleRecordEntry>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)

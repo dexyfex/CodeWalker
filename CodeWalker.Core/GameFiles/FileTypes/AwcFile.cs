@@ -499,11 +499,11 @@ public sealed class AwcFile : PackedFile
         MultiChannelEncryptFlag = Xml.GetChildBoolAttribute(node, "MultiChannelEncrypt");
         WholeFileEncrypted = Xml.GetChildBoolAttribute(node, "WholeFileEncrypt");
 
-        var snode = node.SelectSingleNode("Streams");
+        var snode = node.SelectSingleNodeFast("Streams");
         if (snode != null)
         {
             var slist = new List<AwcStream>();
-            var inodes = snode.SelectNodes("Item");
+            var inodes = snode.SelectNodesFast("Item");
             foreach (XmlNode inode in inodes)
             {
                 var stream = new AwcStream(this);
@@ -1216,18 +1216,18 @@ public sealed class AwcStream
     public void ReadXml(XmlNode node, string wavfolder)
     {
         Hash = XmlMeta.GetHash(Xml.GetChildInnerText(node, "Name"));
-        var fnode = node.SelectSingleNode("StreamFormat");
+        var fnode = node.SelectSingleNodeFast("StreamFormat");
         if (fnode != null)
         {
             StreamFormat = new AwcStreamFormat();
             StreamFormat.ReadXml(fnode);
             StreamFormat.Id = Hash;
         }
-        var cnode = node.SelectSingleNode("Chunks");
+        var cnode = node.SelectSingleNodeFast("Chunks");
         if (cnode != null)
         {
             var clist = new List<AwcChunk>();
-            var inodes = cnode.SelectNodes("Item");
+            var inodes = cnode.SelectNodesFast("Item");
             foreach (XmlNode inode in inodes)
             {
                 var type = Xml.GetChildEnumInnerText<AwcChunkType>(inode, "Type");
@@ -1901,7 +1901,7 @@ public enum AwcChunkType : byte
         LoopBegin = (ushort)Xml.GetChildUIntAttribute(node, "LoopBegin");
         LoopEnd = (ushort)Xml.GetChildUIntAttribute(node, "LoopEnd");
         LoopPoint = Xml.GetChildIntAttribute(node, "LoopPoint");
-        var pnode = node.SelectSingleNode("Peak");
+        var pnode = node.SelectSingleNodeFast("Peak");
         if (pnode != null)
         {
             PeakUnk = (ushort)Xml.GetUIntAttribute(pnode, "unk");
@@ -2103,7 +2103,7 @@ public sealed class AwcStreamFormat
     }
     public override void ReadXml(XmlNode node)
     {
-        var dnode = node.SelectSingleNode("ClipDictionary");
+        var dnode = node.SelectSingleNodeFast("ClipDictionary");
         if (dnode != null)
         {
             ClipDict = new ClipDictionary();
@@ -2427,7 +2427,7 @@ public sealed class AwcStreamFormat
     {
         UnkFloat1 = Xml.GetChildFloatAttribute(node, "UnkFloat1");
         //GranularGrains = XmlMeta.ReadItemArray<GranularGrain>(node, "GranularGrains");
-        var ggnode = node.SelectSingleNode("GranularGrains");
+        var ggnode = node.SelectSingleNodeFast("GranularGrains");
         if (ggnode != null)
         {
             var gglist = new List<GranularGrain>();

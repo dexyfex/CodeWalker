@@ -104,7 +104,7 @@ namespace CodeWalker.GameFiles;
         var clothes = new List<CharacterCloth>();
         var clothhashes = new List<MetaHash>();
 
-        var inodes = node.SelectNodes("Item");
+        var inodes = node.SelectNodesFast("Item");
         if (inodes != null)
         {
             foreach (XmlNode inode in inodes)
@@ -299,31 +299,31 @@ namespace CodeWalker.GameFiles;
         Name = new PsoChar32(Xml.GetChildInnerText(node, "Name"));
         Type = Xml.GetChildUIntAttribute(node, "Type", "value");
         Unknown_78h = Xml.GetChildFloatAttribute(node, "Unknown78", "value");
-        var bsnode = node.SelectSingleNode("BridgeSimGfx");
+        var bsnode = node.SelectSingleNodeFast("BridgeSimGfx");
         if (bsnode != null)
         {
             BridgeSimGfx = new ClothBridgeSimGfx();
             BridgeSimGfx.ReadXml(bsnode);
         }
-        var mcnode = node.SelectSingleNode("MorphController");
+        var mcnode = node.SelectSingleNodeFast("MorphController");
         if (mcnode != null)
         {
             MorphController = new MorphController();
             MorphController.ReadXml(mcnode);
         }
-        var c1node = node.SelectSingleNode("VerletCloth1");
+        var c1node = node.SelectSingleNodeFast("VerletCloth1");
         if (c1node != null)
         {
             VerletCloth1 = new VerletCloth();
             VerletCloth1.ReadXml(c1node);
         }
-        var c2node = node.SelectSingleNode("VerletCloth2");
+        var c2node = node.SelectSingleNodeFast("VerletCloth2");
         if (c2node != null)
         {
             VerletCloth2 = new VerletCloth();
             VerletCloth2.ReadXml(c2node);
         }
-        var c3node = node.SelectSingleNode("VerletCloth3");
+        var c3node = node.SelectSingleNodeFast("VerletCloth3");
         if (c3node != null)
         {
             VerletCloth3 = new VerletCloth();
@@ -1313,17 +1313,17 @@ namespace CodeWalker.GameFiles;
         Constraints.data_items = XmlMeta.ReadItemArray<Unknown_C_004>(node, "Constraints");
         Constraints2 = new ResourceSimpleList64_s<Unknown_C_004>();
         Constraints2.data_items = XmlMeta.ReadItemArray<Unknown_C_004>(node, "Constraints2");
-        var unode = node.SelectSingleNode("Unknown140");
+        var unode = node.SelectSingleNodeFast("Unknown140");
         if (unode != null)
         {
             Unknown_140h_Data = new Unknown_C_007();
         }
-        var bhnode = node.SelectSingleNode("Behaviour");
+        var bhnode = node.SelectSingleNodeFast("Behaviour");
         if (bhnode != null)
         {
             Behavior = new EnvClothVerletBehavior();
         }
-        var bnode = node.SelectSingleNode("Bounds");
+        var bnode = node.SelectSingleNodeFast("Bounds");
         if (bnode != null)
         {
             Bound = Bounds.ReadXmlNode(bnode, this);
@@ -1587,19 +1587,19 @@ namespace CodeWalker.GameFiles;
     {
         Unknown_78h = Xml.GetChildUIntAttribute(node, "Unknown78", "value");
         UnknownData = Xml.GetChildRawUintArrayNullable(node, "UnknownData");
-        var cnode = node.SelectSingleNode("Controller");
+        var cnode = node.SelectSingleNodeFast("Controller");
         if (cnode != null)
         {
             Controller = new ClothController();
             Controller.ReadXml(cnode);
         }
-        var tnode = node.SelectSingleNode("InstanceTuning");
+        var tnode = node.SelectSingleNodeFast("InstanceTuning");
         if (tnode != null)
         {
             InstanceTuning = new ClothInstanceTuning();
             InstanceTuning.ReadXml(tnode);
         }
-        var dnode = node.SelectSingleNode("Drawable");
+        var dnode = node.SelectSingleNodeFast("Drawable");
         if (dnode != null)
         {
             Drawable = FragDrawable.ReadXmlNode(dnode, ddsfolder);
@@ -1773,13 +1773,13 @@ namespace CodeWalker.GameFiles;
         Unknown_30h.data_items = Xml.GetChildRawUintArrayNullable(node, "Unknown30");
         Unknown_90h = new ResourceSimpleList64_uint();
         Unknown_90h.data_items = Xml.GetChildRawUintArrayNullable(node, "Unknown90");
-        var cnode = node.SelectSingleNode("Controller");
+        var cnode = node.SelectSingleNodeFast("Controller");
         if (cnode != null)
         {
             Controller = new CharacterClothController();
             Controller.ReadXml(cnode);
         }
-        var bnode = node.SelectSingleNode("Bounds");
+        var bnode = node.SelectSingleNodeFast("Bounds");
         if (bnode != null)
         {
             Bound = Bounds.ReadXmlNode(bnode, this);
@@ -2029,19 +2029,19 @@ namespace CodeWalker.GameFiles;
     }
     public void ReadXml(XmlNode node)
     {
-        var u18node = node.SelectSingleNode("Unknown18");
+        var u18node = node.SelectSingleNodeFast("Unknown18");
         if (u18node != null)
         {
             Unknown_18h_Data = new Unknown_C_006();
             Unknown_18h_Data.ReadXml(u18node);
         }
-        var u20node = node.SelectSingleNode("Unknown20");
+        var u20node = node.SelectSingleNodeFast("Unknown20");
         if (u20node != null)
         {
             Unknown_20h_Data = new Unknown_C_006();
             Unknown_20h_Data.ReadXml(u20node);
         }
-        var u28node = node.SelectSingleNode("Unknown28");
+        var u28node = node.SelectSingleNodeFast("Unknown28");
         if (u28node != null)
         {
             Unknown_28h_Data = new Unknown_C_006();

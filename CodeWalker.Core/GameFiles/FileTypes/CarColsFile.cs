@@ -108,15 +108,15 @@ namespace CodeWalker.GameFiles;
         //< Item >  < !--VWT_SUPERMOD2-- >
 
         XmlNode cnode;
-        cnode = node.SelectSingleNode("VehiclePlates");
+        cnode = node.SelectSingleNodeFast("VehiclePlates");
         if (cnode != null)
         {
             VehiclePlates = new CVehicleModelInfoVarGlobal_465922034(cnode);
         }
-        cnode = node.SelectSingleNode("Colors");
+        cnode = node.SelectSingleNodeFast("Colors");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 Colors = new CVehicleModelColor[items.Count];
@@ -126,10 +126,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("MetallicSettings");
+        cnode = node.SelectSingleNodeFast("MetallicSettings");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 MetallicSettings = new CVehicleMetallicSetting[items.Count];
@@ -139,10 +139,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("WindowColors");
+        cnode = node.SelectSingleNodeFast("WindowColors");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 WindowColors = new CVehicleWindowColor[items.Count];
@@ -152,10 +152,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("Lights");
+        cnode = node.SelectSingleNodeFast("Lights");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 Lights = new vehicleLightSettings[items.Count];
@@ -165,10 +165,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("Sirens");
+        cnode = node.SelectSingleNodeFast("Sirens");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 Sirens = new sirenSettings[items.Count];
@@ -178,10 +178,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("Kits");
+        cnode = node.SelectSingleNodeFast("Kits");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 Kits = new CVehicleKit[items.Count];
@@ -191,17 +191,17 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("Wheels");
+        cnode = node.SelectSingleNodeFast("Wheels");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 Wheels = new CVehicleWheel[items.Count][];
                 for (int i = 0; i < items.Count; i++)
                 {
                     var item = items[i];
-                    var items2 = item.SelectNodes("Item");
+                    var items2 = item.SelectNodesFast("Item");
                     if (items2.Count > 0)
                     {
                         var wheelarr = new CVehicleWheel[items2.Count];
@@ -214,15 +214,15 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("GlobalVariationData");
+        cnode = node.SelectSingleNodeFast("GlobalVariationData");
         if (cnode != null)
         {
             GlobalVariationData = new CVehicleModelInfoVarGlobal_3062246906(cnode);
         }
-        cnode = node.SelectSingleNode("XenonLightColors");
+        cnode = node.SelectSingleNodeFast("XenonLightColors");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 XenonLightColors = new CVehicleXenonLightColor[items.Count];
@@ -247,10 +247,10 @@ namespace CodeWalker.GameFiles;
 
     public CVehicleModelInfoVarGlobal_465922034(XmlNode node)
     {
-        XmlNode cnode = node.SelectSingleNode("Textures");
+        XmlNode cnode = node.SelectSingleNodeFast("Textures");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 Textures = new CVehicleModelInfoVarGlobal_3027500557[items.Count];
@@ -380,52 +380,52 @@ namespace CodeWalker.GameFiles;
     {
         id = (byte)Xml.GetChildIntAttribute(node, "id", "value");
         XmlNode cnode;
-        cnode = node.SelectSingleNode("indicator");
+        cnode = node.SelectSingleNodeFast("indicator");
         if (cnode != null)
         {
             indicator = new vehicleLight(cnode);
         }
-        cnode = node.SelectSingleNode("rearIndicatorCorona");
+        cnode = node.SelectSingleNodeFast("rearIndicatorCorona");
         if (cnode != null)
         {
             rearIndicatorCorona = new vehicleCorona(cnode);
         }
-        cnode = node.SelectSingleNode("frontIndicatorCorona");
+        cnode = node.SelectSingleNodeFast("frontIndicatorCorona");
         if (cnode != null)
         {
             frontIndicatorCorona = new vehicleCorona(cnode);
         }
-        cnode = node.SelectSingleNode("tailLight");
+        cnode = node.SelectSingleNodeFast("tailLight");
         if (cnode != null)
         {
             tailLight = new vehicleLight(cnode);
         }
-        cnode = node.SelectSingleNode("tailLightCorona");
+        cnode = node.SelectSingleNodeFast("tailLightCorona");
         if (cnode != null)
         {
             tailLightCorona = new vehicleCorona(cnode);
         }
-        cnode = node.SelectSingleNode("tailLightMiddleCorona");
+        cnode = node.SelectSingleNodeFast("tailLightMiddleCorona");
         if (cnode != null)
         {
             tailLightMiddleCorona = new vehicleCorona(cnode);
         }
-        cnode = node.SelectSingleNode("headLight");
+        cnode = node.SelectSingleNodeFast("headLight");
         if (cnode != null)
         {
             headLight = new vehicleLight(cnode);
         }
-        cnode = node.SelectSingleNode("headLightCorona");
+        cnode = node.SelectSingleNodeFast("headLightCorona");
         if (cnode != null)
         {
             headLightCorona = new vehicleCorona(cnode);
         }
-        cnode = node.SelectSingleNode("reversingLight");
+        cnode = node.SelectSingleNodeFast("reversingLight");
         if (cnode != null)
         {
             reversingLight = new vehicleLight(cnode);
         }
-        cnode = node.SelectSingleNode("reversingLightCorona");
+        cnode = node.SelectSingleNodeFast("reversingLightCorona");
         if (cnode != null)
         {
             reversingLightCorona = new vehicleCorona(cnode);
@@ -531,22 +531,22 @@ namespace CodeWalker.GameFiles;
         textureName = XmlMeta.GetHash(Xml.GetChildInnerText(node, "textureName"));
         sequencerBpm = Xml.GetChildUIntAttribute(node, "sequencerBpm", "value");
         XmlNode cnode;
-        cnode = node.SelectSingleNode("leftHeadLight");
+        cnode = node.SelectSingleNodeFast("leftHeadLight");
         if (cnode != null)
         {
             leftHeadLight = new sirenSettings_188820339(cnode);
         }
-        cnode = node.SelectSingleNode("rightHeadLight");
+        cnode = node.SelectSingleNodeFast("rightHeadLight");
         if (cnode != null)
         {
             rightHeadLight = new sirenSettings_188820339(cnode);
         }
-        cnode = node.SelectSingleNode("leftTailLight");
+        cnode = node.SelectSingleNodeFast("leftTailLight");
         if (cnode != null)
         {
             leftTailLight = new sirenSettings_188820339(cnode);
         }
-        cnode = node.SelectSingleNode("rightTailLight");
+        cnode = node.SelectSingleNodeFast("rightTailLight");
         if (cnode != null)
         {
             rightTailLight = new sirenSettings_188820339(cnode);
@@ -556,10 +556,10 @@ namespace CodeWalker.GameFiles;
         leftTailLightMultiples = (byte)Xml.GetChildIntAttribute(node, "leftTailLightMultiples", "value");
         rightTailLightMultiples = (byte)Xml.GetChildIntAttribute(node, "rightTailLightMultiples", "value");
         useRealLights = Xml.GetChildBoolAttribute(node, "useRealLights", "value");
-        cnode = node.SelectSingleNode("sirens");
+        cnode = node.SelectSingleNodeFast("sirens");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 sirens = new sirenLight[items.Count];
@@ -604,17 +604,17 @@ namespace CodeWalker.GameFiles;
     public sirenLight(XmlNode node)
     {
         XmlNode cnode;
-        cnode = node.SelectSingleNode("rotation");
+        cnode = node.SelectSingleNodeFast("rotation");
         if (cnode != null)
         {
             rotation = new sirenLight_1356743507(cnode);
         }
-        cnode = node.SelectSingleNode("flashiness");
+        cnode = node.SelectSingleNodeFast("flashiness");
         if (cnode != null)
         {
             flashiness = new sirenLight_1356743507(cnode);
         }
-        cnode = node.SelectSingleNode("corona");
+        cnode = node.SelectSingleNodeFast("corona");
         if (cnode != null)
         {
             corona = new sirenCorona(cnode);
@@ -686,10 +686,10 @@ namespace CodeWalker.GameFiles;
         id = (ushort)Xml.GetChildUIntAttribute(node, "id", "value");
         kitType = Xml.GetChildEnumInnerText<eModKitType>(node, "kitType");
         XmlNode cnode;
-        cnode = node.SelectSingleNode("visibleMods");
+        cnode = node.SelectSingleNodeFast("visibleMods");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 visibleMods = new CVehicleModVisible[items.Count];
@@ -699,10 +699,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("linkMods");
+        cnode = node.SelectSingleNodeFast("linkMods");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 linkMods = new CVehicleModLink[items.Count];
@@ -712,10 +712,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("statMods");
+        cnode = node.SelectSingleNodeFast("statMods");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 statMods = new CVehicleModStat[items.Count];
@@ -725,10 +725,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("slotNames");
+        cnode = node.SelectSingleNodeFast("slotNames");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 slotNames = new CVehicleKit_427606548[items.Count];
@@ -738,10 +738,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("liveryNames");
+        cnode = node.SelectSingleNodeFast("liveryNames");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 liveryNames = new MetaHash[items.Count];
@@ -751,10 +751,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("livery2Names");
+        cnode = node.SelectSingleNodeFast("livery2Names");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 livery2Names = new MetaHash[items.Count];
@@ -799,10 +799,10 @@ namespace CodeWalker.GameFiles;
         modelName = XmlMeta.GetHash(Xml.GetChildInnerText(node, "modelName"));
         modShopLabel = Xml.GetChildInnerText(node, "modShopLabel");
         XmlNode cnode;
-        cnode = node.SelectSingleNode("linkedModels");
+        cnode = node.SelectSingleNodeFast("linkedModels");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 linkedModels = new MetaHash[items.Count];
@@ -812,10 +812,10 @@ namespace CodeWalker.GameFiles;
                 }
             }
         }
-        cnode = node.SelectSingleNode("turnOffBones");
+        cnode = node.SelectSingleNodeFast("turnOffBones");
         if (cnode != null)
         {
-            var items = cnode.SelectNodes("Item");
+            var items = cnode.SelectNodesFast("Item");
             if (items.Count > 0)
             {
                 turnOffBones = new CVehicleMod_3635907608[items.Count];

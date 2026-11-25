@@ -1383,10 +1383,10 @@ public sealed class XmlYnv
 
     public static List<T> ReadItemList<T>(XmlNode node, string name) where T : IMetaXmlItem, new()
     {
-        var vnode2 = node.SelectSingleNode(name);
+        var vnode2 = node.SelectSingleNodeFast(name);
         if (vnode2 != null)
         {
-            var inodes = vnode2.SelectNodes("Item");
+            var inodes = vnode2.SelectNodesFast("Item");
             if (inodes?.Count > 0)
             {
                 var vlist = new List<T>();

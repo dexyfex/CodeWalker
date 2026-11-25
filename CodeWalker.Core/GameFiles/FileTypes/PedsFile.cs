@@ -91,7 +91,7 @@ public sealed class CPedModelInfo__InitDataList
     {
         residentTxd = Xml.GetChildInnerText(node, "residentTxd");
 
-        var items = node.SelectSingleNode("residentAnims")?.SelectNodes("Item");
+        var items = node.SelectSingleNodeFast("residentAnims")?.SelectNodesFast("Item");
         if (items?.Count > 0)
         {
             residentAnims = new string[items.Count];
@@ -100,7 +100,7 @@ public sealed class CPedModelInfo__InitDataList
                 residentAnims[i] = items[i].InnerText;
             }
         }
-        items = node.SelectSingleNode("InitDatas")?.SelectNodes("Item");
+        items = node.SelectSingleNodeFast("InitDatas")?.SelectNodesFast("Item");
         if (items?.Count > 0)
         {
             InitDatas = new CPedModelInfo__InitData[items.Count];
@@ -109,7 +109,7 @@ public sealed class CPedModelInfo__InitDataList
                 InitDatas[i] = new CPedModelInfo__InitData(items[i]);
             }
         }
-        items = node.SelectSingleNode("txdRelationships")?.SelectNodes("Item");
+        items = node.SelectSingleNodeFast("txdRelationships")?.SelectNodesFast("Item");
         if (items?.Count > 0)
         {
             txdRelationships = new CTxdRelationship[items.Count];
@@ -118,7 +118,7 @@ public sealed class CPedModelInfo__InitDataList
                 txdRelationships[i] = new CTxdRelationship(items[i]);
             }
         }
-        items = node.SelectSingleNode("multiTxdRelationships")?.SelectNodes("Item");
+        items = node.SelectSingleNodeFast("multiTxdRelationships")?.SelectNodesFast("Item");
         if (items?.Count > 0)
         {
             multiTxdRelationships = new CMultiTxdRelationship[items.Count];
@@ -217,7 +217,7 @@ public sealed class CPedModelInfo__InitDataList
         ExpressionName = Xml.GetChildInnerText(node, "ExpressionName");
         Pedtype = Xml.GetChildInnerText(node, "Pedtype");
         MovementClipSet = Xml.GetChildInnerText(node, "MovementClipSet");
-        var items = node.SelectSingleNode("MovementClipSets")?.SelectNodes("Item");
+        var items = node.SelectSingleNodeFast("MovementClipSets")?.SelectNodesFast("Item");
         if (items?.Count > 0)
         {
             MovementClipSets = new string[items.Count];
@@ -321,7 +321,7 @@ public sealed class CPedModelInfo__InitDataList
     public CMultiTxdRelationship(XmlNode node)
     {
         parent = Xml.GetChildInnerText(node, "parent");
-        var items = node.SelectSingleNode("children")?.SelectNodes("Item");
+        var items = node.SelectSingleNodeFast("children")?.SelectNodesFast("Item");
         if (items?.Count > 0)
         {
             children = new string[items.Count];

@@ -45,7 +45,7 @@ public sealed class Water
 
         XmlElement waterdata = waterxml.DocumentElement;
 
-        XmlNodeList waterquads = waterdata.SelectNodes("WaterQuads/Item");
+        XmlNodeList waterquads = waterdata.SelectNodesFast("WaterQuads/Item");
         for (int i = 0; i < waterquads.Count; i++)
         {
             var waterquad = new WaterQuad();
@@ -53,7 +53,7 @@ public sealed class Water
             WaterQuads.Add(waterquad);
         }
 
-        XmlNodeList calmingquads = waterdata.SelectNodes("CalmingQuads/Item");
+        XmlNodeList calmingquads = waterdata.SelectNodesFast("CalmingQuads/Item");
         for (int i = 0; i < calmingquads.Count; i++)
         {
             var calmingquad = new WaterCalmingQuad();
@@ -61,7 +61,7 @@ public sealed class Water
             CalmingQuads.Add(calmingquad);
         }
 
-        XmlNodeList wavequads = waterdata.SelectNodes("WaveQuads/Item");
+        XmlNodeList wavequads = waterdata.SelectNodesFast("WaveQuads/Item");
         for (int i = 0; i < wavequads.Count; i++)
         {
             var wavequad = new WaterWaveQuad();
