@@ -183,12 +183,12 @@ public sealed class GameFileCache
             RpfMan.ExcludePaths = GetExcludePaths();
             RpfMan.EnableMods = EnableMods;
             RpfMan.BuildExtendedJenkIndex = BuildExtendedJenkIndex;
-            RpfMan.Init(GTAFolder, GTAGen9, UpdateStatus, ErrorLog);//, true);
+            using (StartupTrace.Phase("RpfManager.Init")) RpfMan.Init(GTAFolder, GTAGen9, UpdateStatus, ErrorLog);//, true);
 
 
-            InitGlobal();
+            using (StartupTrace.Phase("GameFileCache.InitGlobal")) InitGlobal();
 
-            InitDlc();
+            using (StartupTrace.Phase("GameFileCache.InitDlc")) InitDlc();
 
 
 
@@ -293,7 +293,7 @@ public sealed class GameFileCache
         DlcRpfs = GetModdedRpfList(RpfMan.DlcRpfs);
 
         UpdateStatus("Building global dictionaries...");
-        InitGlobalDicts();
+        using (StartupTrace.Phase("GameFileCache.InitGlobalDicts")) InitGlobalDicts();
     }
 
     private void InitDlc()

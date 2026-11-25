@@ -58,32 +58,32 @@ public sealed class Space
 
         updateStatus("Scanning manifests...");
 
-        InitManifestData();
+        using (StartupTrace.Phase("Space.InitManifestData")) InitManifestData();
 
 
         updateStatus("Scanning caches...");
 
-        InitCacheData();
+        using (StartupTrace.Phase("Space.InitCacheData")) InitCacheData();
 
 
         updateStatus("Building map data store...");
 
-        InitMapDataStore();
+        using (StartupTrace.Phase("Space.InitMapDataStore")) InitMapDataStore();
 
 
         updateStatus("Building bounds store...");
 
-        InitBoundsStore();
+        using (StartupTrace.Phase("Space.InitBoundsStore")) InitBoundsStore();
 
 
         updateStatus("Loading paths...");
 
-        InitNodeGrid();
+        using (StartupTrace.Phase("Space.InitNodeGrid")) InitNodeGrid();
 
 
         updateStatus("Loading nav meshes...");
 
-        InitNavGrid();
+        using (StartupTrace.Phase("Space.InitNavGrid")) InitNavGrid();
 
 
         Inited = true;

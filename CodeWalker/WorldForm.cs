@@ -230,7 +230,7 @@ namespace CodeWalker
             LastMouseHit.WorldForm = this;
             PrevMouseHit.WorldForm = this;
 
-            initedOk = renderer.Init();
+            using (StartupTrace.Phase("Renderer.Init")) initedOk = renderer.Init();
 
             GTAFolder.UpdateEnhancedFormTitle(this);
 
@@ -241,6 +241,7 @@ namespace CodeWalker
         private void Init()
         {
             //called from WorldForm_Load
+            using var initPhase = StartupTrace.Phase("WorldForm.Init (Load event)");
 
             if (!initedOk)
             {
@@ -251,7 +252,9 @@ namespace CodeWalker
 
             MouseWheel += WorldForm_MouseWheel;
 
-            if (!GTAFolder.UpdateGTAFolder(true))
+            bool gtaFolderOk;
+            using (StartupTrace.Phase("GTAFolder.UpdateGTAFolder")) gtaFolderOk = GTAFolder.UpdateGTAFolder(true);
+            if (!gtaFolderOk)
             {
                 Close();
                 return;
@@ -274,11 +277,11 @@ namespace CodeWalker
 
             toolspanellastwidth = ToolsPanel.Width * 2; //default expanded size
 
-
-            Icons = new List<MapIcon>();
+            var iconsPhase = StartupTrace.Phase("Load map icons");
             AddIcon("Google Marker", "icon_google_marker_64x64.png", 64, 64, 11.0f, 40.0f, 1.0f);
             AddIcon("Glokon Marker", "icon_glokon_normal_32x32.png", 32, 32, 11.0f, 32.0f, 1.0f);
             AddIcon("Glokon Debug", "icon_glokon_debug_32x32.png", 32, 32, 11.5f, 32.0f, 1.0f);
+            iconsPhase.Dispose();
             MarkerIcon = Icons[1];
             LocatorIcon = Icons[2];
             foreach (MapIcon icon in Icons)
@@ -312,10 +315,10 @@ namespace CodeWalker
             UpdateToolbarShortcutsText();
 
 
-            Input.Init();
+            using (StartupTrace.Phase("Input.Init")) Input.Init();
 
 
-            renderer.Start();
+            using (StartupTrace.Phase("Renderer.Start")) renderer.Start();
         }
 
 
@@ -342,12 +345,13 @@ namespace CodeWalker
         public void InitScene(ID3D11Device device)
         {
             Trace.TraceInformation("Initializing Scene!");
+            using var initScenePhase = StartupTrace.Phase("WorldForm.InitScene (render thread)");
             int width = ClientSize.Width;
             int height = ClientSize.Height;
 
             try
             {
-                renderer.DeviceCreated(device, width, height);
+                using (StartupTrace.Phase("Renderer.DeviceCreated")) renderer.DeviceCreated(device, width, height);
             }
             catch (Exception ex)
             {
@@ -357,6 +361,7 @@ namespace CodeWalker
 
             if (Icons != null)
             {
+                using var iconTexPhase = StartupTrace.Phase("Load map icon textures");
                 foreach (MapIcon icon in Icons)
                 {
                     icon.LoadTexture(device, LogError);
@@ -370,11 +375,11 @@ namespace CodeWalker
             space.AddPersistentEntity(pedEntity);
 
 
-            LoadSettings();
+            using (StartupTrace.Phase("WorldForm.LoadSettings")) LoadSettings();
 
 
             formopen = true;
-            new Thread(ContentThread).Start();
+            new Thread(ContentThread) { Name = "CodeWalker content" }.Start();
 
             frametimer.Start();
         }
@@ -4178,13 +4183,14 @@ namespace CodeWalker
 
         private void LoadWorld()
         {
+            using var loadWorldPhase = StartupTrace.Phase("WorldForm.LoadWorld");
 
 #if !DEBUG
             try
             {
 #endif
                 UpdateStatus("Loading timecycles...");
-                timecycle.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("timecycle.Init")) timecycle.Init(gameFileCache, UpdateStatus);
                 timecycle.SetTime(renderer.timeofday);
 #if !DEBUG
             }
@@ -4196,7 +4202,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading materials...");
-                BoundsMaterialTypes.Init(gameFileCache);
+                using (StartupTrace.Phase("BoundsMaterialTypes.Init")) BoundsMaterialTypes.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4207,7 +4213,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading weather...");
-                weather.Init(gameFileCache, UpdateStatus, timecycle);
+                using (StartupTrace.Phase("weather.Init")) weather.Init(gameFileCache, UpdateStatus, timecycle);
                 UpdateWeatherTypesComboBox(weather);
 #if !DEBUG
             }
@@ -4219,7 +4225,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading clouds...");
-                clouds.Init(gameFileCache, UpdateStatus, weather);
+                using (StartupTrace.Phase("clouds.Init")) clouds.Init(gameFileCache, UpdateStatus, weather);
                 UpdateCloudTypesComboBox(clouds);
 #if !DEBUG
             }
@@ -4231,7 +4237,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading water...");
-                water.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("water.Init")) water.Init(gameFileCache, UpdateStatus);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4242,7 +4248,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading trains...");
-                trains.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("trains.Init")) trains.Init(gameFileCache, UpdateStatus);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4253,7 +4259,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading scenarios...");
-                scenarios.Init(gameFileCache, UpdateStatus, timecycle);
+                using (StartupTrace.Phase("scenarios.Init")) scenarios.Init(gameFileCache, UpdateStatus, timecycle);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4264,7 +4270,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading popzones...");
-                popzones.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("popzones.Init")) popzones.Init(gameFileCache, UpdateStatus);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4275,7 +4281,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading heightmaps...");
-                heightmaps.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("heightmaps.Init")) heightmaps.Init(gameFileCache, UpdateStatus);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4286,7 +4292,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading watermaps...");
-                watermaps.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("watermaps.Init")) watermaps.Init(gameFileCache, UpdateStatus);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4297,7 +4303,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading audio zones...");
-                audiozones.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("audiozones.Init")) audiozones.Init(gameFileCache, UpdateStatus);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4308,7 +4314,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading world...");
-                space.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("space.Init")) space.Init(gameFileCache, UpdateStatus);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4371,6 +4377,7 @@ namespace CodeWalker
 
             UpdateStatus("Scanning...");
 
+            var keysPhase = StartupTrace.Phase("GTA5Keys.LoadFromPath");
             try
             {
                 GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
@@ -4416,6 +4423,8 @@ namespace CodeWalker
             initialised = true;
 
             EnableDLCModsUI();
+
+            StartupTrace.LogSummary("World loaded");
 
 
             new Thread(() =>

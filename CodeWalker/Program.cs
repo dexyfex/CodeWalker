@@ -24,6 +24,7 @@ namespace CodeWalker
         [STAThread]
         static void Main(string[] args)
         {
+            StartupTrace.Mark("Main");
             bool menumode = false;
             bool explorermode = false;
             bool projectmode = false;
@@ -57,7 +58,7 @@ namespace CodeWalker
                 }
             }
 
-            EnsureJumpList();
+            using (StartupTrace.Phase("Program: EnsureJumpList")) EnsureJumpList();
 
             //Application.SetHighDpiMode(HighDpiMode.SystemAware);
             Application.SetColorMode(SystemColorMode.System);
@@ -66,7 +67,9 @@ namespace CodeWalker
 
 
             // Always check the GTA folder first thing
-            if (!GTAFolder.UpdateGTAFolder(Properties.Settings.Default.RememberGTAFolder))
+            bool gtaFolderOk;
+            using (StartupTrace.Phase("Program: GTAFolder.UpdateGTAFolder")) gtaFolderOk = GTAFolder.UpdateGTAFolder(Properties.Settings.Default.RememberGTAFolder);
+            if (!gtaFolderOk)
             {
                 MessageBox.Show("Could not load CodeWalker because no valid GTA 5 folder was selected. CodeWalker will now exit.", "GTA 5 Folder Not Found", MessageBoxButtons.OK, MessageBoxIcon.Stop);
                 return;

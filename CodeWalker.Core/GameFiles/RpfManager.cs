@@ -44,7 +44,8 @@ public sealed class RpfManager
 
         string replpath = folder + "\\";
         var sopt = rootOnly ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories;
-        string[] allfiles = Directory.GetFiles(folder, "*.rpf", sopt);
+        string[] allfiles;
+        using (StartupTrace.Phase("RpfManager: find .rpf files")) allfiles = Directory.GetFiles(folder, "*.rpf", sopt);
 
         BaseRpfs = new List<RpfFile>();
         ModRpfs = new List<RpfFile>();
@@ -95,7 +96,7 @@ public sealed class RpfManager
         if (buildIndex)
         {
             updateStatus("Building jenkindex...");
-            BuildBaseJenkIndex();
+            using (StartupTrace.Phase("RpfManager.BuildBaseJenkIndex")) BuildBaseJenkIndex();
         }
 
         updateStatus("Scan complete");
