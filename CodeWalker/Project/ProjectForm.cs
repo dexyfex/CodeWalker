@@ -148,11 +148,11 @@ namespace CodeWalker.Project
             }
             else
             {
-                GameFileCache = GameFileCacheFactory.Create();
+                GameFileCache = GameFileCacheFactory.Create(UpdateStatus, UpdateError);
                 new Thread(new ThreadStart(() =>
                 {
                     GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
-                    GameFileCache.Init(UpdateStatus, UpdateError);
+                    GameFileCache.Init();
                     RpfMan = GameFileCache.RpfMan;
                 })).Start();
             }

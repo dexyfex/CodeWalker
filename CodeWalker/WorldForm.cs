@@ -66,8 +66,8 @@ namespace CodeWalker
         Vector3 prevworldpos = FloatUtil.ParseVector3String(Settings.Default.StartPosition);
 
 
-        public GameFileCache GameFileCache { get { return gameFileCache; } }
-        GameFileCache gameFileCache = GameFileCacheFactory.Create();
+        readonly GameFileCache gameFileCache;
+        public GameFileCache GameFileCache => gameFileCache;
 
 
         WorldControlMode ControlMode = WorldControlMode.Free;
@@ -214,13 +214,18 @@ namespace CodeWalker
         int toolsPanelResizeStartRight = 0;
 
         bool initedOk = false;
+        bool firstFrameTraced = false;
+        bool firstLoadedFrameTraced = false;
 
 
         public WorldForm()
         {
-            InitializeComponent();
+            using var ctorPhase = StartupTrace.Phase("WorldForm ctor");
 
-            renderer = new Renderer(this, gameFileCache);
+            using (StartupTrace.Phase("WorldForm.InitializeComponent")) InitializeComponent();
+
+            using (StartupTrace.Phase("GameFileCacheFactory.Create")) gameFileCache = GameFileCacheFactory.Create(UpdateStatus, LogError);
+            using (StartupTrace.Phase("new Renderer")) renderer = new Renderer(this, gameFileCache);
             camera = renderer.camera;
             timecycle = renderer.timecycle;
             weather = renderer.weather;
@@ -4395,12 +4400,16 @@ namespace CodeWalker
                 Close();
                 return;
             }
+            keysPhase.Dispose();
 
-            gameFileCache.Init(UpdateStatus, LogError);
+            using (StartupTrace.Phase("GameFileCache.Init")) gameFileCache.Init();
 
-            UpdateDlcListComboBox(gameFileCache.DlcNameList);
+            using (StartupTrace.Phase("Update DLC list and UI"))
+            {
+                UpdateDlcListComboBox(gameFileCache.DlcNameList);
 
-            EnableCacheDependentUI();
+                EnableCacheDependentUI();
+            }
 
 
 #if !DEBUG

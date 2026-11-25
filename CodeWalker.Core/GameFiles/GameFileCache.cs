@@ -23,8 +23,8 @@ namespace CodeWalker.GameFiles;
 public sealed class GameFileCache
 {
     public RpfManager? RpfMan;
-    private Action<string>? UpdateStatus;
-    private Action<string>? ErrorLog;
+    private readonly Action<string> UpdateStatus;
+    private readonly Action<string> ErrorLog;
     public int MaxItemsPerLoop = 10; //to keep things flowing...
 
     private ConcurrentQueue<GameFile> requestQueue = new ConcurrentQueue<GameFile>();
@@ -137,9 +137,11 @@ public sealed class GameFileCache
 
 
 
-    public GameFileCache(long size, double cacheTime, string folder, bool gen9, string dlc, bool mods, string excludeFolders)
+    public GameFileCache(long size, double cacheTime, string folder, bool gen9, string dlc, bool mods, string excludeFolders, Action<string> updateStatus, Action<string> errorLog)
     {
         Instance = this;
+        UpdateStatus = updateStatus;
+        ErrorLog = errorLog;
         mainCache = new Cache<GameFileCacheKey, GameFile>(size, cacheTime);//2GB is good as default
         SelectedDlc = dlc;
         EnableDlc = !string.IsNullOrEmpty(SelectedDlc);
@@ -165,15 +167,12 @@ public sealed class GameFileCache
         } //empty the old queue out...
     }
 
-    public void Init(Action<string> updateStatus, Action<string> errorLog)
+    public void Init()
     {
-        UpdateStatus = updateStatus;
-        ErrorLog = errorLog;
-
         Clear();
 
 
-        if (RpfMan == null)
+        if (RpfMan is null)
         {
             //EnableDlc = !string.IsNullOrEmpty(SelectedDlc);
 
@@ -238,11 +237,8 @@ public sealed class GameFileCache
 
         IsInited = true;
     }
-    public void Init(Action<string> updateStatus, Action<string> errorLog, List<RpfFile> allRpfs)
+    public void Init(List<RpfFile> allRpfs)
     {
-        UpdateStatus = updateStatus;
-        ErrorLog = errorLog;
-
         Clear();
 
         PreloadedMode = true;

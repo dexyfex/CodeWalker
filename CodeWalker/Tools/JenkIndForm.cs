@@ -40,9 +40,9 @@ namespace CodeWalker.Tools
                     Task.Run(() =>
                     {
                         GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
-                        GameFileCache gfc = GameFileCacheFactory.Create();
+                        GameFileCache gfc = GameFileCacheFactory.Create(UpdateStatus, UpdateStatus);
                         gfc.DoFullStringIndex = true;
-                        gfc.Init(UpdateStatus, UpdateStatus);
+                        gfc.Init();
                         IndexBuildComplete();
                     });
                 }

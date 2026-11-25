@@ -47,15 +47,15 @@ public static class StartupBenchmark
         GTA5Keys.LoadFromPath(settings.GtaPath, false, settings.GtaKey);
 
         // Same arguments as GameFileCacheFactory.Create() with CodeWalker's default settings.
-        var cache = new GameFileCache(2147483648, 10, settings.GtaPath, false, "", false, "Installers;_CommonRedist");
-        timer.Begin("RPF scan");
-        cache.Init(status =>
+        var cache = new GameFileCache(2147483648, 10, settings.GtaPath, false, "", false, "Installers;_CommonRedist", status =>
         {
             if (CacheStages.TryGetValue(status, out var stage))
             {
                 timer.Begin(stage);
             }
         }, _ => { });
+        timer.Begin("RPF scan");
+        cache.Init();
 
         // WorldForm.LoadWorld()
         void NoStatus(string _) { }

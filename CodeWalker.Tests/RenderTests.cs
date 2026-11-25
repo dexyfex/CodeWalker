@@ -96,7 +96,7 @@ public class RenderTests
     private static Frame Render(string name, Action<Renderer>? draw = null, bool warp = false)
     {
         // An uninitialised cache: nothing is loaded from game files.
-        var cache = new GameFileCache(0, 0, "", false, "", false, "");
+        var cache = new GameFileCache(0, 0, "", false, "", false, "", _ => { }, _ => { });
         var renderer = new Renderer(null, cache);
         renderer.InitHeadless(Width, Height, warp || UseWarp);
         try
@@ -145,7 +145,7 @@ public class RenderTests
     [Fact]
     public void Cleared_target_reads_back_as_the_clear_colour()
     {
-        var renderer = new Renderer(null, new GameFileCache(0, 0, "", false, "", false, ""));
+        var renderer = new Renderer(null, new GameFileCache(0, 0, "", false, "", false, "", _ => { }, _ => { }));
         renderer.InitHeadless(Width, Height, UseWarp);
         try
         {

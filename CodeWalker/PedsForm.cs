@@ -51,7 +51,7 @@ namespace CodeWalker
         System.Drawing.Point MouseLastPoint;
 
 
-        public GameFileCache GameFileCache { get; } = GameFileCacheFactory.Create();
+        public GameFileCache GameFileCache { get; }
 
 
         InputManager Input = new InputManager();
@@ -120,6 +120,8 @@ namespace CodeWalker
         public PedsForm()
         {
             InitializeComponent();
+
+            GameFileCache = GameFileCacheFactory.Create(UpdateStatus, LogError);
 
             ComponentComboBoxes = new[]
             {
@@ -350,7 +352,7 @@ namespace CodeWalker
             GameFileCache.LoadArchetypes = false;//to speed things up a little
             GameFileCache.BuildExtendedJenkIndex = false;//to speed things up a little
             GameFileCache.DoFullStringIndex = true;//to get all global text from DLC...
-            GameFileCache.Init(UpdateStatus, LogError);
+            GameFileCache.Init();
 
             //UpdateDlcListComboBox(gameFileCache.DlcNameList);
 

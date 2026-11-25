@@ -49,7 +49,7 @@ namespace CodeWalker
         private MainTreeFolder? SearchResults;
 
         private List<RpfFile>? AllRpfs { get; set; }
-        private GameFileCache FileCache { get; set; } = GameFileCacheFactory.Create();
+        private GameFileCache FileCache { get; }
         private object? FileCacheSyncRoot = new object();
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -62,6 +62,8 @@ namespace CodeWalker
         public ExploreForm()
         {
             InitializeComponent();
+
+            FileCache = GameFileCacheFactory.Create(UpdateStatus, UpdateErrorLog);
 
             SetTheme(Settings.Default.ExplorerWindowTheme, false);
 
@@ -264,7 +266,7 @@ namespace CodeWalker
                         UpdateStatus("Loading file cache...");
                         using var _ = ExplorerBenchmark.Time("File cache (background)");
                         var allRpfs = AllRpfs;
-                        FileCache.Init(UpdateStatus, UpdateErrorLog, allRpfs); //inits main dicts and archetypes only...
+                        FileCache.Init(allRpfs); //inits main dicts and archetypes only...
 
                         UpdateStatus("Loading materials...");
                         BoundsMaterialTypes.Init(FileCache);
