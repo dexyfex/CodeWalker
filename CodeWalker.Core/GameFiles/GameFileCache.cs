@@ -2258,9 +2258,11 @@ public sealed class GameFileCache
             return ytd;
         }
     }
-    public YmapFile GetYmap(uint hash)
+    public YmapFile? GetYmap(uint hash)
     {
-        if (!IsInited) return null;
+        if (!IsInited)
+            return null;
+        
         lock (requestSyncRoot)
         {
             var key = new GameFileCacheKey(hash, GameFileType.Ymap);
@@ -2333,9 +2335,11 @@ public sealed class GameFileCache
             return yft;
         }
     }
-    public YbnFile GetYbn(uint hash)
+    public YbnFile? GetYbn(uint hash)
     {
-        if (!IsInited) return null;
+        if (!IsInited)
+            return null;
+        
         lock (requestSyncRoot)
         {
             var key = new GameFileCacheKey(hash, GameFileType.Ybn);
@@ -2368,9 +2372,11 @@ public sealed class GameFileCache
             return ybn;
         }
     }
-    public YcdFile GetYcd(uint hash)
+    public YcdFile? GetYcd(uint hash)
     {
-        if (!IsInited) return null;
+        if (!IsInited)
+            return null;
+        
         lock (requestSyncRoot)
         {
             var key = new GameFileCacheKey(hash, GameFileType.Ycd);
@@ -2403,9 +2409,11 @@ public sealed class GameFileCache
             return ycd;
         }
     }
-    public YedFile GetYed(uint hash)
+    public YedFile? GetYed(uint hash)
     {
-        if (!IsInited) return null;
+        if (!IsInited)
+            return null;
+        
         lock (requestSyncRoot)
         {
             var key = new GameFileCacheKey(hash, GameFileType.Yed);
@@ -2413,22 +2421,20 @@ public sealed class GameFileCache
             if (yed == null)
             {
                 var e = GetYedEntry(hash);
-                if (e != null)
+                if (e is null)
                 {
-                    yed = new YedFile(e);
-                    if (mainCache.TryAdd(key, yed))
-                    {
-                        TryLoadEnqueue(yed);
-                    }
-                    else
-                    {
-                        yed.LoadQueued = false;
-                        //ErrorLog("Out of cache space - couldn't load yed: " + JenkIndex.GetString(hash)); //too spammy...
-                    }
+                    return null;
+                }
+                
+                yed = new YedFile(e);
+                if (mainCache.TryAdd(key, yed))
+                {
+                    TryLoadEnqueue(yed);
                 }
                 else
                 {
-                    //ErrorLog("Yed not found: " + JenkIndex.GetString(hash)); //too spammy...
+                    yed.LoadQueued = false;
+                    //ErrorLog("Out of cache space - couldn't load yed: " + JenkIndex.GetString(hash)); //too spammy...
                 }
             }
             else if (!yed.Loaded)
@@ -2438,9 +2444,11 @@ public sealed class GameFileCache
             return yed;
         }
     }
-    public YnvFile GetYnv(uint hash)
+    public YnvFile? GetYnv(uint hash)
     {
-        if (!IsInited) return null;
+        if (!IsInited)
+            return null;
+        
         lock (requestSyncRoot)
         {
             var key = new GameFileCacheKey(hash, GameFileType.Ynv);
@@ -2448,22 +2456,19 @@ public sealed class GameFileCache
             if (ynv == null)
             {
                 var e = GetYnvEntry(hash);
-                if (e != null)
+                if (e == null)
                 {
-                    ynv = new YnvFile(e);
-                    if (mainCache.TryAdd(key, ynv))
-                    {
-                        TryLoadEnqueue(ynv);
-                    }
-                    else
-                    {
-                        ynv.LoadQueued = false;
-                        //ErrorLog("Out of cache space - couldn't load ycd: " + JenkIndex.GetString(hash)); //too spammy...
-                    }
+                    return null;
+                }
+                ynv = new YnvFile(e);
+                if (mainCache.TryAdd(key, ynv))
+                {
+                    TryLoadEnqueue(ynv);
                 }
                 else
                 {
-                    //ErrorLog("Ycd not found: " + JenkIndex.GetString(hash)); //too spammy...
+                    ynv.LoadQueued = false;
+                    //ErrorLog("Out of cache space - couldn't load ycd: " + JenkIndex.GetString(hash)); //too spammy...
                 }
             }
             else if (!ynv.Loaded)
@@ -2480,16 +2485,19 @@ public sealed class GameFileCache
         _ = YdrDict.TryGetValue(hash, out var entry);
         return entry;
     }
+    
     public RpfFileEntry? GetYddEntry(uint hash)
     {
         _ = YddDict.TryGetValue(hash, out var entry);
         return entry;
     }
+    
     public RpfFileEntry? GetYtdEntry(uint hash)
     {
         _ = YtdDict.TryGetValue(hash, out var entry);
         return entry;
     }
+    
     public RpfFileEntry? GetYmapEntry(uint hash)
     {
         if (!YmapDict.TryGetValue(hash, out var entry))
@@ -2498,26 +2506,31 @@ public sealed class GameFileCache
         }
         return entry;
     }
+    
     public RpfFileEntry? GetYftEntry(uint hash)
     {
         _ = YftDict.TryGetValue(hash, out var entry);
         return entry;
     }
+    
     public RpfFileEntry? GetYbnEntry(uint hash)
     {
         _ = YbnDict.TryGetValue(hash, out var entry);
         return entry;
     }
+    
     public RpfFileEntry? GetYcdEntry(uint hash)
     {
         _ = YcdDict.TryGetValue(hash, out var entry);
         return entry;
     }
+    
     public RpfFileEntry? GetYedEntry(uint hash)
     {
         _ = YedDict.TryGetValue(hash, out var entry);
         return entry;
     }
+    
     public RpfFileEntry? GetYnvEntry(uint hash)
     {
         _ = YnvDict.TryGetValue(hash, out var entry);

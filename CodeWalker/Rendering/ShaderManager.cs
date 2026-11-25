@@ -37,8 +37,8 @@ namespace CodeWalker.Rendering
 
 
 
-        public DeferredScene DefScene { get; set; }
-        public PostProcessor HDR { get; set; }
+        public DeferredScene? DefScene { get; set; }
+        public PostProcessor? HDR { get; set; }
         public BasicShader Basic { get; set; }
         public CableShader Cable { get; set; }
         public WaterShader Water { get; set; }
@@ -54,7 +54,7 @@ namespace CodeWalker.Rendering
         public WidgetShader Widgets { get; set; }
 
         public bool shadows = Settings.Default.Shadows;
-        public Shadowmap Shadowmap { get; set; }
+        public Shadowmap? Shadowmap { get; set; }
         List<RenderableGeometryInst> shadowcasters = new List<RenderableGeometryInst>();
         List<RenderableGeometryInst> shadowbatch = new List<RenderableGeometryInst>();
         List<ShaderBatch> shadowbatches = new List<ShaderBatch>();
@@ -223,7 +223,8 @@ namespace CodeWalker.Rendering
 
         public void Dispose()
         {
-            if (disposed) return;
+            if (disposed)
+                return;
             disposed = true;
 
             dsEnabled.Dispose();
@@ -254,19 +255,19 @@ namespace CodeWalker.Rendering
             Water.Dispose();
 
 
-            if (DefScene != null)
+            if (DefScene is not null)
             {
                 DefScene.Dispose();
                 DefScene = null;
             }
 
-            if (HDR != null)
+            if (HDR is not null)
             {
                 HDR.Dispose();
                 HDR = null;
             }
 
-            if (Shadowmap != null)
+            if (Shadowmap is not null)
             {
                 Shadowmap.Dispose();
                 Shadowmap = null;

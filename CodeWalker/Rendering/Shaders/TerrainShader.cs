@@ -69,24 +69,24 @@ namespace CodeWalker.Rendering
     {
         bool disposed = false;
 
-        ID3D11VertexShader pncctvs;
-        ID3D11VertexShader pnccttvs;
-        ID3D11VertexShader pnccttxvs;
-        ID3D11VertexShader pncctttxvs;
-        ID3D11VertexShader pncctxvs;
-        ID3D11VertexShader pnctttxvs;
-        ID3D11VertexShader pncttxvs;
-        ID3D11PixelShader terrainps;
-        ID3D11PixelShader terrainpsdef;
-        GpuVarsBuffer<TerrainShaderVSSceneVars> VSSceneVars;
-        GpuVarsBuffer<TerrainShaderVSEntityVars> VSEntityVars;
-        GpuVarsBuffer<TerrainShaderVSModelVars> VSModelVars;
-        GpuVarsBuffer<TerrainShaderVSGeomVars> VSGeomVars;
-        GpuVarsBuffer<TerrainShaderPSSceneVars> PSSceneVars;
-        GpuVarsBuffer<TerrainShaderPSGeomVars> PSGeomVars;
-        ID3D11SamplerState texsampler;
-        ID3D11SamplerState texsampleranis;
-        ID3D11SamplerState texsamplertnt;
+        readonly ID3D11VertexShader _pncctvs;
+        readonly ID3D11VertexShader _pnccttvs;
+        readonly ID3D11VertexShader _pnccttxvs;
+        readonly ID3D11VertexShader _pncctttxvs;
+        readonly ID3D11VertexShader _pncctxvs;
+        readonly ID3D11VertexShader _pnctttxvs;
+        readonly ID3D11VertexShader _pncttxvs;
+        readonly ID3D11PixelShader _terrainps;
+        readonly ID3D11PixelShader _terrainpsdef;
+        readonly GpuVarsBuffer<TerrainShaderVSSceneVars> _vsSceneVars;
+        readonly GpuVarsBuffer<TerrainShaderVSEntityVars> _vsEntityVars;
+        readonly GpuVarsBuffer<TerrainShaderVSModelVars> _vsModelVars;
+        readonly GpuVarsBuffer<TerrainShaderVSGeomVars> _vsGeomVars;
+        readonly GpuVarsBuffer<TerrainShaderPSSceneVars> _psSceneVars;
+        readonly GpuVarsBuffer<TerrainShaderPSGeomVars> _psGeomVars;
+        ID3D11SamplerState _texsampler;
+        ID3D11SamplerState _texsampleranis;
+        ID3D11SamplerState _texsamplertnt;
         public bool AnisotropicFilter = false;
         public WorldRenderMode RenderMode = WorldRenderMode.Default;
         public int RenderVertexColourIndex = 1;
@@ -95,7 +95,7 @@ namespace CodeWalker.Rendering
         public ShaderParamNames RenderTextureSampler = ShaderParamNames.DiffuseSampler;
         public bool Deferred = false;
 
-        private Dictionary<VertexType, ID3D11InputLayout> layouts = new Dictionary<VertexType, ID3D11InputLayout>();
+        private readonly Dictionary<VertexType, ID3D11InputLayout> layouts = new Dictionary<VertexType, ID3D11InputLayout>();
 
 
         public TerrainShader(ID3D11Device device)
@@ -110,22 +110,22 @@ namespace CodeWalker.Rendering
             byte[] psbytes = PathUtil.ReadAllBytes("Shaders\\TerrainPS.cso");
             byte[] psdefbytes = PathUtil.ReadAllBytes("Shaders\\TerrainPS_Deferred.cso");
 
-            pncctvs = device.CreateVertexShader(vspncct);
-            pnccttvs = device.CreateVertexShader(vspncctt);
-            pnccttxvs = device.CreateVertexShader(vspnccttx);
-            pncctttxvs = device.CreateVertexShader(vspncctttx);
-            pncctxvs = device.CreateVertexShader(vspncctx);
-            pnctttxvs = device.CreateVertexShader(vspnctttx);
-            pncttxvs = device.CreateVertexShader(vspncttx);
-            terrainps = device.CreatePixelShader(psbytes);
-            terrainpsdef = device.CreatePixelShader(psdefbytes);
+            _pncctvs = device.CreateVertexShader(vspncct);
+            _pnccttvs = device.CreateVertexShader(vspncctt);
+            _pnccttxvs = device.CreateVertexShader(vspnccttx);
+            _pncctttxvs = device.CreateVertexShader(vspncctttx);
+            _pncctxvs = device.CreateVertexShader(vspncctx);
+            _pnctttxvs = device.CreateVertexShader(vspnctttx);
+            _pncttxvs = device.CreateVertexShader(vspncttx);
+            _terrainps = device.CreatePixelShader(psbytes);
+            _terrainpsdef = device.CreatePixelShader(psdefbytes);
 
-            VSSceneVars = new GpuVarsBuffer<TerrainShaderVSSceneVars>(device);
-            VSEntityVars = new GpuVarsBuffer<TerrainShaderVSEntityVars>(device);
-            VSModelVars = new GpuVarsBuffer<TerrainShaderVSModelVars>(device);
-            VSGeomVars = new GpuVarsBuffer<TerrainShaderVSGeomVars>(device);
-            PSSceneVars = new GpuVarsBuffer<TerrainShaderPSSceneVars>(device);
-            PSGeomVars = new GpuVarsBuffer<TerrainShaderPSGeomVars>(device);
+            _vsSceneVars = new GpuVarsBuffer<TerrainShaderVSSceneVars>(device);
+            _vsEntityVars = new GpuVarsBuffer<TerrainShaderVSEntityVars>(device);
+            _vsModelVars = new GpuVarsBuffer<TerrainShaderVSModelVars>(device);
+            _vsGeomVars = new GpuVarsBuffer<TerrainShaderVSGeomVars>(device);
+            _psSceneVars = new GpuVarsBuffer<TerrainShaderPSSceneVars>(device);
+            _psGeomVars = new GpuVarsBuffer<TerrainShaderPSGeomVars>(device);
 
             //supported layouts - requires Position, Normal, Colour, Texcoord
             layouts.Add(VertexType.PNCCT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCT), vspncct));
@@ -139,7 +139,7 @@ namespace CodeWalker.Rendering
 
 
 
-            texsampler = device.CreateSamplerState(new SamplerDescription()
+            _texsampler = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
@@ -152,7 +152,7 @@ namespace CodeWalker.Rendering
                 MinLOD = 0,
                 MipLODBias = 0,
             });
-            texsampleranis = device.CreateSamplerState(new SamplerDescription()
+            _texsampleranis = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
@@ -165,7 +165,7 @@ namespace CodeWalker.Rendering
                 MinLOD = 0,
                 MipLODBias = 0,
             });
-            texsamplertnt = device.CreateSamplerState(new SamplerDescription()
+            _texsamplertnt = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
@@ -245,30 +245,29 @@ namespace CodeWalker.Rendering
         }
         private void SetVertexShader(ID3D11DeviceContext context, VertexType type)
         {
-            ID3D11VertexShader vs = pnccttxvs;
+            ID3D11VertexShader vs = _pnccttxvs;
             switch (type)
             {
-                case VertexType.PNCCT: vs = pncctvs; break;
-                case VertexType.PNCCTT: vs = pnccttvs; break;
-                case VertexType.PNCTTX: vs = pncttxvs; break;
-                case VertexType.PNCTTTX_3: vs = pnctttxvs; break;
-                case VertexType.PNCCTX: vs = pncctxvs; break;
-                case VertexType.PNCCTTX: vs = pnccttxvs; break;
-                case VertexType.PNCCTTX_2: vs = pnccttxvs; break;
-                case VertexType.PNCCTTTX: vs = pncctttxvs; break;
+                case VertexType.PNCCT: vs = _pncctvs; break;
+                case VertexType.PNCCTT: vs = _pnccttvs; break;
+                case VertexType.PNCTTX: vs = _pncttxvs; break;
+                case VertexType.PNCTTTX_3: vs = _pnctttxvs; break;
+                case VertexType.PNCCTX: vs = _pncctxvs; break;
+                case VertexType.PNCCTTX: vs = _pnccttxvs; break;
+                case VertexType.PNCCTTX_2: vs = _pnccttxvs; break;
+                case VertexType.PNCCTTTX: vs = _pncctttxvs; break;
             }
             context.VSSetShader(vs);
         }
 
         public override void SetShader(ID3D11DeviceContext context)
         {
-            context.PSSetShader(Deferred ? terrainpsdef : terrainps);
+            context.PSSetShader(Deferred ? _terrainpsdef : _terrainps);
         }
 
         public override bool SetInputLayout(ID3D11DeviceContext context, VertexType type)
         {
-            ID3D11InputLayout l;
-            if (layouts.TryGetValue(type, out l))
+            if (layouts.TryGetValue(type, out var l))
             {
                 SetVertexShader(context, type); //need to use the correct VS.
                 context.IASetInputLayout(l);
@@ -318,18 +317,18 @@ namespace CodeWalker.Rendering
             }
 
 
-            VSSceneVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
-            VSSceneVars.Update(context);
-            VSSceneVars.SetVSCBuffer(context, 0);
+            _vsSceneVars.Vars.ViewProj = Matrix4x4.Transpose(camera.ViewProjMatrix);
+            _vsSceneVars.Update(context);
+            _vsSceneVars.SetVSCBuffer(context, 0);
 
 
-            PSSceneVars.Vars.GlobalLights = lights.Params;
-            PSSceneVars.Vars.EnableShadows = (shadowmap != null) ? 1u : 0u;
-            PSSceneVars.Vars.RenderMode = rendermode;
-            PSSceneVars.Vars.RenderModeIndex = rendermodeind;
-            PSSceneVars.Vars.RenderSamplerCoord = (uint)RenderTextureSamplerCoord;
-            PSSceneVars.Update(context);
-            PSSceneVars.SetPSCBuffer(context, 0);
+            _psSceneVars.Vars.GlobalLights = lights.Params;
+            _psSceneVars.Vars.EnableShadows = (shadowmap != null) ? 1u : 0u;
+            _psSceneVars.Vars.RenderMode = rendermode;
+            _psSceneVars.Vars.RenderModeIndex = rendermodeind;
+            _psSceneVars.Vars.RenderSamplerCoord = (uint)RenderTextureSamplerCoord;
+            _psSceneVars.Update(context);
+            _psSceneVars.SetPSCBuffer(context, 0);
 
             if (shadowmap != null)
             {
@@ -339,22 +338,22 @@ namespace CodeWalker.Rendering
 
         public override void SetEntityVars(ID3D11DeviceContext context, ref RenderableInst rend)
         {
-            VSEntityVars.Vars.CamRel = new Vector4(rend.CamRel, 0.0f);
-            VSEntityVars.Vars.Orientation = rend.Orientation;
-            VSEntityVars.Vars.Scale = rend.Scale;
-            VSEntityVars.Vars.HasSkeleton = rend.Renderable.HasSkeleton ? 1u : 0;
-            VSEntityVars.Vars.HasTransforms = rend.Renderable.HasTransforms ? 1u : 0;
-            VSEntityVars.Vars.TintPaletteIndex = rend.TintPaletteIndex;
-            VSEntityVars.Update(context);
-            VSEntityVars.SetVSCBuffer(context, 2);
+            _vsEntityVars.Vars.CamRel = new Vector4(rend.CamRel, 0.0f);
+            _vsEntityVars.Vars.Orientation = rend.Orientation;
+            _vsEntityVars.Vars.Scale = rend.Scale;
+            _vsEntityVars.Vars.HasSkeleton = rend.Renderable.HasSkeleton ? 1u : 0;
+            _vsEntityVars.Vars.HasTransforms = rend.Renderable.HasTransforms ? 1u : 0;
+            _vsEntityVars.Vars.TintPaletteIndex = rend.TintPaletteIndex;
+            _vsEntityVars.Update(context);
+            _vsEntityVars.SetVSCBuffer(context, 2);
         }
 
         public override void SetModelVars(ID3D11DeviceContext context, RenderableModel model)
         {
             if (!model.UseTransform) return;
-            VSModelVars.Vars.Transform = Matrix4x4.Transpose(model.Transform);
-            VSModelVars.Update(context);
-            VSModelVars.SetVSCBuffer(context, 3);
+            _vsModelVars.Vars.Transform = Matrix4x4.Transpose(model.Transform);
+            _vsModelVars.Update(context);
+            _vsModelVars.SetVSCBuffer(context, 3);
         }
 
         public override void SetGeomVars(ID3D11DeviceContext context, RenderableGeometry geom)
@@ -374,7 +373,7 @@ namespace CodeWalker.Rendering
             float tntpalind = 0.0f;
             bool usevc = true;
 
-            if ((geom.RenderableTextures != null) && (geom.RenderableTextures.Length > 0))
+            if (geom.RenderableTextures is { Length: > 0 })
             {
                 for (int i = 0; i < geom.RenderableTextures.Length; i++)
                 {
@@ -382,7 +381,7 @@ namespace CodeWalker.Rendering
                     if (geom.HDTextureEnable)
                     {
                         var hdtex = geom.RenderableTexturesHD[i];
-                        if ((hdtex != null) && (hdtex.IsLoaded))
+                        if (hdtex is { IsLoaded: true })
                         {
                             itex = hdtex;
                         }
@@ -428,7 +427,7 @@ namespace CodeWalker.Rendering
                             if (tintpal.Key != null)
                             {
                                 //this is slightly dodgy but vsentvarsdata should have the correct value in it...
-                                tntpalind = (VSEntityVars.Vars.TintPaletteIndex + 0.5f) / tintpal.Key.Height;
+                                tntpalind = (_vsEntityVars.Vars.TintPaletteIndex + 0.5f) / tintpal.Key.Height;
                             }
                             break;
                     }
@@ -522,14 +521,14 @@ namespace CodeWalker.Rendering
                 }
             }
 
-            bool usediff0 = ((texture0 != null) && (texture0.ShaderResourceView != null));
-            bool usediff1 = ((texture1 != null) && (texture1.ShaderResourceView != null));
-            bool usediff2 = ((texture2 != null) && (texture2.ShaderResourceView != null));
-            bool usediff3 = ((texture3 != null) && (texture3.ShaderResourceView != null));
-            bool usediff4 = ((texture4 != null) && (texture4.ShaderResourceView != null));
-            bool usemask = ((texturemask != null) && (texturemask.ShaderResourceView != null));
-            bool usetint = ((tintpal != null) && (tintpal.ShaderResourceView != null));
-            bool usenm = (((normals0 != null) && (normals0.ShaderResourceView != null)) || ((normals1 != null) && (normals1.ShaderResourceView != null)));
+            bool usediff0 = texture0?.ShaderResourceView is not null;
+            bool usediff1 = texture1?.ShaderResourceView is not null;
+            bool usediff2 = texture2?.ShaderResourceView is not null;
+            bool usediff3 = texture3?.ShaderResourceView is not null;
+            bool usediff4 = texture4?.ShaderResourceView is not null;
+            bool usemask = texturemask?.ShaderResourceView is not null;
+            bool usetint = tintpal?.ShaderResourceView is not null;
+            bool usenm = normals0?.ShaderResourceView is not null || normals1?.ShaderResourceView is not null;
 
 
             float bumpiness = 1.0f;
@@ -539,28 +538,28 @@ namespace CodeWalker.Rendering
             }
 
 
-            PSGeomVars.Vars.EnableTexture0 = usediff0 ? 1u : 0u;
-            PSGeomVars.Vars.EnableTexture1 = usediff1 ? 1u : 0u;
-            PSGeomVars.Vars.EnableTexture2 = usediff2 ? 1u : 0u;
-            PSGeomVars.Vars.EnableTexture3 = usediff3 ? 1u : 0u;
-            PSGeomVars.Vars.EnableTexture4 = usediff4 ? 1u : 0u;
-            PSGeomVars.Vars.EnableTextureMask = usemask ? 1u : 0u;
-            PSGeomVars.Vars.EnableNormalMap = usenm ? 1u : 0u;
-            PSGeomVars.Vars.ShaderName = geom.DrawableGeom.Shader.Name.Hash;
-            PSGeomVars.Vars.EnableTint = usetint ? 1u : 0u;
-            PSGeomVars.Vars.EnableVertexColour = usevc ? 1u : 0u;
-            PSGeomVars.Vars.bumpiness = bumpiness;//
-            PSGeomVars.Update(context);
-            PSGeomVars.SetPSCBuffer(context, 2);
+            _psGeomVars.Vars.EnableTexture0 = usediff0 ? 1u : 0u;
+            _psGeomVars.Vars.EnableTexture1 = usediff1 ? 1u : 0u;
+            _psGeomVars.Vars.EnableTexture2 = usediff2 ? 1u : 0u;
+            _psGeomVars.Vars.EnableTexture3 = usediff3 ? 1u : 0u;
+            _psGeomVars.Vars.EnableTexture4 = usediff4 ? 1u : 0u;
+            _psGeomVars.Vars.EnableTextureMask = usemask ? 1u : 0u;
+            _psGeomVars.Vars.EnableNormalMap = usenm ? 1u : 0u;
+            _psGeomVars.Vars.ShaderName = geom.DrawableGeom.Shader.Name.Hash;
+            _psGeomVars.Vars.EnableTint = usetint ? 1u : 0u;
+            _psGeomVars.Vars.EnableVertexColour = usevc ? 1u : 0u;
+            _psGeomVars.Vars.bumpiness = bumpiness;//
+            _psGeomVars.Update(context);
+            _psGeomVars.SetPSCBuffer(context, 2);
 
-            VSGeomVars.Vars.EnableTint = usetint ? 1u : 0u;
-            VSGeomVars.Vars.TintYVal = tntpalind;
-            VSGeomVars.Update(context);
-            VSGeomVars.SetVSCBuffer(context, 4);
+            _vsGeomVars.Vars.EnableTint = usetint ? 1u : 0u;
+            _vsGeomVars.Vars.TintYVal = tntpalind;
+            _vsGeomVars.Update(context);
+            _vsGeomVars.SetVSCBuffer(context, 4);
 
 
-            context.VSSetSampler(0, texsamplertnt);
-            context.PSSetSampler(0, AnisotropicFilter ? texsampleranis : texsampler);
+            context.VSSetSampler(0, _texsamplertnt);
+            context.PSSetSampler(0, AnisotropicFilter ? _texsampleranis : _texsampler);
 
             if (usediff0) texture0.SetPSResource(context, 0);
             if (usediff1) texture1.SetPSResource(context, 2);
@@ -610,22 +609,23 @@ namespace CodeWalker.Rendering
 
         public void Dispose()
         {
-            if (disposed) return;
+            if (disposed)
+                return;
 
-            if (texsampler != null)
+            if (_texsampler is not null)
             {
-                texsampler.Dispose();
-                texsampler = null;
+                _texsampler.Dispose();
+                _texsampler = null;
             }
-            if (texsampleranis != null)
+            if (_texsampleranis is not null)
             {
-                texsampleranis.Dispose();
-                texsampleranis = null;
+                _texsampleranis.Dispose();
+                _texsampleranis = null;
             }
-            if (texsamplertnt != null)
+            if (_texsamplertnt is not null)
             {
-                texsamplertnt.Dispose();
-                texsamplertnt = null;
+                _texsamplertnt.Dispose();
+                _texsamplertnt = null;
             }
 
             foreach (ID3D11InputLayout layout in layouts.Values)
@@ -634,22 +634,22 @@ namespace CodeWalker.Rendering
             }
             layouts.Clear();
 
-            VSSceneVars.Dispose();
-            VSEntityVars.Dispose();
-            VSModelVars.Dispose();
-            VSGeomVars.Dispose();
-            PSSceneVars.Dispose();
-            PSGeomVars.Dispose();
+            _vsSceneVars.Dispose();
+            _vsEntityVars.Dispose();
+            _vsModelVars.Dispose();
+            _vsGeomVars.Dispose();
+            _psSceneVars.Dispose();
+            _psGeomVars.Dispose();
 
-            terrainps.Dispose();
-            terrainpsdef.Dispose();
-            pncctvs.Dispose();
-            pnccttvs.Dispose();
-            pnccttxvs.Dispose();
-            pncctttxvs.Dispose();
-            pncctxvs.Dispose();
-            pnctttxvs.Dispose();
-            pncttxvs.Dispose();
+            _terrainps.Dispose();
+            _terrainpsdef.Dispose();
+            _pncctvs.Dispose();
+            _pnccttvs.Dispose();
+            _pnccttxvs.Dispose();
+            _pncctttxvs.Dispose();
+            _pncctxvs.Dispose();
+            _pnctttxvs.Dispose();
+            _pncttxvs.Dispose();
 
             disposed = true;
         }

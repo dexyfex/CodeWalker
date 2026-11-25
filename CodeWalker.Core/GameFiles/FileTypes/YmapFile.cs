@@ -2276,27 +2276,21 @@ public sealed class YmapEntityDef
             var la = lightAttrs[i];
 
             var xform = Matrix4x4.Identity;
-            if ((bones != null) && (bones.TryGetValue(la.BoneId, out Bone bone)))
+            if (bones is not null && bones.TryGetValue(la.BoneId, out var bone))
             {
                 xform = bone.AbsTransform;
             }
 
-            var li = new LightInstance();
-            li.Attributes = la;
-            li.Hash = ComputeLightHash(ints);
-            li.Position = Orientation.Multiply(xform.Multiply(la.Position)) + Position;
-            li.Direction = Orientation.Multiply(xform.MultiplyRot(la.Direction));
+            var li = new LightInstance
+            {
+                Attributes = la,
+                Hash = ComputeLightHash(ints),
+                Position = Orientation.Multiply(xform.Multiply(la.Position)) + Position,
+                Direction = Orientation.Multiply(xform.MultiplyRot(la.Direction))
+            };
             lightInsts[i] = li;
         }
         Lights = lightInsts;
-
-        //LightHashTest = new uint[25];
-        //for (int i = 0; i < 25; i++)
-        //{
-        //    ints[6] = (uint)(i);
-        //    LightHashTest[i] = ComputeLightHash(ints);
-        //}
-
     }
 
 
@@ -2361,15 +2355,12 @@ public sealed class YmapEntityDef
     [TypeConverter(typeof(ExpandableObjectConverter))]
     public sealed class LightInstance
     {
-        public LightAttributes Attributes { get; set; } //just for display purposes!
-        public uint Hash { get; set; }
-        public Vector3 Position { get; set; }
-        public Vector3 Direction { get; set; }
+        public required LightAttributes Attributes { get; init; } //just for display purposes!
+        public required uint Hash { get; init; }
+        public required Vector3 Position { get; init; }
+        public required Vector3 Direction { get; init; }
 
-        public override string ToString()
-        {
-            return Hash.ToString() + ": " + Attributes.Type.ToString();
-        }
+        public override string ToString() => $"{Hash}: {Attributes.Type}";
     }
 }
 

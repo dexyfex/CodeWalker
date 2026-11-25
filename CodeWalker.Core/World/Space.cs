@@ -3,6 +3,7 @@ using CodeWalker.Mathematics;
 using System.Numerics;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
 
@@ -20,8 +21,8 @@ public sealed class Space
 
 
 
-    public SpaceMapDataStore MapDataStore;
-    public SpaceBoundsStore BoundsStore;
+    public SpaceMapDataStore? MapDataStore;
+    public SpaceBoundsStore? BoundsStore;
 
 
 
@@ -278,7 +279,7 @@ public sealed class Space
         {
             foreach (var entry in maprpf.AllEntries)
             {
-                if (entry.NameLower.EndsWith(".ymap"))
+                if (entry.Name.EndsWith(".ymap", StringComparison.OrdinalIgnoreCase))
                 {
                     if (!nodedict.ContainsKey(new MetaHash(entry.ShortNameHash)))
                     {
@@ -298,7 +299,7 @@ public sealed class Space
                         { }
                     }
                 }
-                if (entry.NameLower.EndsWith(".ybn"))
+                if (entry.Name.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase))
                 {
                     MetaHash ehash = new MetaHash(entry.ShortNameHash);
                     if (!usedboundsdict.ContainsKey(ehash))
@@ -326,24 +327,23 @@ public sealed class Space
 
     }
 
+    [MemberNotNull(nameof(MapDataStore))]
     private void InitMapDataStore()
     {
-
         MapDataStore = new SpaceMapDataStore();
 
         MapDataStore.Init(nodedict.Values.ToList());
-
     }
 
+    [MemberNotNull(nameof(BoundsStore))]
     private void InitBoundsStore()
     {
-
         BoundsStore = new SpaceBoundsStore();
 
         BoundsStore.Init(boundsdict.Values.ToList());
-
     }
 
+    [MemberNotNull(nameof(NodeGrid))]
     private void InitNodeGrid()
     {
 

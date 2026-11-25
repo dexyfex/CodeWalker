@@ -246,20 +246,18 @@ public sealed class ResourceDataReader : DataReader
     /// </summary>
     public T ReadBlockAt<T>(ulong position, params Span<object> parameters) where T : IResourceBlock, new()
     {
-        if (position != 0)
+        if (position == 0)
         {
-            var positionBackup = Position;
-
-            Position = (long)position;
-            var result = ReadBlock<T>(parameters);
-            Position = positionBackup;
-
-            return result;
+            return default;
         }
-        else
-        {
-            return default(T);
-        }
+
+        var positionBackup = Position;
+
+        Position = (long)position;
+        var result = ReadBlock<T>(parameters);
+        Position = positionBackup;
+
+        return result;
     }
 
     [return: NotNullIfNotNull(nameof(pointers))]

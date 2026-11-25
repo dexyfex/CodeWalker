@@ -108,16 +108,16 @@ namespace CodeWalker.Project.Panels
                         {
                             (dwbl, waiting) = await gameFileCache.TryGetDrawableAsync(ent.Archetype);
 
-                            UpdateStatus("Waiting for " + ent.Archetype.AssetName + " to load...");
+                            UpdateStatus($"Waiting for {ent.Archetype.AssetName} to load...");
                         }
-                        UpdateStatus("Adding lights from " + ent.Archetype.Name + "...");
-                        if (dwbl != null)
+                        UpdateStatus($"Adding lights from {ent.Archetype.Name}...");
+                        if (dwbl is not null)
                         {
-                            var fphys = (dwbl as FragDrawable)?.OwnerFragmentPhys;
+                            //var fphys = (dwbl as FragDrawable)?.OwnerFragmentPhys;
 
                             ent.EnsureLights(dwbl);
                             var elights = ent.Lights;
-                            if (elights != null)
+                            if (elights is not null)
                             {
 
                                 for (int li = 0; li<elights.Length;li++)

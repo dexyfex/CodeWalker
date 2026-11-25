@@ -25,11 +25,11 @@ public sealed class Weather
     public float CurrentWeatherChangeTime = 0.0f;
     public float CurrentWeatherChangeBlend = 0.0f;
     public string Region = "GLOBAL"; //URBAN or GLOBAL..
-    public WeatherCycleKeyframeRegion CurrentWeatherRegion;
-    public WeatherCycleKeyframeRegion NextWeatherRegion;
+    public WeatherCycleKeyframeRegion? CurrentWeatherRegion;
+    public WeatherCycleKeyframeRegion? NextWeatherRegion;
 
-    public Timecycle Timecycle;
-    public TimecycleMods TimecycleMods;
+    public Timecycle? Timecycle;
+    public TimecycleMods? TimecycleMods;
 
     public void Init(GameFileCache gameFileCache, Action<string> updateStatus, Timecycle timecycle)
     {
@@ -141,7 +141,7 @@ public sealed class Weather
     {
         int csi = Timecycle.CurrentSampleIndex;
         float csb = Timecycle.CurrentSampleBlend;
-        if ((CurrentWeatherRegion != null) && (NextWeatherRegion != null))
+        if ((CurrentWeatherRegion is not null) && (NextWeatherRegion is not null))
         {
             float cv = CurrentWeatherRegion.GetCurrentValue(name, csi, csb);
             float nv = NextWeatherRegion.GetCurrentValue(name, csi, csb);

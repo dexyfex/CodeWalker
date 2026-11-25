@@ -87,26 +87,26 @@ namespace CodeWalker
         bool ControlBrushEnabled;
         //float ControlBrushRadius;
 
-        Entity camEntity = new Entity();
-        PedEntity pedEntity = new PedEntity();
+        readonly Entity camEntity = new Entity();
+        readonly PedEntity pedEntity = new PedEntity();
 
 
         bool iseditmode = false;
 
 
-        List<MapIcon> Icons;
-        MapIcon MarkerIcon = null;
-        MapIcon LocatorIcon = null;
-        MapMarker LocatorMarker = null;
-        MapMarker GrabbedMarker = null;
-        MapMarker SelectedMarker = null;
-        MapMarker MousedMarker = null;
+        private List<MapIcon> Icons = new List<MapIcon>();
+        MapIcon MarkerIcon = null!;
+        MapIcon LocatorIcon = null!;
+        MapMarker LocatorMarker = null!;
+        MapMarker? GrabbedMarker;
+        MapMarker? SelectedMarker;
+        MapMarker? MousedMarker;
         List<MapMarker> Markers = new List<MapMarker>();
         List<MapMarker> SortedMarkers = new List<MapMarker>();
         List<MapMarker> MarkerBatch = new List<MapMarker>();
         bool RenderLocator = false;
-        object markersyncroot = new object();
-        object markersortedsyncroot = new object();
+        readonly Lock markersyncroot = new ();
+        readonly Lock markersortedsyncroot = new ();
 
 
 
@@ -159,9 +159,9 @@ namespace CodeWalker
         bool MouseSelectEnabled = false;
         bool ShowSelectionBounds = true;
         bool SelectByGeometry = false; //select by geometry needs more work 
-        MapSelection CurMouseHit = new MapSelection();
-        MapSelection LastMouseHit = new MapSelection();
-        MapSelection PrevMouseHit = new MapSelection();
+        MapSelection CurMouseHit;
+        MapSelection LastMouseHit;
+        MapSelection PrevMouseHit;
 
         bool MouseRayCollisionEnabled = true;
         bool MouseRayCollisionVisible = false;
@@ -171,16 +171,16 @@ namespace CodeWalker
         MapSelectionMode SelectionMode = MapSelectionMode.Entity;
         MapSelection SelectedItem;
         MapSelection CopiedItem;
-        WorldInfoForm InfoForm = null;
-        public MapSelection CurrentMapSelection { get { return SelectedItem; } }
+        WorldInfoForm? InfoForm;
+        public MapSelection CurrentMapSelection => SelectedItem;
 
 
         TransformWidget Widget = new TransformWidget();
-        TransformWidget GrabbedWidget = null;
+        TransformWidget? GrabbedWidget;
         bool ShowWidget = true;
 
 
-        ProjectForm ProjectForm = null;
+        ProjectForm? ProjectForm;
 
         Stack<UndoStep> UndoSteps = new Stack<UndoStep>();
         Stack<UndoStep> RedoSteps = new Stack<UndoStep>();
@@ -2377,17 +2377,8 @@ namespace CodeWalker
                 Cursor.Hide();
             }
 
-
-
-
             ControlMode = mode;
-
         }
-
-
-
-
-
 
         private void BeginMouseHitTest()
         {
@@ -2429,7 +2420,7 @@ namespace CodeWalker
         public SpaceRayIntersectResult GetSpaceMouseRay()
         {
             SpaceRayIntersectResult ret = new SpaceRayIntersectResult();
-            if (space.Inited && space.BoundsStore != null)
+            if (space.Inited && space.BoundsStore is not null)
             {
                 Ray mray = new Ray();
                 mray.Position = camera.MouseRay.Position + camera.Position;
@@ -4542,7 +4533,7 @@ namespace CodeWalker
                     {
                         if (currentStatus != lastStatus)
                         {
-                            Invoke(() => StatusLabel.Text = lastStatus);
+                            await InvokeAsync(() => StatusLabel.Text = lastStatus);
                             currentStatus = lastStatus;
                         }
                     }
@@ -4585,7 +4576,10 @@ namespace CodeWalker
                     MousedLabel.Text = text;
                 }
             }
-            catch { }
+            catch(Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
         private void UpdateWeatherTypesComboBox(Weather weather)
         {
@@ -4607,11 +4601,16 @@ namespace CodeWalker
                     {
                         WeatherComboBox.Items.Add(wt);
                     }
+
                     WeatherComboBox.SelectedIndex = Math.Max(WeatherComboBox.FindString(Settings.Default.Weather), 0);
-                    WeatherRegionComboBox.SelectedIndex = Math.Max(WeatherRegionComboBox.FindString(Settings.Default.Region), 0);
+                    WeatherRegionComboBox.SelectedIndex =
+                        Math.Max(WeatherRegionComboBox.FindString(Settings.Default.Region), 0);
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
         private void UpdateCloudTypesComboBox(Clouds clouds)
         {
@@ -4628,6 +4627,7 @@ namespace CodeWalker
                     {
                         CloudsComboBox.Items.Add(frag.Name);
                     }
+
                     CloudsComboBox.SelectedIndex = Math.Max(CloudsComboBox.FindString(renderer.individualcloudfrag), 0);
 
 
@@ -4636,10 +4636,14 @@ namespace CodeWalker
                     {
                         CloudParamComboBox.Items.Add(setting);
                     }
+
                     CloudParamComboBox.SelectedIndex = 0;
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
         private void UpdateDlcListComboBox(List<string> dlcnames)
         {
@@ -4656,6 +4660,7 @@ namespace CodeWalker
                     {
                         DlcLevelComboBox.Items.Add(dlcname);
                     }
+
                     if (string.IsNullOrEmpty(gameFileCache.SelectedDlc))
                     {
                         DlcLevelComboBox.SelectedIndex = dlcnames.Count - 1;
@@ -4667,7 +4672,10 @@ namespace CodeWalker
                     }
                 }
             }
-            catch { }
+            catch(Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
 
         private void LogError(string text)
@@ -4684,7 +4692,10 @@ namespace CodeWalker
                     ConsoleTextBox.AppendText(text + "\r\n");
                 }
             }
-            catch { }
+            catch(Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
 
 
@@ -4703,12 +4714,15 @@ namespace CodeWalker
                     UpdateMarkerSelectionPanel();
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
         private void UpdateMarkerSelectionPanel()
         {
             if (!SelectedMarkerPanel.Visible) return;
-            if (SelectedMarker == null)
+            if (SelectedMarker is null)
             {
                 SelectedMarkerPanel.Visible = false;
                 return;
@@ -4740,7 +4754,7 @@ namespace CodeWalker
             SelectedMarkerPanel.Visible = false;
         }
 
-        private MapMarker FindMousedMarker()
+        private MapMarker? FindMousedMarker()
         {
             lock (markersortedsyncroot)
             {
@@ -4767,16 +4781,20 @@ namespace CodeWalker
             }
             return null;
         }
+        
         private bool IsMarkerUnderPoint(MapMarker marker, float x, float y)
         {
-            if (marker.ScreenPos.Z <= 0.0f) return false; //behind the camera...
+            if (marker.ScreenPos.Z <= 0.0f)
+                return false; //behind the camera...
+            
             float dx = x - ((marker.ScreenPos.X * 0.5f) + 0.5f) * camera.Width;
             float dy = y - ((marker.ScreenPos.Y * -0.5f) + 0.5f) * camera.Height;
             float mcx = marker.Icon.Center.X;
             float mcy = marker.Icon.Center.Y;
             bool bx = ((dx >= -mcx) && (dx <= mcx));
             bool by = ((dy <= 0.0f) && (dy >= -mcy));
-            return (bx && by);
+            
+            return bx && by;
         }
 
         private void GoToMarker(MapMarker m)
@@ -4793,6 +4811,7 @@ namespace CodeWalker
         {
             camera.FollowEntity.Position = p;
         }
+        
         public void GoToPosition(Vector3 p, Vector3 bound)
         {
             camera.FollowEntity.Position = p;
@@ -4802,16 +4821,17 @@ namespace CodeWalker
 
         public MapMarker AddMarker(Vector3 pos, string name, bool addtotxtbox = false)
         {
-            string str = pos.X.ToString() + ", " + pos.Y.ToString() + ", " + pos.Z.ToString();
+            string str = $"{pos.X}, {pos.Y}, {pos.Z}";
             if (!string.IsNullOrEmpty(name))
             {
                 str += ", " + name;
             }
+            
             if (addtotxtbox)
             {
                 StringBuilder sb = new StringBuilder();
                 sb.Append(MultiFindTextBox.Text);
-                if ((sb.Length > 0) && (!MultiFindTextBox.Text.EndsWith("\n")))
+                if (sb.Length > 0 && !MultiFindTextBox.Text.EndsWith('\n'))
                 {
                     sb.AppendLine();
                 }
@@ -4821,11 +4841,12 @@ namespace CodeWalker
 
             return AddMarker(str);
         }
+        
         private MapMarker AddMarker(string markerstr)
         {
             lock (markersyncroot)
             {
-                MapMarker m = new MapMarker();
+                var m = new MapMarker();
                 m.Parse(markerstr.Trim());
                 m.Icon = MarkerIcon;
 
@@ -4838,6 +4859,7 @@ namespace CodeWalker
                 return m;
             }
         }
+        
         private void AddDefaultMarkers()
         {
             StringBuilder sb = new StringBuilder();
@@ -4876,7 +4898,7 @@ namespace CodeWalker
             sb.AppendLine("228.6058, -992.0537, -100, v_garagel");
 
             MultiFindTextBox.Text = sb.ToString();
-            string[] lines = MultiFindTextBox.Text.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = MultiFindTextBox.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             foreach (string line in lines)
             {
                 AddMarker(line);
@@ -4939,6 +4961,7 @@ namespace CodeWalker
             gameFileCache.SelectedDlc = s.DLC;
             EnableDlcCheckBox.Checked = !string.IsNullOrEmpty(s.DLC);
         }
+        
         private void SaveSettings()
         {
             var s = Settings.Default;
@@ -4993,20 +5016,18 @@ namespace CodeWalker
 
             s.Save();
         }
+        
         private void ResetSettings()
         {
             if (MessageBox.Show("Are you sure you want to reset all settings to their default values?", "Reset All Settings", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             Settings.Default.Reset();
             LoadSettings();
-
-            if (camEntity != null)
-            {
-                camEntity.Position = FloatUtil.ParseVector3String(Settings.Default.StartPosition);
-                camEntity.Orientation = Quaternion.LookAtLH(Vector3.Zero, Vector3.Up, Vector3.ForwardLH);
-                camera.CurrentRotation = Vector3.Zero;
-                camera.TargetRotation = Vector3.Zero;
-            }
+            
+            camEntity.Position = FloatUtil.ParseVector3String(Settings.Default.StartPosition);
+            camEntity.Orientation = Quaternion.LookAtLH(Vector3.Zero, Vector3.Up, Vector3.ForwardLH);
+            camera.CurrentRotation = Vector3.Zero;
+            camera.TargetRotation = Vector3.Zero;
 
             MessageBox.Show("All settings have been reset to their default values. Please restart CodeWalker.");
         }
@@ -6253,7 +6274,7 @@ namespace CodeWalker
             {
                 if (MouseLButtonDown)
                 {
-                    if (MousedMarker != null)
+                    if (MousedMarker is not null)
                     {
                         if (MousedMarker.IsMovable)
                         {
@@ -6354,7 +6375,7 @@ namespace CodeWalker
                     GrabbedWidget.Position = SelectedItem.WidgetPosition;//in case of any snapping, make sure widget is in correct position at the end
                     GrabbedWidget = null;
                 }
-                if ((e.Location == MouseDownPoint) && (MousedMarker == null))
+                if (e.Location == MouseDownPoint && MousedMarker == null)
                 {
                     //was clicked. but not on a marker... deselect and hide the panel
                     SelectedMarker = null;
@@ -6453,7 +6474,7 @@ namespace CodeWalker
 
             if (Cursor != Cursors.WaitCursor)
             {
-                if (MousedMarker != null)
+                if (MousedMarker is not null)
                 {
                     if (MousedMarker.IsMovable)
                     {

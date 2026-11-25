@@ -2232,13 +2232,7 @@ namespace CodeWalker.Utils
                 }
             }
 
-            public float[] Values
-            {
-                get
-                {
-                    return new[] { X, Y, Z, W, A, B, C, D };
-                }
-            }
+            public float[] Values => [X, Y, Z, W, A, B, C, D];
         }
     }
 

@@ -94,14 +94,14 @@ namespace CodeWalker.GameFiles;
     public ResourcePointerArray64<FragDrawable> DrawableArray { get; set; }
     public ResourcePointerArray64<string_r> DrawableArrayNames { get; set; }
     public string Name { get; set; }
-    public FragBoneTransforms BoneTransforms { get; set; }
-    public ResourcePointerArray64<FragGlassWindow> GlassWindows { get; set; }
-    public FragPhysicsLODGroup PhysicsLODGroup { get; set; }
-    public FragDrawable DrawableCloth { get; set; }
-    public FragVehicleGlassWindows VehicleGlassWindows { get; set; }
+    public FragBoneTransforms? BoneTransforms { get; set; }
+    public ResourcePointerArray64<FragGlassWindow>? GlassWindows { get; set; }
+    public FragPhysicsLODGroup? PhysicsLODGroup { get; set; }
+    public FragDrawable? DrawableCloth { get; set; }
+    public FragVehicleGlassWindows? VehicleGlassWindows { get; set; }
 
 
-    private string_r NameBlock = null; //only used for saving
+    private string_r? NameBlock = null; //only used for saving
 
     public YftFile Yft { get; set; }
 

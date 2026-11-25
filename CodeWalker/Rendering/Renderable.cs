@@ -2030,35 +2030,31 @@ namespace CodeWalker.Rendering
     public class RenderableBoundGeometry
     {
         public RenderableBoundComposite Owner;
-        public ID3D11Buffer VertexBuffer { get; set; }
+        public ID3D11Buffer? VertexBuffer { get; set; }
         //public ID3D11Buffer IndexBuffer { get; set; }
         public VertexBufferBinding VBBinding;
-        public VertexType VertexType { get; set; } = VertexType.Default;
         public int VertexStride { get; set; } = 36;
         public int VertexCount { get; set; } = 0;
         public uint VertexDataSize { get; set; } = 0;
         public uint TotalDataSize { get; set; } = 0;
-        public VertexTypeDefault[] Vertices { get; set; }
+        public VertexTypeDefault[]? Vertices { get; set; }
 
-        public RenderableBox[] Boxes { get; set; }
-        public RenderableSphere[] Spheres { get; set; }
-        public RenderableCapsule[] Capsules { get; set; }
-        public RenderableCylinder[] Cylinders { get; set; }
-        public GpuSBuffer<RenderableBox> BoxBuffer { get; set; }
-        public GpuSBuffer<RenderableSphere> SphereBuffer { get; set; }
-        public GpuSBuffer<RenderableCapsule> CapsuleBuffer { get; set; }
-        public GpuSBuffer<RenderableCylinder> CylinderBuffer { get; set; }
+        public RenderableBox[]? Boxes { get; set; }
+        public RenderableSphere[]? Spheres { get; set; }
+        public RenderableCapsule[]? Capsules { get; set; }
+        public RenderableCylinder[]? Cylinders { get; set; }
+        public GpuSBuffer<RenderableBox>? BoxBuffer { get; set; }
+        public GpuSBuffer<RenderableSphere>? SphereBuffer { get; set; }
+        public GpuSBuffer<RenderableCapsule>? CapsuleBuffer { get; set; }
+        public GpuSBuffer<RenderableCylinder>? CylinderBuffer { get; set; }
 
 
         public Bounds Bound;
         public BoundGeometry BoundGeom;
         public Vector3 CenterGeom;
-        public Vector3 BBMin;
-        public Vector3 BBMax;
-        public Vector3 BBOffset = Vector3.Zero;
         public Quaternion BBOrientation = Quaternion.Identity;
 
-        public bool Initialised = false;
+        public bool Initialised;
 
 
         public RenderableBoundGeometry(RenderableBoundComposite owner)
@@ -2071,10 +2067,8 @@ namespace CodeWalker.Rendering
             Bound = bgeom;
             BoundGeom = bgeom;
             CenterGeom = bgeom.CenterGeom;
-            BBMin = bgeom.BoxMin;
-            BBMax = bgeom.BoxMax;
 
-            if ((bgeom.Polygons == null) || (bgeom.Vertices == null))
+            if (bgeom.Polygons == null || bgeom.Vertices == null)
             {
                 return;
             }
@@ -2215,9 +2209,6 @@ namespace CodeWalker.Rendering
             rmat.Translation = Vector3.Zero;
 
             Bound = bcap;
-            BBMin = bcap.BoxMin;
-            BBMax = bcap.BoxMax;
-            BBOffset = xform.Translation;
             BBOrientation = Quaternion.RotationMatrix(rmat);
 
             var mat = (BoundsMaterialType)bcap.MaterialIndex;
@@ -2240,9 +2231,6 @@ namespace CodeWalker.Rendering
         public void Init(BoundSphere bsph, ref Matrix4x4 xform)
         {
             Bound = bsph;
-            BBMin = bsph.BoxMin;
-            BBMax = bsph.BoxMax;
-            BBOffset = xform.Translation;
 
             var mat = (BoundsMaterialType)bsph.MaterialIndex;
             var colourf = BoundsMaterialTypes.GetMaterialColour(mat);
@@ -2263,9 +2251,6 @@ namespace CodeWalker.Rendering
             rmat.Translation = Vector3.Zero;
 
             Bound = bbox;
-            BBMin = bbox.BoxMin;
-            BBMax = bbox.BoxMax;
-            BBOffset = xform.Translation;
             BBOrientation = Quaternion.RotationMatrix(rmat);
 
             var mat = (BoundsMaterialType)bbox.MaterialIndex;
@@ -2291,9 +2276,6 @@ namespace CodeWalker.Rendering
             rmat.Translation = Vector3.Zero;
 
             Bound = bcyl;
-            BBMin = bcyl.BoxMin;
-            BBMax = bcyl.BoxMax;
-            BBOffset = xform.Translation;
             BBOrientation = Quaternion.RotationMatrix(rmat);
 
             var mat = (BoundsMaterialType)bcyl.MaterialIndex;
@@ -2321,9 +2303,6 @@ namespace CodeWalker.Rendering
             rmat.Translation = Vector3.Zero;
 
             Bound = bdisc;
-            BBMin = bdisc.BoxMin;
-            BBMax = bdisc.BoxMax;
-            BBOffset = xform.Translation;
             BBOrientation = Quaternion.LookAtLH(Vector3.Zero, Vector3.UnitX, Vector3.UnitZ) * Quaternion.RotationMatrix(rmat);
 
             var mat = (BoundsMaterialType)bdisc.MaterialIndex;
@@ -2368,7 +2347,7 @@ namespace CodeWalker.Rendering
         {
             //if (Vertices.Length == 0) return; //nothing to see here..
 
-            if ((Vertices != null) && (Vertices.Length > 0))
+            if (Vertices is not null && Vertices.Length > 0)
             {
                 VertexBuffer = device.CreateBuffer(Vertices, BindFlags.VertexBuffer);
                 if (VertexBuffer != null)
@@ -2378,19 +2357,19 @@ namespace CodeWalker.Rendering
                 //IndexBuffer = device.CreateBuffer(Indices, BindFlags.IndexBuffer);
             }
 
-            if ((Boxes != null) && (Boxes.Length > 0))
+            if (Boxes is not null && Boxes.Length > 0)
             {
                 BoxBuffer = new GpuSBuffer<RenderableBox>(device, Boxes);
             }
-            if ((Spheres != null) && (Spheres.Length > 0))
+            if (Spheres is not null && Spheres.Length > 0)
             {
                 SphereBuffer = new GpuSBuffer<RenderableSphere>(device, Spheres);
             }
-            if ((Capsules != null) && (Capsules.Length > 0))
+            if (Capsules is not null && Capsules.Length > 0)
             {
                 CapsuleBuffer = new GpuSBuffer<RenderableCapsule>(device, Capsules);
             }
-            if ((Cylinders != null) && (Cylinders.Length > 0))
+            if (Cylinders is not null && Cylinders.Length > 0)
             {
                 CylinderBuffer = new GpuSBuffer<RenderableCylinder>(device, Cylinders);
             }
@@ -2401,7 +2380,7 @@ namespace CodeWalker.Rendering
         {
 
 
-            if (VertexBuffer != null)
+            if (VertexBuffer is not null)
             {
                 VBBinding.Buffer = null;
                 VertexBuffer.Dispose();
@@ -2438,7 +2417,7 @@ namespace CodeWalker.Rendering
 
         public void RenderTriangles(ID3D11DeviceContext context)
         {
-            if ((VertexBuffer == null))// || (IndexBuffer == null))
+            if (VertexBuffer == null)// || (IndexBuffer == null))
             {
                 return;
             }
