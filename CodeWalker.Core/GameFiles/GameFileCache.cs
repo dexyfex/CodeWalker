@@ -2473,6 +2473,14 @@ public sealed class GameFileCache
     }
 
 
+    /// <summary>Like <see cref="LoadFile{T}"/>, through a pooled buffer; see <see cref="RpfManager.LoadResourceFilePooled{T}"/>.</summary>
+    private bool LoadResourceFilePooled<T>(T? file) where T : GameFile, PackedFile
+    {
+        RpfFileEntry entry = file?.RpfFileEntry;
+        return (entry is not null) && RpfMan.LoadResourceFilePooled(file, entry);
+    }
+
+
     public T GetFileUncached<T>(RpfFileEntry e) where T : GameFile, new()
     {
         var f = new T
@@ -2519,13 +2527,13 @@ public sealed class GameFileCache
                 switch (req.Type)
                 {
                     case GameFileType.Ydr:
-                        req.Loaded = LoadFile(req as YdrFile);
+                        req.Loaded = LoadResourceFilePooled(req as YdrFile);
                         break;
                     case GameFileType.Ydd:
-                        req.Loaded = LoadFile(req as YddFile);
+                        req.Loaded = LoadResourceFilePooled(req as YddFile);
                         break;
                     case GameFileType.Ytd:
-                        req.Loaded = LoadFile(req as YtdFile);
+                        req.Loaded = LoadResourceFilePooled(req as YtdFile);
                         //if (req.Loaded) AddTextureLookups(req as YtdFile);
                         break;
                     case GameFileType.Ymap:
@@ -2534,22 +2542,22 @@ public sealed class GameFileCache
                         if (req.Loaded) y.InitYmapEntityArchetypes(this);
                         break;
                     case GameFileType.Yft:
-                        req.Loaded = LoadFile(req as YftFile);
+                        req.Loaded = LoadResourceFilePooled(req as YftFile);
                         break;
                     case GameFileType.Ybn:
-                        req.Loaded = LoadFile(req as YbnFile);
+                        req.Loaded = LoadResourceFilePooled(req as YbnFile);
                         break;
                     case GameFileType.Ycd:
-                        req.Loaded = LoadFile(req as YcdFile);
+                        req.Loaded = LoadResourceFilePooled(req as YcdFile);
                         break;
                     case GameFileType.Yed:
-                        req.Loaded = LoadFile(req as YedFile);
+                        req.Loaded = LoadResourceFilePooled(req as YedFile);
                         break;
                     case GameFileType.Ynv:
                         req.Loaded = LoadFile(req as YnvFile);
                         break;
                     case GameFileType.Yld:
-                        req.Loaded = LoadFile(req as YldFile);
+                        req.Loaded = LoadResourceFilePooled(req as YldFile);
                         break;
                     default:
                         break;

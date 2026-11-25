@@ -163,40 +163,55 @@ public sealed class RpfFile
             throw new Exception("Invalid Resource - not GTAV!");
         }
 
-        byte[] entriesdata = br.ReadBytes((int)entryCount * 16); //4x uints each
-        byte[] namesdata = br.ReadBytes((int)namesLength);
+        // The TOC is only needed while the entries are read from it, so it goes through pooled buffers.
+        int entriesLength = (int)entryCount * 16; //4x uints each
+        var entriesdata = ArrayPool<byte>.Shared.Rent(entriesLength);
+        var namesdata = ArrayPool<byte>.Shared.Rent((int)namesLength);
+        try
+        {
+            ReadHeaderEntries(br, entriesdata, entriesLength, namesdata, (int)namesLength);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(entriesdata);
+            ArrayPool<byte>.Shared.Return(namesdata);
+        }
 
+        br.BaseStream.Position = StartPos;
+
+        CurrentFileReader = null;
+
+    }
+
+    private void ReadHeaderEntries(BinaryReader br, byte[] entriesdata, int entriesLength, byte[] namesdata, int namesLength)
+    {
+        uint entryCount = EntryCount;
+        br.BaseStream.ReadExactly(entriesdata, 0, entriesLength);
+        br.BaseStream.ReadExactly(namesdata, 0, namesLength);
+
+        // NG decryption parallelizes big buffers itself, and the archives are scanned in parallel anyway.
         switch (Encryption)
         {
             case RpfEncryption.NONE: //no encryption
             case RpfEncryption.OPEN: //OpenIV style RPF with unencrypted TOC
                 break;
             case RpfEncryption.AES:
-                entriesdata = GTACrypto.DecryptAES(entriesdata);
-                namesdata = GTACrypto.DecryptAES(namesdata);
+                GTACrypto.DecryptAESInPlace(entriesdata.AsSpan(0, entriesLength));
+                GTACrypto.DecryptAESInPlace(namesdata.AsSpan(0, namesLength));
                 IsAESEncrypted = true;
                 break;
             case RpfEncryption.NG:
-                Parallel.Invoke(() =>
-                {
-                    entriesdata = GTACrypto.DecryptNG(entriesdata, Name, (uint)FileSize);
-                }, () =>
-                {
-                    namesdata = GTACrypto.DecryptNG(namesdata, Name, (uint)FileSize);
-                });
-                //entriesdata = GTACrypto.DecryptNG(entriesdata, Name, (uint)FileSize);
-                //namesdata = GTACrypto.DecryptNG(namesdata, Name, (uint)FileSize);
-                IsNGEncrypted = true;
-                break;
             default: //unknown encryption type? assume NG.. never seems to get here
-                entriesdata = GTACrypto.DecryptNG(entriesdata, Name, (uint)FileSize);
-                namesdata = GTACrypto.DecryptNG(namesdata, Name, (uint)FileSize);
+                var key = GTACrypto.GetNGKey(Name, (uint)FileSize);
+                GTACrypto.DecryptNG(entriesdata, entriesLength, key);
+                GTACrypto.DecryptNG(namesdata, namesLength, key);
+                IsNGEncrypted = Encryption == RpfEncryption.NG;
                 break;
         }
 
 
-        var entriesrdr = new DataReader(new MemoryStream(entriesdata));
-        var namesrdr = new DataReader(new MemoryStream(namesdata));
+        var entriesrdr = new DataReader(new MemoryStream(entriesdata, 0, entriesLength, writable: false));
+        var names = new ReadOnlySpan<byte>(namesdata, 0, namesLength);
         var allEntries = new List<RpfEntry>((int)entryCount);
         AllEntries = allEntries;
         TotalFileCount = 0;
@@ -237,8 +252,7 @@ public sealed class RpfFile
 
             e.Read(entriesrdr);
 
-            namesrdr.Position = e.NameOffset;
-            e.Name = namesrdr.ReadString();
+            e.Name = ReadName(names, e.NameOffset);
             if (e.Name.Length > 256)
             {
                 // long names can freeze the RPFExplorer
@@ -286,11 +300,18 @@ public sealed class RpfFile
                 }
             }
         }
+    }
 
-        br.BaseStream.Position = StartPos;
-
-        CurrentFileReader = null;
-
+    // The null-terminated name at offset in the names block. Throws like DataReader.ReadString when it isn't terminated.
+    private static string ReadName(ReadOnlySpan<byte> names, uint offset)
+    {
+        if (offset > (uint)names.Length)
+            throw new EndOfStreamException();
+        var name = names[(int)offset..];
+        var length = name.IndexOf((byte)0);
+        if (length < 0)
+            throw new EndOfStreamException();
+        return Encoding.UTF8.GetString(name[..length]);
     }
 
 
@@ -531,34 +552,34 @@ public sealed class RpfFile
 
         if (l > 0)
         {
-            uint totlen = (uint)l;
+            int totlen = (int)l;
 
-            byte[] tbytes = new byte[totlen];
-            
-            br.Read(tbytes, 0, (int)totlen);
-
-            byte[] decr = tbytes;
-
-            if (entry.IsEncrypted)
+            if (entry.FileSize == 0) //not compressed, so the data is returned as it's stored
             {
-                if (IsAESEncrypted)
+                var data = new byte[totlen];
+                ReadEntryData(br, data);
+                if (entry.IsEncrypted)
                 {
-                    decr = GTACrypto.DecryptAES(tbytes);
+                    DecryptEntryData(data, totlen, entry.Name, entry.FileUncompressedSize);
                 }
-                else //if (IsNGEncrypted) //assume the archive is set to NG encryption if not AES... (comment: fix for openIV modded files)
-                {
-                    decr = GTACrypto.DecryptNG(tbytes, entry.Name, entry.FileUncompressedSize);
-                }
+                return data;
             }
 
-            byte[] defl = decr;
-
-            if (entry.FileSize > 0) //apparently this means it's compressed
+            // the compressed data is garbage once it's inflated, so it goes through a pooled buffer
+            var buffer = ArrayPool<byte>.Shared.Rent(totlen);
+            try
             {
-                defl = DecompressBytes(decr, (int)entry.FileUncompressedSize);
+                ReadEntryData(br, buffer.AsSpan(0, totlen));
+                if (entry.IsEncrypted)
+                {
+                    DecryptEntryData(buffer, totlen, entry.Name, entry.FileUncompressedSize);
+                }
+                return DecompressBytes(buffer.AsSpan(0, totlen), (int)entry.FileUncompressedSize);
             }
-
-            return defl;
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
 
         return null;
@@ -571,10 +592,7 @@ public sealed class RpfFile
         if (entry.FileSize > 0)
         {
             uint offset = 0x10;
-            uint totlen = entry.FileSize - offset;
-
-            byte[] tbytes = new byte[totlen];
-
+            int totlen = (int)(entry.FileSize - offset);
 
             br.BaseStream.Position += offset;
             //byte[] hbytes = br.ReadBytes(16); //what are these 16 bytes actually used for?
@@ -583,43 +601,96 @@ public sealed class RpfFile
             //    var filesize = (hbytes[7] << 0) | (hbytes[14] << 8) | (hbytes[5] << 16) | (hbytes[2] << 24);
             //}
 
-
-            br.Read(tbytes, 0, (int)totlen);
-
-            byte[] decr = tbytes;
-            if (entry.IsEncrypted)
+            // the compressed data is garbage once it's inflated, so it goes through a pooled buffer
+            var buffer = ArrayPool<byte>.Shared.Rent(totlen);
+            try
             {
-                if (IsAESEncrypted)
+                var decr = buffer.AsSpan(0, totlen);
+                ReadEntryData(br, decr);
+                if (entry.IsEncrypted)
                 {
-                    decr = GTACrypto.DecryptAES(tbytes);
+                    DecryptEntryData(buffer, totlen, entry.Name, entry.FileSize);
                 }
-                else //if (IsNGEncrypted) //assume the archive is set to NG encryption if not AES... (comment: fix for openIV modded files)
+
+                var deflated = DecompressBytes(decr, entry.SystemSize + entry.GraphicsSize);
+                if (deflated != null)
                 {
-                    decr = GTACrypto.DecryptNG(tbytes, entry.Name, entry.FileSize);
+                    return deflated;
                 }
-                //else
-                //{ }
-            }
-
-            byte[] deflated = DecompressBytes(decr, entry.SystemSize + entry.GraphicsSize);
-
-            byte[] data = null;
-
-            if (deflated != null)
-            {
-                data = deflated;
-            }
-            else
-            {
                 entry.FileSize -= offset;
-                data = decr;
+                return decr.ToArray();
             }
-
-
-            return data;
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
 
         return null;
+    }
+
+    // Reads an entry's stored data. Past the end of the file it's left zeroed, as a single Read into a new array did.
+    private static void ReadEntryData(BinaryReader br, Span<byte> data)
+    {
+        var read = br.BaseStream.ReadAtLeast(data, data.Length, throwOnEndOfStream: false);
+        data[read..].Clear();
+    }
+
+    // Decrypts the first length bytes of data in place, with the archive's encryption.
+    private void DecryptEntryData(byte[] data, int length, string name, uint ngKeyLength)
+    {
+        if (IsAESEncrypted)
+        {
+            GTACrypto.DecryptAESInPlace(data.AsSpan(0, length));
+        }
+        else //if (IsNGEncrypted) //assume the archive is set to NG encryption if not AES... (comment: fix for openIV modded files)
+        {
+            GTACrypto.DecryptNG(data, length, GTACrypto.GetNGKey(name, ngKeyLength));
+        }
+    }
+
+    /// <summary>
+    /// Like <see cref="ExtractFileResource"/>, but into a buffer rented from <see cref="ArrayPool{T}.Shared"/>, which
+    /// the caller returns when it's done with the data. The resource is the first SystemSize + GraphicsSize bytes.
+    /// Streaming a file otherwise allocates its compressed, decrypted and decompressed data, mostly as large object
+    /// heap arrays that are garbage right after loading and keep triggering gen2 collections.
+    /// Returns null when the data doesn't decompress to the expected size; <see cref="ExtractFile"/> handles those.
+    /// </summary>
+    public byte[]? ExtractFileResourcePooled(RpfResourceFileEntry entry)
+    {
+        if (entry.FileSize <= 0x10)
+            return null;
+        int resourceSize = entry.SystemSize + entry.GraphicsSize;
+        int length = (int)(entry.FileSize - 0x10);
+        var compressed = ArrayPool<byte>.Shared.Rent(length);
+        byte[]? output = null;
+        try
+        {
+            using (var fs = File.OpenRead(GetPhysicalFilePath()))
+            {
+                fs.Position = StartPos + ((long)entry.FileOffset * 512) + 0x10;
+                if (fs.ReadAtLeast(compressed.AsSpan(0, length), length, throwOnEndOfStream: false) < length)
+                    return null;
+            }
+            if (entry.IsEncrypted)
+                DecryptEntryData(compressed, length, entry.Name, entry.FileSize);
+            output = ArrayPool<byte>.Shared.Rent(resourceSize);
+            if (ResourceBuilder.DecompressInto(compressed.AsSpan(0, length), output.AsSpan(0, resourceSize)) != resourceSize)
+            {
+                ArrayPool<byte>.Shared.Return(output);
+                return null;
+            }
+            return output;
+        }
+        catch
+        {
+            if (output != null) ArrayPool<byte>.Shared.Return(output);
+            throw;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(compressed);
+        }
     }
 
     public static T GetFile<T>(RpfEntry e) where T : class, PackedFile, new()
@@ -885,7 +956,7 @@ public sealed class RpfFile
     /// Inflates an entry's data, or returns null (with LastError set) when it isn't valid deflate data.
     /// sizeHint is the expected uncompressed size, see <see cref="ResourceBuilder.Decompress"/>.
     /// </summary>
-    public byte[]? DecompressBytes(byte[] bytes, int sizeHint = 0)
+    public byte[]? DecompressBytes(ReadOnlySpan<byte> bytes, int sizeHint = 0)
     {
         try
         {

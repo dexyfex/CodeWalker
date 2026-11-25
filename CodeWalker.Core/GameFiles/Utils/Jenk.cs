@@ -257,7 +257,9 @@ public readonly ref struct ReadLock : IDisposable
 
 public static class JenkIndex
 {
-    public static readonly ConcurrentDictionary<uint, string> Index = new ConcurrentDictionary<uint, string>();
+    // Sized up front for the ~1.65M strings RpfManager.Init indexes for a Legacy install, as growing to that size
+    // rehashes everything several times and made indexing ~3x slower.
+    public static readonly ConcurrentDictionary<uint, string> Index = new ConcurrentDictionary<uint, string>(Environment.ProcessorCount, 1 << 21);
     private static readonly ReaderWriterLockSlim lockSlim = new ReaderWriterLockSlim(LockRecursionPolicy.NoRecursion);
 
     static JenkIndex()

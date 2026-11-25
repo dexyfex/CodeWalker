@@ -1,5 +1,6 @@
 using CodeWalker.Core.GameFiles.Utils;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -58,38 +59,63 @@ public sealed class RpfManager
         ModRpfDict = new Dictionary<string, RpfFile>();
         ModEntryDict = new Dictionary<string, RpfEntry>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (string rpfpath in allfiles)
+        // Each archive is read on its own (with its own file stream), so they're scanned in parallel. They're added
+        // afterwards in the order they were found, so the lists, dictionaries and JenkIndex come out as when scanned one
+        // by one: where two archives have the same entry path or two names collide in the JenkIndex, the same one wins.
+        var scanPhase = StartupTrace.Phase($"RpfManager: scan {allfiles.Length} .rpf files");
+        var logLock = new object();
+        void LockedErrorLog(string message)
         {
+            lock (logLock) errorLog(message);
+        }
+        var scanned = new RpfFile?[allfiles.Length];
+        Parallel.For(0, allfiles.Length, i =>
+        {
+            string rpfpath = allfiles[i];
             try
             {
                 RpfFile rf = new RpfFile(rpfpath, rpfpath.Replace(replpath, ""));
 
-                if (ExcludePaths != null)
+                if (ExcludePaths is not null)
                 {
-                    bool excl = false;
-                    for (int i = 0; i < ExcludePaths.Length; i++)
+                    for (int j = 0; j < ExcludePaths.Length; j++)
                     {
-                        if (rf.Path.StartsWith(ExcludePaths[i]))
+                        if (rf.Path.StartsWith(ExcludePaths[j]))
                         {
-                            excl = true;
-                            break;
+                            return; //skip files in exclude paths.
                         }
                     }
-                    if (excl) continue; //skip files in exclude paths.
                 }
 
-                rf.ScanStructure(updateStatus, errorLog);
+                rf.ScanStructure(updateStatus, LockedErrorLog);
 
                 if (rf.LastException != null) //incase of corrupted rpf (or renamed NG encrypted RPF)
                 {
-                    continue;
+                    return;
                 }
 
-                AddRpfFile(rf, false, false);
+                scanned[i] = rf;
             }
             catch (Exception ex)
             {
-                errorLog(rpfpath + ": " + ex.ToString());
+                LockedErrorLog($"{rpfpath}: {ex}");
+            }
+        });
+        scanPhase.Dispose();
+
+        using (StartupTrace.Phase("RpfManager: add .rpf files"))
+        {
+            foreach (var rf in scanned)
+            {
+                if (rf is null) continue;
+                try
+                {
+                    AddRpfFile(rf, false, false);
+                }
+                catch (Exception ex)
+                {
+                    errorLog($"{rf.FilePath}: {ex}");
+                }
             }
         }
 
@@ -197,8 +223,8 @@ public sealed class RpfManager
                             int ind = entry.Name.LastIndexOf('.');
                             if (ind > 0)
                             {
-                                var shortName = entry.GetShortName();
-                                entry.ShortNameHash = (ind > 0) ? JenkHash.GenHashLower(shortName) : entry.NameHash;
+                                var shortName = entry.GetShortNameSpan();
+                                entry.ShortNameHash = JenkHash.GenHashLower(shortName);
                                 if (entry.ShortNameHash != 0)
                                 {
                                     JenkIndex.Ensure(shortName, entry.ShortNameHash);
@@ -297,6 +323,7 @@ public sealed class RpfManager
         }
         return data;
     }
+    
     public string GetFileUTF8Text(string path)
     {
         byte[] bytes = GetFileData(path);
@@ -363,9 +390,39 @@ public sealed class RpfManager
 
 
 
+    /// <summary>
+    /// Loads a resource file through a pooled buffer (see <see cref="RpfFile.ExtractFileResourcePooled"/>). Only for
+    /// file types whose Load copies out everything it keeps, rather than holding on to the data.
+    /// </summary>
+    public bool LoadResourceFilePooled<T>(T file, RpfEntry e) where T : class, PackedFile
+    {
+        if (e is RpfResourceFileEntry entry)
+        {
+            var data = entry.File.ExtractFileResourcePooled(entry);
+            if (data is not null)
+            {
+                try
+                {
+                    file.Load(data, entry);
+                    return true;
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(data);
+                }
+            }
+        }
+        return LoadFile(file, e);
+    }
+
+
+
     public void BuildBaseJenkIndex()
     {
         Span<char> buffer = stackalloc char[256];
+        // Many .ydd names share the prefix the numbered names below are made from (e.g. all of a ped's components),
+        // and indexing them again for a prefix that's been done only finds them all there already.
+        var lodPrefixes = new HashSet<string>(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>();
         foreach (RpfFile file in AllRpfs)
         {
             try
@@ -419,7 +476,7 @@ public sealed class RpfManager
                             {
                                 var str1 = name[..idx];
                                 var idx2 = str1.LastIndexOf('_');
-                                if (idx2 > 0)
+                                if (idx2 > 0 && lodPrefixes.Add(str1[..idx2]))
                                 {
                                     var str2 = str1[..idx2];
                                     buffer.TryWrite($"{str2}_lod", out var charsWritten);

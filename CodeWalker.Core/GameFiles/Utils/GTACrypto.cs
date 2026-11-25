@@ -62,6 +62,17 @@ public sealed class GTACrypto
 
     // AES-256 ECB without padding, applied in place to the whole 16-byte blocks of a copy of data.
     // Trailing bytes that don't fill a block are left untouched.
+    // Decrypts the whole 16-byte blocks of data in place.
+    public static void DecryptAESInPlace(Span<byte> data)
+    {
+        var blocks = data[..(data.Length & ~15)];
+        if (blocks.IsEmpty)
+            return;
+        using var aes = Aes.Create();
+        aes.SetKey(GTA5Keys.PC_AES_KEY);
+        aes.DecryptEcb(blocks, blocks, PaddingMode.None);
+    }
+
     private static byte[] TransformAESData(byte[] data, byte[] key, int rounds, bool encrypt)
     {
         var buffer = (byte[])data.Clone();
@@ -106,17 +117,23 @@ public sealed class GTACrypto
     // Decrypts the whole 16-byte blocks of data in place. Trailing bytes that don't fill a block are left as-is.
     public static byte[] DecryptNG(byte[] data, byte[] key)
     {
+        DecryptNG(data, data.Length, key);
+        return data;
+    }
+
+    // Decrypts the whole 16-byte blocks of the first length bytes of data in place, e.g. of a pooled buffer.
+    public static void DecryptNG(byte[] data, int length, byte[] key)
+    {
         ArgumentOutOfRangeException.ThrowIfLessThan(key.Length, NGKeyLength);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, data.Length);
         var tables = GetFlatTables(ref ngDecryptTables, GTA5Keys.PC_NG_DECRYPT_TABLES);
 
         // A block takes ~50ns, so small buffers (most RPF TOCs and files) are faster without the thread pool.
-        int blocks = data.Length / 16;
+        int blocks = length / 16;
         if (blocks < NGParallelMinBlocks)
             DecryptNGBlocks(tables, key, data, 0, blocks);
         else
-            ParallelHelper.For(0, (blocks + NGParallelChunkBlocks - 1) / NGParallelChunkBlocks, new DecryptNGAction(data, key, tables));
-
-        return data;
+            ParallelHelper.For(0, (blocks + NGParallelChunkBlocks - 1) / NGParallelChunkBlocks, new DecryptNGAction(data, blocks, key, tables));
     }
 
     // Returns an encrypted copy of data. Trailing bytes that don't fill a block are left as-is.
@@ -172,12 +189,12 @@ public sealed class GTACrypto
         return tables.Data;
     }
 
-    private readonly struct DecryptNGAction(byte[] data, byte[] key, uint[] tables) : IAction
+    private readonly struct DecryptNGAction(byte[] data, int blocks, byte[] key, uint[] tables) : IAction
     {
         public void Invoke(int chunkIndex)
         {
             int start = chunkIndex * NGParallelChunkBlocks;
-            DecryptNGBlocks(tables, key, data, start, Math.Min(NGParallelChunkBlocks, data.Length / 16 - start));
+            DecryptNGBlocks(tables, key, data, start, Math.Min(NGParallelChunkBlocks, blocks - start));
         }
     }
 

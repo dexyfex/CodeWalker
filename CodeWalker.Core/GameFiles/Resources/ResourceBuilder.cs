@@ -684,6 +684,17 @@ public sealed class ResourceBuilder
     }
 
     /// <summary>
+    /// Decompresses data into output, returning the number of bytes written, or -1 when the data is invalid or
+    /// doesn't fit.
+    /// </summary>
+    public static int DecompressInto(ReadOnlySpan<byte> data, Span<byte> output)
+    {
+        using var decoder = new DeflateDecoder();
+        var status = decoder.Decompress(data, output, out _, out var written);
+        return status is OperationStatus.Done or OperationStatus.NeedMoreData ? written : -1; // NeedMoreData: truncated, which Decompress also accepts
+    }
+
+    /// <summary>
     /// Inflates data from an RPF archive. sizeHint is the uncompressed size when it's known (from the entry):
     /// when it's right, the data is decoded straight into the returned array. A wrong hint only costs a copy.
     /// Truncated data gives what could be decoded, as DeflateStream did; invalid data throws InvalidDataException.
