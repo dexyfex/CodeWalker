@@ -1181,7 +1181,7 @@ namespace CodeWalker.GameFiles
                 uint e2cnt = GetBlockCount(e2.GetFileSize());
                 uint e2beg = e2.FileOffset;
                 e1end = e1next;
-                e1next = e2.FileOffset + e2cnt;
+                e1next = Math.Max(e1next, e2.FileOffset + e2cnt);
                 if ((e2beg > ignorestart) && (e1end < ignoreend))
                 {
                     continue; //this space is in the ignore area.
