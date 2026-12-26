@@ -1404,6 +1404,35 @@ public enum BoundsType : byte
         var v = GetVertex(index) + CenterGeom;
         return Vector3.Transform(v, Transform);
     }
+    /// <summary>
+    /// The polygon's box without this bound's Transform, unlike BoundPolygon.BoxMin and BoxMax.
+    /// </summary>
+    public BoundingBox GetLocalBox(BoundPolygon poly)
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        var sum = Vector3.Zero;
+        foreach (var index in poly.VertexIndices)
+        {
+            var v = GetVertex(index) + CenterGeom;
+            min = Vector3.Min(min, v);
+            max = Vector3.Max(max, v);
+            sum += v;
+        }
+        if (poly is BoundPolygonBox)
+        {
+            var c2 = sum * 0.5f; //the 4 corners that aren't stored are opposite the ones that are
+            (min, max) = (Vector3.Min(min, c2 - max), Vector3.Max(max, c2 - min));
+        }
+        var radius = new Vector3(poly switch
+        {
+            BoundPolygonSphere sphere => sphere.sphereRadius,
+            BoundPolygonCapsule capsule => capsule.capsuleRadius,
+            BoundPolygonCylinder cylinder => cylinder.cylinderRadius,
+            _ => 0.0f,
+        });
+        return new BoundingBox(min - radius, max + radius);
+    }
     public void SetVertexPos(int index, Vector3 v)
     {
         if ((index >= 0) && (index < Vertices.Length))
@@ -2634,6 +2663,30 @@ public enum BoundsType : byte
 
 
 
+    /// <summary>
+    /// The polygons with the boxes to build a BVH from. Like the vertices, these don't include this bound's Transform.
+    /// </summary>
+    public List<BVHBuilderItem> GetBVHItems()
+    {
+        var items = new List<BVHBuilderItem>();
+        for (int i = 0; i < (Polygons?.Length ?? 0); i++)
+        {
+            var poly = Polygons[i];
+            if (poly != null)
+            {
+                var box = GetLocalBox(poly);
+                var pad = new Vector3((poly is BoundPolygonTriangle) ? Margin : 0.0f); //the game only pads triangles
+                var it = new BVHBuilderItem();
+                it.Min = box.Minimum - pad;
+                it.Max = box.Maximum + pad;
+                it.Index = i;
+                it.Polygon = poly;
+                items.Add(it);
+            }
+        }
+        return items;
+    }
+
     public void BuildBVH(bool updateParent = true)
     {
         if ((Polygons?.Length ?? 0) <= 0) //in some des_ drawables?
@@ -2648,20 +2701,7 @@ public enum BoundsType : byte
             //var tnodes = BVHBuilder.Unbuild(BVH);
         }
 
-        var items = new List<BVHBuilderItem>();
-        for (int i = 0; i < Polygons.Length; i++)
-        {
-            var poly = Polygons[i];
-            if (poly != null)
-            {
-                var it = new BVHBuilderItem();
-                it.Min = poly.BoxMin;
-                it.Max = poly.BoxMax;
-                it.Index = i;
-                it.Polygon = poly;
-                items.Add(it);
-            }
-        }
+        var items = GetBVHItems();
 
         var bvh = BVHBuilder.Build(items, 4); //geometries have BVH item threshold of 4
 
@@ -4098,14 +4138,20 @@ public enum BoundPolygonType : byte
     {
         get
         {
-            return Vector3.Min(Vector3.Min(Vector3.Min(Vertex1, Vertex2), Vertex3), Vertex4);
+            var (v1, v2, v3, v4) = (Vertex1, Vertex2, Vertex3, Vertex4);
+            var c2 = (v1 + v2 + v3 + v4) * 0.5f; //the 4 corners that aren't stored are opposite these
+            var v = Vector3.Min(Vector3.Min(v1, v2), Vector3.Min(v3, v4));
+            return Vector3.Min(v, c2 - Vector3.Max(Vector3.Max(v1, v2), Vector3.Max(v3, v4)));
         }
     }
     public override Vector3 BoxMax
     {
         get
         {
-            return Vector3.Max(Vector3.Max(Vector3.Max(Vertex1, Vertex2), Vertex3), Vertex4);
+            var (v1, v2, v3, v4) = (Vertex1, Vertex2, Vertex3, Vertex4);
+            var c2 = (v1 + v2 + v3 + v4) * 0.5f; //the 4 corners that aren't stored are opposite these
+            var v = Vector3.Max(Vector3.Max(v1, v2), Vector3.Max(v3, v4));
+            return Vector3.Max(v, c2 - Vector3.Min(Vector3.Min(v1, v2), Vector3.Min(v3, v4)));
         }
     }
     public override Vector3 Scale
@@ -4820,6 +4866,7 @@ public sealed class BVHBuilder
         var iteml = new List<BVHBuilderItem>();
         foreach (var item in items)
         {
+            if (item == null) continue; //empty composite child slots
             iteml.Add(item);
             min = Vector3.Min(min, item.Min);
             max = Vector3.Max(max, item.Max);
@@ -4868,8 +4915,8 @@ public sealed class BVHBuilder
             var id = ((node.Items?.Count ?? 0) > 0) ? node.Items[0].Index : 0;
             var tn = node.TotalNodes;
             var bn = new BVHNode_s();
-            bn.Min = (node.Min - c) * qi;
-            bn.Max = (node.Max - c) * qi;
+            bn.Min = QuantizeMin((node.Min - c) * qi);
+            bn.Max = QuantizeMax((node.Max - c) * qi);
             bn.ItemCount = (short)((tn <= 1) ? node.TotalItems : 0);
             bn.ItemId = (short)((tn <= 1) ? id : node.TotalNodes);
             bvhnodes.Add(bn);
@@ -4879,8 +4926,8 @@ public sealed class BVHBuilder
         {
             var tree = trees[i];
             var bt = new BVHTreeInfo_s();
-            bt.Min = (tree.Min - c) * qi;
-            bt.Max = (tree.Max - c) * qi;
+            bt.Min = QuantizeMin((tree.Min - c) * qi);
+            bt.Max = QuantizeMax((tree.Max - c) * qi);
             bt.NodeIndex1 = (short)tree.Index;
             bt.NodeIndex2 = (short)(tree.Index + tree.TotalNodes);
             bvhtrees.Add(bt);
@@ -4908,6 +4955,12 @@ public sealed class BVHBuilder
 
         return bvh;
     }
+
+    //round outwards, so the quantized box always contains the original
+    private static Vector3 QuantizeMin(Vector3 v) => new(QuantizeMin(v.X), QuantizeMin(v.Y), QuantizeMin(v.Z));
+    private static Vector3 QuantizeMax(Vector3 v) => new(QuantizeMax(v.X), QuantizeMax(v.Y), QuantizeMax(v.Z));
+    private static float QuantizeMin(float f) => float.IsNaN(f) ? 0.0f : Math.Clamp(MathF.Floor(f), -32767.0f, 32767.0f); //NaN when the BVH is flat
+    private static float QuantizeMax(float f) => float.IsNaN(f) ? 0.0f : Math.Clamp(MathF.Ceiling(f), -32767.0f, 32767.0f);
 
     public static BVHBuilderNode[] Unbuild(BVH bvh)
     {
