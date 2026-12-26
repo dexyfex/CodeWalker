@@ -40,7 +40,7 @@ public class TriangleBVHNode
     {
         if (depth <= 0 || tris.Length <= 10)
         {
-            Triangles = null;
+            Triangles = tris;
             Node1 = null;
             Node2 = null;
             return;
