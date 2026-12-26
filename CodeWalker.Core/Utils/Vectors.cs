@@ -159,6 +159,7 @@ public struct BoundingCapsule
 public static class BoundingCapsuleMath
 {
 
+    /// <summary>The ray direction must be normalized. The distance is 0 when the ray starts inside, and -1 on a miss.</summary>
     public static bool Intersects(this Ray r, ref BoundingCapsule capsule, out float dist)
     {
         // intersect capsule : http://www.iquilezles.org/www/articles/intersectors/intersectors.htm
@@ -175,18 +176,26 @@ public static class BoundingCapsuleMath
         float b = baba*rdoa - baoa*bard;
         float c = baba*oaoa - baoa*baoa - r2*baba;
         float h = b*b - a*c;
+        bool parallel = a <= baba * 1e-6f; // a is 0 (or just rounding error) here, so the body can't be solved for
 
-        if( h>=0.0f )
+        if( parallel || h>=0.0f )
         {
-            float t = (-b-(float)Math.Sqrt(h))/a;
-
-            float y = baoa + t*bard;
-
-            // body
-            if (y > 0.0f && y < baba)
+            float y;
+            if (parallel)
             {
-                dist = t;
-                return true;
+                y = (bard > 0.0f) ? 0.0f : baba; // can only enter through the cap facing the ray
+            }
+            else
+            {
+                float t = (-b-(float)Math.Sqrt(h))/a;
+
+                y = baoa + t*bard;
+
+                // body
+                if (y > 0.0f && y < baba)
+                {
+                    return EntryHit(in r, ref capsule, t, out dist);
+                }
             }
 
             // caps
@@ -196,13 +205,27 @@ public static class BoundingCapsuleMath
             h = b*b - c;
             if( h>0.0f )
             {
-                dist = -b - (float)Math.Sqrt(h);
-                return true;
+                return EntryHit(in r, ref capsule, -b - (float)Math.Sqrt(h), out dist);
             }
         }
         dist = -1.0f;
         return false;
     }
+
+    // An entry point behind the ray means that it starts inside the capsule, or that the capsule is behind it.
+    private static bool EntryHit(in Ray r, ref BoundingCapsule capsule, float t, out float dist)
+    {
+        if (t >= 0.0f)
+        {
+            dist = t;
+            return true;
+        }
+        var position = r.Position;
+        var inside = LineMath.PointSegmentDistance(ref position, ref capsule.PointA, ref capsule.PointB) <= capsule.Radius;
+        dist = inside ? 0.0f : -1.0f;
+        return inside;
+    }
+
     public static Vector3 Normal(this BoundingCapsule c, ref Vector3 position)
     {
         Vector3 ba = c.PointB - c.PointA;
@@ -241,6 +264,10 @@ public struct BoundingCylinder
 public static class BoundingCylinderMath
 {
 
+    /// <summary>
+    /// The ray direction must be normalized. The distance is 0 when the ray starts inside, and -1 on a miss.
+    /// The normal is that of the surface where the ray's line enters, even if that's behind the start.
+    /// </summary>
     public static bool Intersects(this Ray r, ref BoundingCylinder cylinder, out float dist, out Vector3 norm)
     {
         // intersect cylinder : https://www.shadertoy.com/view/4lcSRn
@@ -254,6 +281,22 @@ public static class BoundingCylinderMath
         float k2 = baba - bard * bard;
         float k1 = baba * Vector3.Dot(oc, r.Direction) - baoc * bard;
         float k0 = baba * Vector3.Dot(oc, oc) - baoc * baoc - r2 * baba;
+
+        // parallel to the axis: k2 is 0 (or just rounding error), so only the cap facing the ray can be hit
+        if (baba > 0.0f && k2 <= baba * 1e-6f)
+        {
+            float side = (bard > 0.0f) ? -1.0f : 1.0f;
+            float tcap = (((bard > 0.0f) ? 0.0f : baba) - baoc) / bard;
+            Vector3 pc = oc + tcap * r.Direction;
+            float along = Vector3.Dot(ba, pc);
+            if (Vector3.Dot(pc, pc) - along * along / baba <= r2)
+            {
+                return EntryHit(tcap, baoc, baba, k0, Vector3.SafeNormalize(ba * side), out dist, out norm);
+            }
+            dist = -1.0f;
+            norm = Vector3.Up;
+            return false;
+        }
 
         float h = k1 * k1 - k2 * k0;
         if (h < 0.0f)
@@ -269,20 +312,31 @@ public static class BoundingCylinderMath
         float y = baoc + t * bard;
         if (y > 0.0f && y < baba)
         {
-            dist = t;
-            norm = Vector3.SafeNormalize((oc + t * r.Direction - ba * y / baba) / cylinder.Radius);
-            return true;
+            return EntryHit(t, baoc, baba, k0, Vector3.SafeNormalize((oc + t * r.Direction - ba * y / baba) / cylinder.Radius), out dist, out norm);
         }
 
         // caps
         t = (((y < 0.0f) ? 0.0f : baba) - baoc) / bard;
         if (Math.Abs(k1 + k2 * t) < h)
         {
-            dist = t;
-            norm = Vector3.SafeNormalize(ba * Math.Sign(y) / baba);
-            return true;
+            return EntryHit(t, baoc, baba, k0, Vector3.SafeNormalize(ba * Math.Sign(y) / baba), out dist, out norm);
         }
 
+        dist = -1.0f;
+        norm = Vector3.Up;
+        return false;
+    }
+
+    // An entry point behind the ray means that it starts inside the cylinder, or that the cylinder is behind it.
+    // It starts inside if it's between the caps (baoc) and within the radius (k0).
+    private static bool EntryHit(float t, float baoc, float baba, float k0, Vector3 entryNormal, out float dist, out Vector3 norm)
+    {
+        if (t >= 0.0f || (baoc >= 0.0f && baoc <= baba && k0 <= 0.0f))
+        {
+            dist = Math.Max(t, 0.0f);
+            norm = entryNormal;
+            return true;
+        }
         dist = -1.0f;
         norm = Vector3.Up;
         return false;
