@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -37,8 +37,8 @@ namespace CodeWalker.WinForms
             }
         }
 
-        private TypeDescriptionProvider provider = null;
-        private object providedObject = null;
+        private TypeDescriptionProvider? provider = null;
+        private object? providedObject = null;
 
         protected override void OnSelectedObjectsChanged(EventArgs e)
         {
@@ -50,7 +50,7 @@ namespace CodeWalker.WinForms
             base.OnSelectedObjectsChanged(e);
         }
 
-        private void SetObjectAsReadOnly(object selectedObject, bool isReadOnly)
+        private void SetObjectAsReadOnly(object? selectedObject, bool isReadOnly)
         {
             if (SelectedObject != null)
             {

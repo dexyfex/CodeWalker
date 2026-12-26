@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -263,9 +263,9 @@ namespace CodeWalker
         }
 
 
-        private static Type GetType(Assembly asmb, string ns, string name)
+        private static Type? GetType(Assembly asmb, string ns, string name)
         {
-            Type type = null;
+            Type? type = null;
             string[] names = name.Split('.');
             if (names.Length > 0)
             {
@@ -273,26 +273,26 @@ namespace CodeWalker
             }
             for (int i = 1; i < names.Length; i++)
             {
-                type = type.GetNestedType(names[i], BindingFlags.NonPublic);
+                type = type?.GetNestedType(names[i], BindingFlags.NonPublic);
             }
             return type;
         }
-        private static object Call(Type type, object obj, string func, params object[] parameters)
+        private static object? Call(Type type, object? obj, string func, params object?[]? parameters)
         {
             var mi = type.GetMethod(func, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             if (mi == null) return null;
             return mi.Invoke(obj, parameters);
         }
-        private static object GetEnumValue(Assembly asmb, string ns, string typeName, string name)
+        private static object? GetEnumValue(Assembly asmb, string ns, string typeName, string name)
         {
             var type = GetType(asmb, ns, typeName);
-            var fieldInfo = type.GetField(name);
-            return fieldInfo.GetValue(null);
+            var fieldInfo = type?.GetField(name);
+            return fieldInfo?.GetValue(null);
         }
-        private static object New(Assembly asmb, string ns, string name, params object[] parameters)
+        private static object? New(Assembly asmb, string ns, string name, params object?[]? parameters)
         {
             var type = GetType(asmb, ns, name);
-            var ctorInfos = type.GetConstructors();
+            var ctorInfos = type?.GetConstructors() ?? [];
             foreach (ConstructorInfo ci in ctorInfos)
             {
                 try { return ci.Invoke(parameters); }
@@ -350,6 +350,17 @@ namespace CodeWalker
 
         public static void SetTheme(Control form, ThemeBase theme)
         {
+            SetColors(form, (theme is VS2015DarkTheme) ? theme.ColorPalette.MainWindowActive.Background : null);
+        }
+
+        /// <summary>Colours the form's controls for the theme, or for Windows when theme is null.</summary>
+        public static void SetTheme(Control form, WindowTheme? theme)
+        {
+            SetColors(form, (theme?.IsDark == true) ? theme.Background : null);
+        }
+
+        private static void SetColors(Control form, Color? darkBackground)
+        {
             form.BackColor = SystemColors.Control;
             form.ForeColor = SystemColors.ControlText;
             var txtback = SystemColors.Window;
@@ -358,12 +369,12 @@ namespace CodeWalker
             var disfore = form.ForeColor;
             var btnback = Color.Transparent;
 
-            if (theme is VS2015DarkTheme)
+            if (darkBackground is Color dark)
             {
-                form.BackColor = theme.ColorPalette.MainWindowActive.Background;
+                form.BackColor = dark;
                 form.ForeColor = Color.White;
                 txtback = Color.FromArgb(72, 75, 82);// form.BackColor;
-                wndback = theme.ColorPalette.MainWindowActive.Background;
+                wndback = dark;
                 disback = form.BackColor;// Color.FromArgb(32,32,32);
                 disfore = Color.DarkGray;
                 btnback = form.BackColor;
@@ -391,7 +402,7 @@ namespace CodeWalker
                 }
                 else if ((c is TextBox))
                 {
-                    var txtbox = c as TextBox;
+                    var txtbox = (TextBox)c;
                     c.ForeColor = txtbox.ReadOnly ? disfore : form.ForeColor;
                     c.BackColor = txtbox.ReadOnly ? disback : txtback;
                 }
@@ -404,7 +415,7 @@ namespace CodeWalker
                 {
                     c.ForeColor = form.ForeColor;
                     c.BackColor = wndback;
-                    (c as TreeView).LineColor = form.ForeColor;
+                    ((TreeView)c).LineColor = form.ForeColor;
                 }
 
             }
