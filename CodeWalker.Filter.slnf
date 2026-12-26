@@ -7,6 +7,7 @@
       "CodeWalker.Core\\CodeWalker.Core.csproj",
       "CodeWalker.ErrorReport\\CodeWalker.ErrorReport.csproj",
       "CodeWalker.Gen9Converter\\CodeWalker.Gen9Converter.csproj",
+      "CodeWalker.LinuxParser\\CodeWalker.LinuxParser.csproj",
       "CodeWalker.ModManager\\CodeWalker.ModManager.csproj",
       "CodeWalker.Peds\\CodeWalker.Peds.csproj",
       "CodeWalker.RPFExplorer\\CodeWalker.RPFExplorer.csproj",
