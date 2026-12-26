@@ -163,7 +163,7 @@ public static class DDSIO
                 px = DecompressBC5(imgdata, w, h);
                 break;
             case DXGI_FORMAT.DXGI_FORMAT_BC7_UNORM: // TextureFormat.D3DFMT_BC7
-                //BC7 TODO!!
+                px = BC7Decoder.Decompress(imgdata, w, h);
                 break;
 
             // uncompressed
@@ -2705,27 +2705,27 @@ public static class DDSIO
                 uint gIndex = (uint)((gMask >> 3 * (4 * blockY + blockX)) & 0x07);
                 if (gIndex == 0)
                 {
-                    r = r0;
+                    g = g0;
                 }
                 else if (gIndex == 1)
                 {
-                    r = r1;
+                    g = g1;
                 }
-                else if (r0 > r1)
+                else if (g0 > g1)
                 {
-                    r = (byte)(((8 - gIndex) * r0 + (gIndex - 1) * r1) / 7);
+                    g = (byte)(((8 - gIndex) * g0 + (gIndex - 1) * g1) / 7);
                 }
                 else if (gIndex == 6)
                 {
-                    r = 0;
+                    g = 0;
                 }
                 else if (gIndex == 7)
                 {
-                    r = 0xff;
+                    g = 0xff;
                 }
                 else
                 {
-                    r = (byte)(((6 - gIndex) * r0 + (gIndex - 1) * r1) / 5);
+                    g = (byte)(((6 - gIndex) * g0 + (gIndex - 1) * g1) / 5);
                 }
 
 
