@@ -1,0 +1,32 @@
+name: Test
+
+# Runs on every pull request, on pushes to master, and as part of release.yml.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          # Not global-json-file: the action rejects the "11.0.0" in global.json, as it isn't a full SDK version.
+          dotnet-version: 11.0.x
+
+      # The game-data tests need a GTA V install, so they can't run here.
+      - name: Test CodeWalker.Core
+        run: dotnet test --project CodeWalker.Core.Tests -c Release -- --filter-not-trait "Category=GameData"
+
+      # Also run these when the Core tests fail, so one run shows every failure.
+      - name: Test CodeWalker
+        if: ${{ !cancelled() }}
+        run: dotnet test --project CodeWalker.Tests -c Release
