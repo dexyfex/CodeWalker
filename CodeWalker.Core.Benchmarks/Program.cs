@@ -14,7 +14,10 @@ using CodeWalker.Core.Tests;
 //   compare <baseline.json> <current.json>    print a comparison of two result files
 //   lowercase [BenchmarkDotNet args]           EnsureLower lowercasing vs ToLowerOrdinal
 //   blocktype [BenchmarkDotNet args]           ReadBlock typed-block resolution, old throwaway new T() vs static GetType
-//   vectormath [BenchmarkDotNet args]          SharpDX vs System.Numerics Vector3 min/max and Matrix multiply, by value vs ref/in
+//   readstring [BenchmarkDotNet args]          DataReader.ReadString over names from game resources, current vs previous vs original
+//   clamp [BenchmarkDotNet args]               Vector3.Clamp vs ClampNative vs CollisionMath's per-component comparisons
+//   boxtest [BenchmarkDotNet args]             CollisionMath box tests, scalar comparisons vs the current code
+//   readvector [BenchmarkDotNet args]          DataReader.ReadVector3/ReadVector4/ReadMatrix, one read vs float by float, both endianesses
 var mode = args.FirstOrDefault() ?? "";
 var rest = args.Skip(1).ToList();
 string? Option(string name)
@@ -98,8 +101,24 @@ switch (mode)
             DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
         return 0;
 
-    case "vectormath":
-        BenchmarkSwitcher.FromTypes([typeof(VectorMathBenchmarks)]).Run([.. rest, "--filter", "*"],
+    case "readstring":
+        // In-process, so the game install is scanned and the names collected once.
+        BenchmarkSwitcher.FromTypes([typeof(ReadStringBenchmarks)]).Run([.. rest, "--filter", "*"],
+            DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
+        return 0;
+
+    case "clamp":
+        BenchmarkSwitcher.FromTypes([typeof(ClampBenchmarks)]).Run([.. rest, "--filter", "*"],
+            DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
+        return 0;
+
+    case "boxtest":
+        BenchmarkSwitcher.FromTypes([typeof(BoxTestBenchmarks)]).Run([.. rest, "--filter", "*"],
+            DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
+        return 0;
+
+    case "readvector":
+        BenchmarkSwitcher.FromTypes([typeof(ReadVectorBenchmarks)]).Run([.. rest, "--filter", "*"],
             DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
         return 0;
 
