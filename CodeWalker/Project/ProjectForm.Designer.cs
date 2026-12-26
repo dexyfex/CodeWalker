@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.Project
+namespace CodeWalker.Project
 {
     partial class ProjectForm
     {

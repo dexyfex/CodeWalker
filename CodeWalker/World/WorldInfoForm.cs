@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Rendering;
 using CodeWalker.Utils;
 using CodeWalker.Mathematics;

@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using System.ComponentModel;
 
 namespace CodeWalker.Project.Panels

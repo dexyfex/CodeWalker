@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using Vortice.Multimedia;
 using Vortice.XAudio2;
 using System;

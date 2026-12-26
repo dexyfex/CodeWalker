@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.World
+namespace CodeWalker.World
 {
     partial class CutsceneForm
     {

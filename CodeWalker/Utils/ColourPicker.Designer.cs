@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.Utils
+namespace CodeWalker.Utils
 {
     partial class ColourPicker
     {

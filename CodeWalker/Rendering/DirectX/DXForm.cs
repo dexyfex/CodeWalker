@@ -1,4 +1,4 @@
-﻿using Vortice.Direct3D11;
+using Vortice.Direct3D11;
 using System;
 using System.Collections.Generic;
 using System.Drawing;

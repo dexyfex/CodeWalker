@@ -1,4 +1,4 @@
-﻿using Viewport = Vortice.Mathematics.Viewport;
+using Viewport = Vortice.Mathematics.Viewport;
 using CodeWalker.Mathematics;
 using System.Numerics;
 using Vortice.Direct3D;

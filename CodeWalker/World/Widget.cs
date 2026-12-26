@@ -1,4 +1,4 @@
-﻿using CodeWalker.Rendering;
+using CodeWalker.Rendering;
 using CodeWalker.Mathematics;
 using System.Numerics;
 using Vortice.Direct3D11;

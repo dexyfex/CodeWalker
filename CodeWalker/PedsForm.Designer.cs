@@ -1,4 +1,4 @@
-﻿namespace CodeWalker
+namespace CodeWalker
 {
     partial class PedsForm
     {

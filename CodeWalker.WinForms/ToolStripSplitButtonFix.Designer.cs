@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.WinForms
+namespace CodeWalker.WinForms
 {
     partial class ToolStripSplitButtonFix
     {

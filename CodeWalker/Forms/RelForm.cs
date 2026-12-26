@@ -1,4 +1,4 @@
-﻿using CodeWalker.Core.GameFiles.Utils;
+using CodeWalker.Core.GameFiles.Utils;
 using CodeWalker.GameFiles;
 using CodeWalker.Utils;
 using OxyPlot;

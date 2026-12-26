@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using System;
 using System.ComponentModel;
 using System.Windows.Forms;

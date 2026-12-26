@@ -1,4 +1,4 @@
-﻿using CodeWalker.Core.GameFiles.FileTypes.Builders;
+using CodeWalker.Core.GameFiles.FileTypes.Builders;
 using CodeWalker.GameFiles;
 using CodeWalker.World;
 using CodeWalker.Mathematics;

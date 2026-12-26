@@ -1,4 +1,4 @@
-﻿using Viewport = Vortice.Mathematics.Viewport;
+using Viewport = Vortice.Mathematics.Viewport;
 using System;
 using System.Collections.Generic;
 using System.Linq;

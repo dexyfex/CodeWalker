@@ -1,6 +1,7 @@
-﻿root = true
+root = true
 
 [*]
+charset = utf-8
 resharper_string_literal_typo_highlighting = none
 
 [*.cs]

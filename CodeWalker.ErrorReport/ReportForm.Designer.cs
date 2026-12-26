@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.ErrorReport
+namespace CodeWalker.ErrorReport
 {
     partial class ReportForm
     {

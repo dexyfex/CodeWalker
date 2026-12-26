@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.Forms
+namespace CodeWalker.Forms
 {
     partial class YcdForm
     {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Vortice.D3DCompiler;
 using Vortice.Direct3D11.Shader;
 

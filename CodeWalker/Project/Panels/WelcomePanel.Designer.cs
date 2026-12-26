@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.Project.Panels
+namespace CodeWalker.Project.Panels
 {
     partial class WelcomePanel
     {

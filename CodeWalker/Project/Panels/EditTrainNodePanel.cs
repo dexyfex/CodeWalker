@@ -1,4 +1,4 @@
-﻿using CodeWalker.World;
+using CodeWalker.World;
 using CodeWalker.Mathematics;
 using System.Numerics;
 using System;

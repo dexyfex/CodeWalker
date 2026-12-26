@@ -1,4 +1,4 @@
-﻿using CodeWalker.World;
+using CodeWalker.World;
 using System.ComponentModel;
 
 namespace CodeWalker.Project.Panels
