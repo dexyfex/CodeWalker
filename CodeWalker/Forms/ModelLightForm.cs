@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.World;
 using CodeWalker.Mathematics;
 using System.Numerics;
@@ -47,7 +47,7 @@ namespace CodeWalker.Forms
                 var lights = dr.LightAttributes;
                 if (lights != null)
                 {
-                    AddLightsTreeNodes(lights.data_items);
+                    AddLightsTreeNodes(lights.DataItems);
                 }
             }
             else if (fr != null)
@@ -56,7 +56,7 @@ namespace CodeWalker.Forms
                 var lights = fr.OwnerFragment?.LightAttributes;
                 if (lights != null)
                 {
-                    AddLightsTreeNodes(lights.data_items);
+                    AddLightsTreeNodes(lights.DataItems);
                 }
             }
         }
@@ -76,7 +76,7 @@ namespace CodeWalker.Forms
                     var dnode = LightsTreeView.Nodes.Add(mhash.ToString());
                     dnode.Tag = drawable;
 
-                    var lights = drawable.LightAttributes.data_items;
+                    var lights = drawable.LightAttributes.DataItems;
                     if(lights != null)
                     {
                         AddLightsTreeNodes(lights, dnode);
@@ -351,18 +351,18 @@ namespace CodeWalker.Forms
             if(Drawable != null)
             {
                 if (Drawable.LightAttributes == null) Drawable.LightAttributes = new ResourceSimpleList64<LightAttributes>();
-                List<LightAttributes> lights = Drawable.LightAttributes.data_items?.ToList() ?? new List<LightAttributes>();
+                List<LightAttributes> lights = Drawable.LightAttributes.DataItems?.ToList() ?? new List<LightAttributes>();
                 lights.Add(selectedLight);
-                Drawable.LightAttributes.data_items = lights.ToArray();
+                Drawable.LightAttributes.DataItems = lights.ToArray();
                 UpdateLightParams();
                 LoadModel(Drawable);
             }
             else if(FragDrawable != null)
             {
                 if (FragDrawable.OwnerFragment.LightAttributes == null) FragDrawable.OwnerFragment.LightAttributes = new ResourceSimpleList64<LightAttributes>();
-                List<LightAttributes> lights = FragDrawable.OwnerFragment.LightAttributes.data_items?.ToList() ?? new List<LightAttributes>();
+                List<LightAttributes> lights = FragDrawable.OwnerFragment.LightAttributes.DataItems?.ToList() ?? new List<LightAttributes>();
                 lights.Add(selectedLight);
-                FragDrawable.OwnerFragment.LightAttributes.data_items = lights.ToArray();
+                FragDrawable.OwnerFragment.LightAttributes.DataItems = lights.ToArray();
                 UpdateLightParams();
                 LoadModel(FragDrawable);
             }
@@ -376,9 +376,9 @@ namespace CodeWalker.Forms
                     if (dr!= null)
                     {
                         if (dr.LightAttributes == null) dr.LightAttributes = new ResourceSimpleList64<LightAttributes>();
-                        List<LightAttributes> lights = dr.LightAttributes.data_items?.ToList() ?? new List<LightAttributes>();
+                        List<LightAttributes> lights = dr.LightAttributes.DataItems?.ToList() ?? new List<LightAttributes>();
                         lights.Add(selectedLight);
-                        dr.LightAttributes.data_items = lights.ToArray();
+                        dr.LightAttributes.DataItems = lights.ToArray();
                         UpdateLightParams();
                         LoadModels(DrawableDict);
                     }
@@ -391,17 +391,17 @@ namespace CodeWalker.Forms
             if (selectedLight == null) return;
             if (Drawable != null)
             {
-                List<LightAttributes> lights = Drawable.LightAttributes.data_items.ToList();
+                List<LightAttributes> lights = Drawable.LightAttributes.DataItems.ToList();
                 lights.Remove(selectedLight);
-                Drawable.LightAttributes.data_items = lights.ToArray();
+                Drawable.LightAttributes.DataItems = lights.ToArray();
                 UpdateLightParams();
                 LoadModel(Drawable);
             }
             else if(FragDrawable != null)
             {
-                List<LightAttributes> lights = FragDrawable.OwnerFragment.LightAttributes.data_items.ToList();
+                List<LightAttributes> lights = FragDrawable.OwnerFragment.LightAttributes.DataItems.ToList();
                 lights.Remove(selectedLight);
-                FragDrawable.OwnerFragment.LightAttributes.data_items = lights.ToArray();
+                FragDrawable.OwnerFragment.LightAttributes.DataItems = lights.ToArray();
                 UpdateLightParams();
                 LoadModel(FragDrawable);
             }
@@ -410,9 +410,9 @@ namespace CodeWalker.Forms
                 var dr = LightsTreeView.SelectedNode.Parent.Tag as Drawable;
                 if (dr != null)
                 {
-                    List<LightAttributes> lights = dr.LightAttributes.data_items.ToList();
+                    List<LightAttributes> lights = dr.LightAttributes.DataItems.ToList();
                     lights.Remove(selectedLight);
-                    dr.LightAttributes.data_items = lights.ToArray();
+                    dr.LightAttributes.DataItems = lights.ToArray();
                     UpdateLightParams();
                     LoadModels(DrawableDict);
                 }
@@ -427,18 +427,18 @@ namespace CodeWalker.Forms
             if (Drawable != null)
             {
                 if (Drawable.LightAttributes == null) Drawable.LightAttributes = new ResourceSimpleList64<LightAttributes>();
-                List<LightAttributes> lights = Drawable.LightAttributes.data_items?.ToList() ?? new List<LightAttributes>();
+                List<LightAttributes> lights = Drawable.LightAttributes.DataItems?.ToList() ?? new List<LightAttributes>();
                 lights.Add(selectedLight);
-                Drawable.LightAttributes.data_items = lights.ToArray();
+                Drawable.LightAttributes.DataItems = lights.ToArray();
                 UpdateLightParams();
                 LoadModel(Drawable);
             }
             else if (FragDrawable != null)
             {
                 if (FragDrawable.OwnerFragment.LightAttributes == null) FragDrawable.OwnerFragment.LightAttributes = new ResourceSimpleList64<LightAttributes>();
-                List<LightAttributes> lights = FragDrawable.OwnerFragment.LightAttributes.data_items?.ToList() ?? new List<LightAttributes>();
+                List<LightAttributes> lights = FragDrawable.OwnerFragment.LightAttributes.DataItems?.ToList() ?? new List<LightAttributes>();
                 lights.Add(selectedLight);
-                FragDrawable.OwnerFragment.LightAttributes.data_items = lights.ToArray();
+                FragDrawable.OwnerFragment.LightAttributes.DataItems = lights.ToArray();
                 UpdateLightParams();
                 LoadModel(FragDrawable);
             }
@@ -452,9 +452,9 @@ namespace CodeWalker.Forms
                     if (dr != null)
                     {
                         if (dr.LightAttributes == null) dr.LightAttributes = new ResourceSimpleList64<LightAttributes>();
-                        List<LightAttributes> lights = dr.LightAttributes.data_items?.ToList() ?? new List<LightAttributes>();
+                        List<LightAttributes> lights = dr.LightAttributes.DataItems?.ToList() ?? new List<LightAttributes>();
                         lights.Add(selectedLight);
-                        dr.LightAttributes.data_items = lights.ToArray();
+                        dr.LightAttributes.DataItems = lights.ToArray();
                         UpdateLightParams();
                         LoadModels(DrawableDict);
                     }

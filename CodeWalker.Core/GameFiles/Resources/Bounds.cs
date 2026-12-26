@@ -58,9 +58,9 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_10h = reader.ReadUInt32();
@@ -74,9 +74,9 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Unknown_10h);
@@ -265,9 +265,9 @@ public enum BoundsType : byte
         }
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Type = (BoundsType)reader.ReadByte();
@@ -372,9 +372,9 @@ public enum BoundsType : byte
         }
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write((byte)this.Type);
@@ -488,7 +488,7 @@ public enum BoundsType : byte
         return b;
     }
 
-    public static IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
+    public static IResourceSystemBlock GetType(ResourceDataReader reader)
     {
         reader.Position += 16;
         var type = (BoundsType)reader.ReadByte();
@@ -595,9 +595,9 @@ public enum BoundsType : byte
     public uint Unknown_78h { get; set; } // 0x00000000
     public uint Unknown_7Ch { get; set; } // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_70h = reader.ReadUInt32();
@@ -605,9 +605,9 @@ public enum BoundsType : byte
         this.Unknown_78h = reader.ReadUInt32();
         this.Unknown_7Ch = reader.ReadUInt32();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Unknown_70h);
@@ -727,9 +727,9 @@ public enum BoundsType : byte
     public uint Unknown_78h { get; set; } // 0x00000000
     public uint Unknown_7Ch { get; set; } // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_70h = reader.ReadUInt32();
@@ -737,9 +737,9 @@ public enum BoundsType : byte
         this.Unknown_78h = reader.ReadUInt32();
         this.Unknown_7Ch = reader.ReadUInt32();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Unknown_70h);
@@ -802,9 +802,9 @@ public enum BoundsType : byte
     public uint Unknown_78h { get; set; } // 0x00000000
     public uint Unknown_7Ch { get; set; } // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_70h = reader.ReadUInt32();
@@ -812,9 +812,9 @@ public enum BoundsType : byte
         this.Unknown_78h = reader.ReadUInt32();
         this.Unknown_7Ch = reader.ReadUInt32();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Unknown_70h);
@@ -881,9 +881,9 @@ public enum BoundsType : byte
     //public uint Unknown_7Ch { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         //// read structure data
         //this.Unknown_70h = reader.ReadUInt32();
@@ -906,9 +906,9 @@ public enum BoundsType : byte
         //dt1_21_dtzz_cloth_c.yft
         //dt1_21_dtzz_cloth_d.yft
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         //// write structure data
         //writer.Write(this.Unknown_70h);
@@ -996,9 +996,9 @@ public enum BoundsType : byte
     private BoundVertex[] VertexObjects = null; //for use by the editor, created as needed by GetVertexObject()
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         this.Unknown_70h = reader.ReadUInt32();
         this.Unknown_74h = reader.ReadUInt32();
@@ -1066,7 +1066,7 @@ public enum BoundsType : byte
 
         this.VertexColours = reader.ReadStructsAt<BoundMaterialColour>(this.VertexColoursPointer, this.VerticesCount);
 
-        this.Octants = reader.ReadBlockAt<BoundGeomOctants>(this.OctantsPointer, this.OctantItemsPointer);
+        this.Octants = reader.ReadBlockAt<BoundGeomOctants, ulong>(this.OctantsPointer, this.OctantItemsPointer);
 
         this.Materials = reader.ReadStructsAt<BoundMaterial_s>(this.MaterialsPointer, (this.MaterialsCount < 4) ? 4u : MaterialsCount);
 
@@ -1120,9 +1120,9 @@ public enum BoundsType : byte
         //}
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.VerticesShrunkPointer = (ulong)(this.VerticesShrunkBlock != null ? this.VerticesShrunkBlock.FilePosition : 0);
@@ -2589,9 +2589,9 @@ public enum BoundsType : byte
     // reference data
     public BVH BVH { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.BvhPointer = reader.ReadUInt64();
@@ -2628,9 +2628,9 @@ public enum BoundsType : byte
             //this can happen in some ydr's for some reason
         }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.BvhPointer = (ulong)(this.BVH != null ? this.BVH.FilePosition : 0);
@@ -2768,7 +2768,7 @@ public enum BoundsType : byte
 
         if (Polygons == null)
         { return res; }
-        if ((BVH?.Nodes?.data_items == null) || (BVH?.Trees?.data_items == null))
+        if ((BVH?.Nodes?.data_items == null) || (BVH?.Trees?.DataItems == null))
         { return res; }
 
         box.Minimum = BoxMin;
@@ -2778,9 +2778,9 @@ public enum BoundsType : byte
 
         var q = BVH.Quantum.XYZ();
         var c = BVH.BoundingBoxCenter.XYZ();
-        for (int t = 0; t < BVH.Trees.data_items.Length; t++)
+        for (int t = 0; t < BVH.Trees.DataItems.Length; t++)
         {
-            var tree = BVH.Trees.data_items[t];
+            var tree = BVH.Trees.DataItems[t];
             box.Minimum = tree.Min * q + c;
             box.Maximum = tree.Max * q + c;
             if (!sph.Intersects(box))
@@ -2830,7 +2830,7 @@ public enum BoundsType : byte
 
         if (Polygons == null)
         { return res; }
-        if ((BVH?.Nodes?.data_items == null) || (BVH?.Trees?.data_items == null))
+        if ((BVH?.Nodes?.data_items == null) || (BVH?.Trees?.DataItems == null))
         { return res; }
 
         box.Minimum = BoxMin;
@@ -2845,9 +2845,9 @@ public enum BoundsType : byte
 
         var q = BVH.Quantum.XYZ();
         var c = BVH.BoundingBoxCenter.XYZ();
-        for (int t = 0; t < BVH.Trees.data_items.Length; t++)
+        for (int t = 0; t < BVH.Trees.DataItems.Length; t++)
         {
-            var tree = BVH.Trees.data_items[t];
+            var tree = BVH.Trees.DataItems[t];
             box.Minimum = tree.Min * q + c;
             box.Maximum = tree.Max * q + c;
             if (!ray.Intersects(box, out bvhboxhittest))
@@ -2933,9 +2933,9 @@ public enum BoundsType : byte
     private ResourceSystemStructBlock<BoundCompositeChildrenFlags> ChildrenFlags2Block = null;
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.ChildrenPointer = reader.ReadUInt64();
@@ -3071,9 +3071,9 @@ public enum BoundsType : byte
         //{ }//some props ydr's
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.ChildrenPointer = (ulong)(this.Children != null ? this.Children.FilePosition : 0);
@@ -4579,7 +4579,7 @@ public enum BoundPolygonType : byte
     }
 }
 
-[TC(typeof(EXP))] public sealed class BoundGeomOctants : ResourceSystemBlock
+[TC(typeof(EXP))] public sealed class BoundGeomOctants : ResourceSystemBlock, IResourceBlock<ulong>
 {
     public uint[] Counts { get; set; } = new uint[8];
     public uint[][] Items { get; private set; } = new uint[8][];
@@ -4598,12 +4598,10 @@ public enum BoundPolygonType : byte
         }
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
-    {
-        if (parameters.Length < 1)
-        { return; } //shouldn't happen!
+    public override void Read(ResourceDataReader reader) => throw new NotSupportedException($"{nameof(BoundGeomOctants)} is read with its pointer array pointer.");
 
-        ulong ptr = (ulong)parameters[0]; //pointer array pointer
+    public void Read(ResourceDataReader reader, ulong ptr)
+    {
 
         for (int i = 0; i < 8; i++)
         {
@@ -4633,7 +4631,7 @@ public enum BoundPolygonType : byte
         //    { }//no hit
         //}
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         var ptr = writer.Position + 96;
         for (int i = 0; i < 8; i++)
@@ -4738,7 +4736,7 @@ public sealed class BVH : ResourceSystemBlock
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Nodes = reader.ReadBlock<ResourceSimpleList64b_s<BVHNode_s>>();
@@ -4757,7 +4755,7 @@ public sealed class BVH : ResourceSystemBlock
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
 
         // write structure data
@@ -4956,7 +4954,7 @@ public sealed class BVHBuilder
         bvh.Nodes.EntriesCount = (uint)nodecount;
 
         bvh.Trees = new ResourceSimpleList64_s<BVHTreeInfo_s>();
-        bvh.Trees.data_items = bvhtrees.ToArray();
+        bvh.Trees.DataItems = bvhtrees.ToArray();
 
         return bvh;
     }
@@ -4969,10 +4967,10 @@ public sealed class BVHBuilder
 
     public static BVHBuilderNode[] Unbuild(BVH bvh)
     {
-        if ((bvh?.Trees?.data_items == null) || (bvh?.Nodes?.data_items == null)) return null;
+        if ((bvh?.Trees?.DataItems == null) || (bvh?.Nodes?.data_items == null)) return null;
 
         var nodes = new List<BVHBuilderNode>();
-        foreach (var tree in bvh.Trees.data_items)
+        foreach (var tree in bvh.Trees.DataItems)
         {
             var bnode = new BVHBuilderNode();
             bnode.Unbuild(bvh, tree.NodeIndex1, tree.NodeIndex2);

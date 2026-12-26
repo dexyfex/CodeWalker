@@ -30,7 +30,7 @@ public sealed class Timecycle
     public Vector3 CurrentSunDirection { get; set; } = new Vector3(0, 0, 1);
     public Vector3 CurrentMoonDirection { get; set; } = new Vector3(0, 0, -1);
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus)
+    public void Init(GameFileCache gameFileCache)
     {
         var rpfman = gameFileCache.RpfMan;
 

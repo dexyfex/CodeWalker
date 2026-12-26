@@ -37,7 +37,8 @@ public static class StartupBenchmark
         var total = Stopwatch.StartNew();
 
         timer.Begin("Keys");
-        GTA5Keys.LoadFromPath(settings.GtaPath, false, settings.GtaKey);
+        var gtaPath = settings.GtaPath ?? throw new InvalidOperationException("Set CODEWALKER_GTA_PATH or GtaPath in CodeWalker.Core.Tests/testsettings.local.json.");
+        GTA5Keys.LoadFromPath(gtaPath, false, settings.GtaKey);
 
         // Same arguments as GameFileCacheFactory.Create() with CodeWalker's default settings.
         var cache = new GameFileCache(2147483648, 10, settings.GtaPath, false, "", false, "Installers;_CommonRedist", status =>
@@ -46,26 +47,25 @@ public static class StartupBenchmark
             {
                 timer.Begin(stage);
             }
-        }, _ => { });
+        });
         timer.Begin("RPF scan");
         cache.Init();
 
         // WorldForm.LoadWorld()
-        void NoStatus(string _) { }
         var timecycle = new Timecycle();
         var weather = new Weather();
-        timer.Begin("Timecycles"); timecycle.Init(cache, NoStatus);
+        timer.Begin("Timecycles"); timecycle.Init(cache);
         timer.Begin("Materials"); BoundsMaterialTypes.Init(cache);
-        timer.Begin("Weather"); weather.Init(cache, NoStatus, timecycle);
-        timer.Begin("Clouds"); new Clouds().Init(cache, NoStatus, weather);
-        timer.Begin("Water"); new Water().Init(cache, NoStatus);
-        timer.Begin("Trains"); new Trains().Init(cache, NoStatus);
-        timer.Begin("Scenarios"); new Scenarios().Init(cache, NoStatus, timecycle);
-        timer.Begin("Popzones"); new PopZones().Init(cache, NoStatus);
-        timer.Begin("Heightmaps"); new Heightmaps().Init(cache, NoStatus);
-        timer.Begin("Watermaps"); new Watermaps().Init(cache, NoStatus);
-        timer.Begin("Audio zones"); new AudioZones().Init(cache, NoStatus);
-        timer.Begin("World (Space)"); new Space().Init(cache, NoStatus);
+        timer.Begin("Weather"); weather.Init(cache, timecycle);
+        timer.Begin("Clouds"); new Clouds().Init(cache, weather);
+        timer.Begin("Water"); new Water().Init(cache);
+        timer.Begin("Trains"); new Trains().Init(cache);
+        timer.Begin("Scenarios"); new Scenarios().Init(cache, timecycle);
+        timer.Begin("Popzones"); new PopZones().Init(cache);
+        timer.Begin("Heightmaps"); new Heightmaps().Init(cache);
+        timer.Begin("Watermaps"); new Watermaps().Init(cache);
+        timer.Begin("Audio zones"); new AudioZones().Init(cache);
+        timer.Begin("World (Space)"); new Space().Init(cache);
         timer.End();
 
         total.Stop();

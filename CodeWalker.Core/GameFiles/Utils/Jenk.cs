@@ -107,17 +107,30 @@ public sealed class JenkHash
 
     public static uint GenHashLower(ReadOnlySpan<char> text)
     {
-        uint h = 0;
+        return FinishHash(AppendLower(0, text));
+    }
+
+    /// <summary>
+    /// Adds lowercased text to an unfinished hash, so strings that share a prefix can hash it once:
+    /// <c>FinishHash(AppendLower(AppendLower(0, a), b)) == GenHashLower(a + b)</c>.
+    /// </summary>
+    public static uint AppendLower(uint h, ReadOnlySpan<char> text)
+    {
         foreach (var c in text)
         {
             h += ToLower(c);
             h += h << 10;
             h ^= h >> 6;
         }
+        return h;
+    }
+
+    /// <summary>Completes a hash built with <see cref="AppendLower"/>.</summary>
+    public static uint FinishHash(uint h)
+    {
         h += h << 3;
         h ^= h >> 11;
         h += h << 15;
-
         return h;
     }
 
@@ -320,7 +333,12 @@ public static class JenkIndex
     /// </summary>
     public static bool EnsureLower(ReadOnlySpan<char> str)
     {
-        var hash = JenkHash.GenHashLower(str);
+        return EnsureLower(str, JenkHash.GenHashLower(str));
+    }
+
+    /// <summary>Like <see cref="EnsureLower(ReadOnlySpan{char})"/>, where hash is <c>JenkHash.GenHashLower(str)</c>.</summary>
+    public static bool EnsureLower(ReadOnlySpan<char> str, uint hash)
+    {
         if (hash == 0)
             return true;
         

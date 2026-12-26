@@ -20,24 +20,24 @@ public sealed class VehicleRecordList : ResourceFileBase
         this.Entries = new ResourceSimpleList64<VehicleRecordEntry>();
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         this.Entries = reader.ReadBlock<ResourceSimpleList64<VehicleRecordEntry>>();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         writer.WriteBlock(this.Entries);
     }
     public void WriteXml(StringBuilder sb, int indent)
     {
 
-        if (Entries?.data_items != null)
+        if (Entries?.DataItems != null)
         {
-            foreach (var e in Entries.data_items)
+            foreach (var e in Entries.DataItems)
             {
                 YvrXml.OpenTag(sb, indent, "Item");
                 e.WriteXml(sb, indent + 1);
@@ -62,13 +62,13 @@ public sealed class VehicleRecordList : ResourceFileBase
         }
 
         Entries = new ResourceSimpleList64<VehicleRecordEntry>();
-        Entries.data_items = entries.ToArray();
+        Entries.DataItems = entries.ToArray();
 
     }
     public static void WriteXmlNode(VehicleRecordList l, StringBuilder sb, int indent, string name = "VehicleRecordList")
     {
         if (l == null) return;
-        if ((l.Entries?.data_items == null) || (l.Entries.data_items.Length == 0))
+        if ((l.Entries?.DataItems == null) || (l.Entries.DataItems.Length == 0))
         {
             YvrXml.SelfClosingTag(sb, indent, name);
         }
@@ -206,7 +206,7 @@ public sealed class VehicleRecordEntry : ResourceSystemBlock
         }
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Time = reader.ReadUInt32();
@@ -225,7 +225,7 @@ public sealed class VehicleRecordEntry : ResourceSystemBlock
         this.HandbrakeUsed = reader.ReadByte();
         this.Position = reader.ReadVector3();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.Time);

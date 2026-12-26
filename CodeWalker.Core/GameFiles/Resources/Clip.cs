@@ -64,9 +64,9 @@ namespace CodeWalker.GameFiles;
     public Dictionary<MetaHash, AnimationMapEntry> AnimMap { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_10h = reader.ReadUInt32();
@@ -93,9 +93,9 @@ namespace CodeWalker.GameFiles;
         BuildMaps();
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.AnimationsPointer = (ulong)(this.Animations != null ? this.Animations.FilePosition : 0);
@@ -340,7 +340,7 @@ namespace CodeWalker.GameFiles;
                 clipanim.Animation = a;
             }
             var clipanimlist = cb as ClipAnimationList;
-            if (clipanimlist?.Animations?.Data != null)
+            if (clipanimlist?.Animations != null)
             {
                 foreach (var cae in clipanimlist.Animations.Data)
                 {
@@ -497,7 +497,7 @@ namespace CodeWalker.GameFiles;
     // reference data
     public ResourcePointerArray64<AnimationMapEntry> Animations { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -520,7 +520,7 @@ namespace CodeWalker.GameFiles;
         );
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.AnimationsPointer = (ulong)(this.Animations != null ? this.Animations.FilePosition : 0);
@@ -565,7 +565,7 @@ namespace CodeWalker.GameFiles;
     public Animation Animation { get; set; }
     public AnimationMapEntry NextEntry { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Hash = new MetaHash(reader.ReadUInt32());
@@ -591,7 +591,7 @@ namespace CodeWalker.GameFiles;
         }
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.AnimationPtr = (ulong)(this.Animation != null ? this.Animation.FilePosition : 0);
@@ -648,7 +648,7 @@ namespace CodeWalker.GameFiles;
 
     public MetaHash Hash { get; set; } //updated by CW, for use when reading/writing files
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -750,7 +750,7 @@ namespace CodeWalker.GameFiles;
 
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         //BuildSequencesData();
 
@@ -797,9 +797,9 @@ namespace CodeWalker.GameFiles;
             {
                 for (int i = 0; i < seq?.Sequences?.Length; i++)
                 {
-                    if (i < BoneIds?.data_items?.Length)
+                    if (i < BoneIds?.DataItems?.Length)
                     {
-                        seq.Sequences[i].BoneId = BoneIds.data_items[i];
+                        seq.Sequences[i].BoneId = BoneIds.DataItems[i];
                     }
                 }
             }
@@ -843,7 +843,7 @@ namespace CodeWalker.GameFiles;
         YcdXml.ValueTag(sb, indent, "SequenceFrameLimit", SequenceFrameLimit.ToString());//sequences should be transparent to this!
         YcdXml.ValueTag(sb, indent, "Duration", FloatUtil.ToString(Duration));
         YcdXml.StringTag(sb, indent, "Unknown1C", YcdXml.HashString(Unknown_1Ch));
-        YcdXml.WriteItemArray(sb, BoneIds?.data_items, indent, "BoneIds");
+        YcdXml.WriteItemArray(sb, BoneIds?.DataItems, indent, "BoneIds");
         YcdXml.WriteItemArray(sb, Sequences?.DataItems, indent, "Sequences");
     }
     public void ReadXml(XmlNode node)
@@ -856,7 +856,7 @@ namespace CodeWalker.GameFiles;
         Unknown_1Ch = XmlMeta.GetHash(Xml.GetChildInnerText(node, "Unknown1C"));
 
         BoneIds = new ResourceSimpleList64_s<AnimationBoneId>();
-        BoneIds.data_items = XmlMeta.ReadItemArray<AnimationBoneId>(node, "BoneIds");
+        BoneIds.DataItems = XmlMeta.ReadItemArray<AnimationBoneId>(node, "BoneIds");
 
         Sequences = new ResourcePointerList64<Sequence>();
         Sequences.DataItems = XmlMeta.ReadItemArrayNullable<Sequence>(node, "Sequences");
@@ -916,11 +916,11 @@ namespace CodeWalker.GameFiles;
     public int FindBoneIndex(ushort boneTag, byte track)
     {
         //TODO: make this use a dict??
-        if (BoneIds?.data_items != null)
+        if (BoneIds?.DataItems != null)
         {
-            for (int i = 0; i < BoneIds.data_items.Length; i++)
+            for (int i = 0; i < BoneIds.DataItems.Length; i++)
             {
-                var b = BoneIds.data_items[i];
+                var b = BoneIds.DataItems[i];
                 if ((b.BoneId == boneTag) && (b.Track == track)) return i;
             }
         }
@@ -1674,14 +1674,13 @@ public enum AnimChannelType : int
     public override void ReadFrame(AnimChannelDataReader reader)
     {
         uint bits = reader.ReadFrameBits(32);
-        float v = MetaTypes.ConvertData<float>(MetaTypes.ConvertToBytes(bits));
+        float v = BitConverter.UInt32BitsToSingle(bits);
         Values[reader.Frame] = v;
     }
     public override void WriteFrame(AnimChannelDataWriter writer)
     {
         float v = Values[writer.Frame];
-        var b = BitConverter.GetBytes(v);
-        var bits = BitConverter.ToUInt32(b, 0);
+        uint bits = BitConverter.SingleToUInt32Bits(v);
         writer.WriteFrameBits(bits, 32);
     }
 
@@ -2393,7 +2392,7 @@ public sealed class AnimChannelDataWriter
     }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Unknown_00h = reader.ReadUInt32();             //2965995365  2837183178
@@ -2415,7 +2414,7 @@ public sealed class AnimChannelDataWriter
 
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         //BuildData should be called before this
 
@@ -2890,7 +2889,7 @@ public sealed class AnimChannelDataWriter
     public float PlayTime { get; set; } = 0.0f;
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Hash = new MetaHash(reader.ReadUInt32());
@@ -2917,7 +2916,7 @@ public sealed class AnimChannelDataWriter
         { }
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.ClipPointer = (ulong)(this.Clip != null ? this.Clip.FilePosition : 0);
@@ -3005,7 +3004,7 @@ public sealed class AnimChannelDataWriter
     public MetaHash Hash { get; set; } //used by CW when reading/writing
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -3060,7 +3059,7 @@ public sealed class AnimChannelDataWriter
         { }
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.NamePointer = (ulong)(this.NameBlock != null ? this.NameBlock.FilePosition : 0);
@@ -3103,7 +3102,7 @@ public sealed class AnimChannelDataWriter
         return list.ToArray();
     }
 
-    public static IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
+    public static IResourceSystemBlock GetType(ResourceDataReader reader)
     {
         reader.Position += 16;
         var type = reader.ReadByte();
@@ -3180,9 +3179,9 @@ public sealed class ClipAnimation : ClipBase
         Type = ClipType.Animation;
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
         this.AnimationPointer = reader.ReadUInt64();
         this.StartTime = reader.ReadSingle();
         this.EndTime = reader.ReadSingle();
@@ -3196,9 +3195,9 @@ public sealed class ClipAnimation : ClipBase
         );
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         this.AnimationPointer = (ulong)(this.Animation != null ? this.Animation.FilePosition : 0);
 
@@ -3270,9 +3269,9 @@ public sealed class ClipAnimation : ClipBase
         Type = ClipType.AnimationList;
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
         this.AnimationsPointer = reader.ReadUInt64();
         this.AnimationsCount1 = reader.ReadUInt16();
         this.AnimationsCount2 = reader.ReadUInt16();
@@ -3288,9 +3287,9 @@ public sealed class ClipAnimation : ClipBase
         );
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         this.AnimationsPointer = (ulong)(this.Animations != null ? this.Animations.FilePosition : 0);
         this.AnimationsCount1 = (ushort)(this.Animations != null ? this.Animations.Count : 0);
@@ -3360,7 +3359,7 @@ public sealed class ClipAnimation : ClipBase
     public Animation Animation { get; set; }
     public MetaHash AnimationHash { get; set; } //used when reading XML.
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.StartTime = reader.ReadSingle();
@@ -3375,7 +3374,7 @@ public sealed class ClipAnimation : ClipBase
         );
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.AnimationPointer = (ulong)(this.Animation != null ? this.Animation.FilePosition : 0);
@@ -3444,7 +3443,7 @@ public enum ClipType : uint
     public Dictionary<MetaHash, ClipProperty> PropertyMap { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.PropertyEntriesPointer = reader.ReadUInt64();
@@ -3461,7 +3460,7 @@ public enum ClipType : uint
         BuildPropertyMap();
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.PropertyEntriesPointer = (ulong)(this.Properties != null ? this.Properties.FilePosition : 0);
@@ -3576,7 +3575,7 @@ public enum ClipType : uint
     public ClipProperty Data { get; set; }
     public ClipPropertyMapEntry Next { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.PropertyNameHash = reader.ReadUInt32();
@@ -3595,7 +3594,7 @@ public enum ClipType : uint
         );
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.DataPointer = (ulong)(this.Data != null ? this.Data.FilePosition : 0);
@@ -3644,7 +3643,7 @@ public enum ClipType : uint
     // reference data
     public ResourcePointerArray64<ClipPropertyAttribute> Attributes { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -3683,7 +3682,7 @@ public enum ClipType : uint
         }
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.AttributesPointer = (ulong)(this.Attributes != null ? this.Attributes.FilePosition : 0);
@@ -3779,7 +3778,7 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
     public MetaHash NameHash { get; set; }
     public uint Unknown_1Ch { get; set; } // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         this.VFT = reader.ReadUInt32();
         this.Unknown_04h = reader.ReadUInt32();
@@ -3811,7 +3810,7 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
         }
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         writer.Write(this.VFT);
         writer.Write(this.Unknown_04h);
@@ -3825,7 +3824,7 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
         writer.Write(this.Unknown_1Ch);
     }
 
-    public static IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
+    public static IResourceSystemBlock GetType(ResourceDataReader reader)
     {
         reader.Position += 8;
         var type = (ClipPropertyAttributeType)reader.ReadByte();
@@ -3872,9 +3871,9 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
     public uint Unknown_28h { get; set; } // 0x00000000
     public uint Unknown_2Ch { get; set; } // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Value = reader.ReadSingle();
@@ -3883,9 +3882,9 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
         this.Unknown_2Ch = reader.ReadUInt32();
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Value);
@@ -3923,9 +3922,9 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
     public uint Unknown_28h { get; set; } // 0x00000000
     public uint Unknown_2Ch { get; set; } // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Value = reader.ReadInt32();
@@ -3934,9 +3933,9 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
         this.Unknown_2Ch = reader.ReadUInt32();
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Value);
@@ -3974,9 +3973,9 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
     public uint Unknown_28h { get; set; } // 0x00000000
     public uint Unknown_2Ch { get; set; } // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Value = reader.ReadUInt32();
@@ -3985,9 +3984,9 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
         this.Unknown_2Ch = reader.ReadUInt32();
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Value);
@@ -4028,9 +4027,9 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
     public string Value;
     private string_r ValueBlock = null;
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.ValuePointer = reader.ReadUInt64();
@@ -4042,9 +4041,9 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
         Value = reader.ReadStringAt(ValuePointer);
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.ValuePointer = (ulong)(this.ValueBlock != null ? this.ValueBlock.FilePosition : 0);
@@ -4098,18 +4097,18 @@ public class ClipPropertyAttribute : ResourceSystemBlock, IResourceXXSystemBlock
     public Vector3 Value { get; set; }
     public float Unknown_02Ch { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         Value = reader.ReadVector3();
         this.Unknown_02Ch = reader.ReadSingle();
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data          
         writer.Write(this.Value);
@@ -4150,17 +4149,17 @@ public sealed class ClipPropertyAttributeQuaternion : ClipPropertyAttributeVecto
 
     public Vector4 Value { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Value = reader.ReadVector4();
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Value);
@@ -4192,9 +4191,9 @@ public sealed class ClipPropertyAttributeQuaternion : ClipPropertyAttributeVecto
     public uint Unknown_28h { get; set; } // 0x00000000
     public uint Unknown_2Ch { get; set; } // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Value = reader.ReadUInt32();
@@ -4203,9 +4202,9 @@ public sealed class ClipPropertyAttributeQuaternion : ClipPropertyAttributeVecto
         this.Unknown_2Ch = reader.ReadUInt32();
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Value);
@@ -4269,7 +4268,7 @@ public enum ClipPropertyAttributeType : byte
     public ClipTag[] AllTags { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.TagsPointer = reader.ReadUInt64();
@@ -4293,7 +4292,7 @@ public enum ClipPropertyAttributeType : byte
         { }
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.TagsPointer = (ulong)(this.Tags != null ? this.Tags.FilePosition : 0);
@@ -4381,9 +4380,9 @@ public sealed class ClipTag : ClipProperty
     public ClipTagList Tags { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.StartPhase = reader.ReadSingle();
@@ -4396,9 +4395,9 @@ public sealed class ClipTag : ClipProperty
         );
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.TagsPointer = (ulong)(this.Tags != null ? this.Tags.FilePosition : 0);

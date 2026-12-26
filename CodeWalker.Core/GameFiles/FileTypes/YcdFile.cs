@@ -146,7 +146,7 @@ public sealed class YcdFile : GameFile, PackedFile
 
         int i = 0;
 
-        foreach (var list in crAnim.BoneIds.data_items)
+        foreach (var list in crAnim.BoneIds.DataItems)
         {
             // for now, we only support BonePosition and BoneRotation tracks
             if (list.Track != 0 && list.Track != 1)

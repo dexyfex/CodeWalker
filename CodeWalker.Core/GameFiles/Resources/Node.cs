@@ -78,9 +78,9 @@ namespace CodeWalker.GameFiles;
 
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         this.NodesPointer = reader.ReadUInt64();
         this.NodesCount = reader.ReadUInt32();
@@ -113,9 +113,9 @@ namespace CodeWalker.GameFiles;
 
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         NodesPointer = (ulong)(NodesBlock?.FilePosition ?? 0);

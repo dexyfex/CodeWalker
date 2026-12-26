@@ -1,15 +1,11 @@
-﻿using CodeWalker.GameFiles;
-using CodeWalker.Properties;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
+using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using CodeWalker.GameFiles;
+using CodeWalker.Properties;
 
 namespace CodeWalker.Tools
 {
@@ -48,14 +44,17 @@ namespace CodeWalker.Tools
             {
                 if (InvokeRequired)
                 {
-                    Invoke(new Action(() => { UpdateExtractStatus(text); }));
+                    BeginInvoke(() => { UpdateExtractStatus(text); });
                 }
                 else
                 {
                     ExtractStatusLabel.Text = text;
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
 
         private void OutputFolderTextBox_TextChanged(object sender, EventArgs e)
@@ -123,7 +122,7 @@ namespace CodeWalker.Tools
 
 
                 RpfManager rpfman = new RpfManager();
-                rpfman.Init(searchpath, gen9, UpdateExtractStatus, UpdateExtractStatus);
+                rpfman.Init(searchpath, gen9, UpdateExtractStatus);
 
 
                 UpdateExtractStatus("Beginning file extraction...");
@@ -175,12 +174,13 @@ namespace CodeWalker.Tools
                                 if (data != null)
                                 {
                                     var finf = new FileInfo(entry.Name);
-                                    string bpath = outputpath + "\\" + entry.Name.Substring(0, entry.Name.Length - finf.Extension.Length);
+                                    string bpath =
+                                        $"{outputpath}\\{entry.Name.Substring(0, entry.Name.Length - finf.Extension.Length)}";
                                     string fpath = bpath + finf.Extension;
                                     int c = 1;
                                     while (File.Exists(fpath))
                                     {
-                                        fpath = bpath + "_" + c.ToString() + finf.Extension;
+                                        fpath = $"{bpath}_{c}{finf.Extension}";
                                         c++;
                                     }
 
@@ -196,7 +196,7 @@ namespace CodeWalker.Tools
                         }
                         catch (Exception ex)
                         {
-                            string err = entry.Name + ": " + ex.Message;
+                            string err = $"{entry.Name}: {ex.Message}";
                             UpdateExtractStatus(err);
                             errsb.AppendLine(err);
                         }

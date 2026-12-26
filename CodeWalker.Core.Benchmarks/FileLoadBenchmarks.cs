@@ -38,6 +38,7 @@ public class FileLoadBenchmarks
     public string File { get; set; } = "";
 
     private RpfFileEntry entry = null!;
+    private RpfFile rpf = null!;
     private byte[] data = null!;
     private Func<RpfFileEntry, byte[], object?> load = null!;
 
@@ -47,20 +48,21 @@ public class FileLoadBenchmarks
         var ext = File[..File.IndexOf('/')];
         load = Formats.Single(f => f.Ext == ext).Load;
         entry = Corpus.Pick(ext, large: File.EndsWith("/large"));
-        data = entry.File.ExtractFile(entry);
+        rpf = entry.File ?? throw new InvalidOperationException($"{entry.Path} has no RPF.");
+        data = rpf.ExtractFile(entry) ?? throw new InvalidOperationException($"Could not extract {entry.Path}.");
         Console.WriteLine($"// {File}: {entry.Path} ({data.Length / 1024.0:F0} KB extracted)");
     }
 
     /// <summary>Read from the RPF, decrypt and decompress.</summary>
     [Benchmark]
-    public byte[] Extract() => entry.File.ExtractFile(entry);
+    public byte[]? Extract() => rpf.ExtractFile(entry);
 
     /// <summary>Parse already extracted data. Includes copying the data, since some loaders decrypt in place.</summary>
     [Benchmark]
     public object? Load() => load(entry, (byte[])data.Clone());
 
     /// <summary>The game install, scanned once per process (benchmarks run in-process, see Program).</summary>
-    private static class Corpus
+    internal static class Corpus
     {
         private static readonly Lazy<List<RpfFileEntry>> entries = new(() =>
         {
@@ -71,16 +73,19 @@ public class FileLoadBenchmarks
             }
             GTA5Keys.LoadFromPath(settings.GtaPath, false, settings.GtaKey);
             var rpf = new RpfManager { ExcludePaths = ["mods"] };
-            rpf.Init(settings.GtaPath, false, _ => { }, _ => { });
+            rpf.Init(settings.GtaPath, false, _ => { });
             return rpf.AllRpfs.SelectMany(r => r.AllEntries ?? []).OfType<RpfFileEntry>().ToList();
         });
 
+        /// <summary>All files with the extension, smallest first.</summary>
+        public static List<RpfFileEntry> All(string ext) => entries.Value
+            .Where(e => e.NameLower.EndsWith(ext.StartsWith("cache") ? ext : "." + ext))
+            .OrderBy(e => e.GetFileSize()).ThenBy(e => e.Path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         public static RpfFileEntry Pick(string ext, bool large)
         {
-            var matching = entries.Value
-                .Where(e => e.NameLower.EndsWith(ext.StartsWith("cache") ? ext : "." + ext))
-                .OrderBy(e => e.GetFileSize()).ThenBy(e => e.Path, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var matching = All(ext);
             if (matching.Count == 0)
             {
                 throw new InvalidOperationException($"No {ext} files found.");

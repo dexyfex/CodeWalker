@@ -23,7 +23,7 @@ public sealed class Scenarios
     public List<YmtFile> ScenarioRegions { get; set; }
 
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus, Timecycle timecycle)
+    public void Init(GameFileCache gameFileCache, Timecycle timecycle)
     {
         Timecycle = timecycle;
         GameFileCache = gameFileCache;

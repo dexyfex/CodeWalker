@@ -89,7 +89,7 @@ public class BVHBuilderTests
 
         // The trees' node ranges must hold every leaf once. The game's own aren't always in node order.
         var next = 0;
-        foreach (var tree in bvh.Trees!.data_items.OrderBy(t => t.NodeIndex1))
+        foreach (var tree in bvh.Trees!.DataItems!.OrderBy(t => t.NodeIndex1))
         {
             if (tree.NodeIndex2 - tree.NodeIndex1 > BVHBuilder.MaxTreeNodeCount) return $"tree {tree} is too big";
             if (tree.NodeIndex1 < next) return $"tree {tree} overlaps the one before it";
@@ -202,7 +202,7 @@ public class BVHBuilderTests
         var items = RandomItems(1000);
         var bvh = BVHBuilder.Build(items, GeometryThreshold);
         var trees = BVHBuilder.Unbuild(bvh);
-        Assert.Equal(bvh.Trees!.data_items.Length, trees.Length);
+        Assert.Equal(bvh.Trees!.DataItems!.Length, trees.Length);
 
         static IEnumerable<int> Indices(BVHBuilderNode node)
             => (node.Items ?? []).Select(i => i.Index).Concat((node.Children ?? []).SelectMany(Indices));

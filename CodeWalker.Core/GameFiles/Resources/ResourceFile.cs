@@ -50,7 +50,7 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.FileVFT = reader.ReadUInt32();
@@ -66,7 +66,7 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.FilePagesInfoPointer = (ulong)(this.FilePagesInfo != null ? this.FilePagesInfo.FilePosition : 0);
@@ -107,7 +107,7 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Unknown_0h = reader.ReadUInt32();
@@ -122,7 +122,7 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.Unknown_0h);

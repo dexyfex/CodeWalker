@@ -31,7 +31,7 @@ public sealed class Weather
     public Timecycle? Timecycle;
     public TimecycleMods? TimecycleMods;
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus, Timecycle timecycle)
+    public void Init(GameFileCache gameFileCache, Timecycle timecycle)
     {
         Timecycle = timecycle;
         var rpfman = gameFileCache.RpfMan;
@@ -92,7 +92,7 @@ public sealed class Weather
 
 
         TimecycleMods = new TimecycleMods();
-        TimecycleMods.Init(gameFileCache, updateStatus);
+        TimecycleMods.Init(gameFileCache);
 
 
         Inited = true;

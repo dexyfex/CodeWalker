@@ -48,9 +48,9 @@ public sealed class TextureDictionary : ResourceFileBase
     public TextureDictionary()
     { }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_10h = reader.ReadUInt32();
@@ -62,9 +62,9 @@ public sealed class TextureDictionary : ResourceFileBase
 
         BuildDict();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
 
         // write structure data
@@ -299,7 +299,7 @@ public sealed class TextureDictionary : ResourceFileBase
 
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         if (reader.IsGen9)
         {
@@ -566,7 +566,7 @@ public sealed class TextureDictionary : ResourceFileBase
 
         }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         if (writer.IsGen9)
         {
@@ -692,21 +692,46 @@ public sealed class TextureDictionary : ResourceFileBase
     }
 
 
+    /// <summary>
+    /// Bytes in the full mip chain. Mip sizes never go below 1 pixel, and block compressed ones never below one
+    /// block, so the smallest mips take more than a quarter of the level above them.
+    /// </summary>
+    private int MipChainSize()
+    {
+        var dxgifmt = DDSIO.GetDXGIFormat(Format);
+        int width = Width;
+        int height = Height;
+        int size = 0;
+        for (int i = 0; i < Levels; i++)
+        {
+            DDSIO.DXTex.ComputePitch(dxgifmt, Math.Max(1, width), Math.Max(1, height), out _, out var slicePitch, 0);
+            size += slicePitch;
+            width /= 2;
+            height /= 2;
+        }
+        return size;
+    }
+
+    protected int LegacyDataSize()
+    {
+        int strideSize = 0;
+        int length = Stride * Height;
+        for (int i = 0; i < Levels; i++)
+        {
+            strideSize += length;
+            length /= 4;
+        }
+        if (DDSIO.GetDXGIFormat(Format) == DDSIO.DXGI_FORMAT.DXGI_FORMAT_UNKNOWN) return strideSize;
+
+        // Some render targets (script_rt_dials_race) have a bigger stride than their format needs. Keep all of their
+        // data, so saving doesn't drop any.
+        return Math.Max(MipChainSize(), strideSize);
+    }
+
     public int CalcDataSize()
     {
         if (Format == 0) return 0;
-        var dxgifmt = DDSIO.GetDXGIFormat(Format);
-        int div = 1;
-        int len = 0;
-        for (int i = 0; i < Levels; i++)
-        {
-            var width = Width / div;
-            var height = Height / div;
-            DDSIO.DXTex.ComputePitch(dxgifmt, width, height, out var rowPitch, out var slicePitch, 0);
-            len += slicePitch;
-            div *= 2;
-        }
-        return len * Depth;
+        return MipChainSize() * Depth;
     }
     public ushort CalculateStride()
     {
@@ -900,9 +925,9 @@ public sealed class TextureDictionary : ResourceFileBase
         }
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
             
         if (reader.IsGen9)
         {
@@ -938,13 +963,13 @@ public sealed class TextureDictionary : ResourceFileBase
             this.Unknown_8Ch = reader.ReadUInt32();
 
             // read reference data
-            this.Data = reader.ReadBlockAt<TextureData>(this.DataPointer, this.Format, this.Width, this.Height, this.Levels, this.Stride);
+            this.Data = reader.ReadBlockAt<TextureData>(this.DataPointer, LegacyDataSize());
 
         }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         if (writer.IsGen9)
         {
@@ -1066,7 +1091,7 @@ public sealed class TextureDictionary : ResourceFileBase
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class TextureData : ResourceGraphicsBlock
+[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class TextureData : ResourceGraphicsBlock, IResourceBlock<int>
 {
     public override long BlockLength
     {
@@ -1081,38 +1106,20 @@ public sealed class TextureDictionary : ResourceFileBase
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader) => throw new NotSupportedException($"{nameof(TextureData)} is read with its byte length.");
+
+    public void Read(ResourceDataReader reader, int fullLength)
     {
-        if (reader.IsGen9)
-        {
-            int fullLength = Convert.ToInt32(parameters[0]);
-            FullData = reader.ReadBytes(fullLength);
-        }
-        else
-        {
-            uint format = Convert.ToUInt32(parameters[0]);
-            int Width = Convert.ToInt32(parameters[1]);
-            int Height = Convert.ToInt32(parameters[2]);
-            int Levels = Convert.ToInt32(parameters[3]);
-            int Stride = Convert.ToInt32(parameters[4]);
-
-            int fullLength = 0;
-            int length = Stride * Height;
-            for (int i = 0; i < Levels; i++)
-            {
-                fullLength += length;
-                length /= 4;
-            }
-
-            FullData = reader.ReadBytes(fullLength);
-        }
-
+        // Not ReadBytes(int), which throws past the end of the resource: files saved without the last few bytes of
+        // their smallest mips have to keep loading. The missing bytes read as 0.
+        FullData = new byte[fullLength];
+        reader.ReadBytes(FullData.AsSpan());
     }
 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         writer.Write(FullData);
     }
@@ -1343,7 +1350,7 @@ public class ShaderResourceViewG9 : ResourceSystemBlock
     public uint Unknown_14h { get; set; } = 0xFFFFFFFF;
     public ulong Unknown_18h { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         VFT = reader.ReadUInt64();//runtime ptr?
         Unknown_08h = reader.ReadUInt64();
@@ -1385,7 +1392,7 @@ public class ShaderResourceViewG9 : ResourceSystemBlock
         if (Unknown_18h != 0)
         { }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         writer.Write(VFT);
         writer.Write(Unknown_08h);

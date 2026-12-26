@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -47,8 +47,8 @@ public sealed class ResourceDataReader : DataReader
     private const long SYSTEM_BASE = 0x50000000;
     private const long GRAPHICS_BASE = 0x60000000;
 
-    private Stream _systemStream;
-    private Stream _graphicsStream;
+    private readonly Stream _systemStream;
+    private readonly Stream _graphicsStream;
 
     public RpfResourceFileEntry FileEntry { get; set; }
 
@@ -62,13 +62,7 @@ public sealed class ResourceDataReader : DataReader
     /// <summary>
     /// Gets the length of the underlying stream.
     /// </summary>
-    public override long Length
-    {
-        get
-        {
-            return -1;
-        }
-    }
+    public override long Length => -1;
 
     /// <summary>
     /// Gets or sets the position within the underlying stream.
@@ -204,21 +198,24 @@ public sealed class ResourceDataReader : DataReader
     }
 
     /// <summary>
-    /// Reads a block.
+    /// Returns true with the already read block if this position was read before as a T; otherwise
+    /// returns false with a new, pooled, unread block.
     /// </summary>
-    public T ReadBlock<T>(params Span<object> parameters) where T : IResourceBlock, new()
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetPooledBlock<T>(out T block) where T : IResourceBlock, new()
     {
         var usepool = ResourceBlockInfo<T>.UsePool;
         if (usepool)
         {
             // make sure to return the same object if the same
             // block is read again...
-            if (blockPool.TryGetValue(Position, out IResourceBlock value))
+            if (blockPool.TryGetValue(Position, out var value))
             {
                 if (value is T tblk)
                 {
                     Position += value.BlockLength;
-                    return tblk;
+                    block = tblk;
+                    return true;
                 }
                 else
                 {
@@ -229,22 +226,44 @@ public sealed class ResourceDataReader : DataReader
 
         // typed blocks pick their concrete type from the data, so skip the throwaway new T()
         var typeResolver = ResourceBlockInfo<T>.Resolve;
-        var result = typeResolver != null ? (T)typeResolver(this, parameters) : new T();
+        block = typeResolver != null ? (T)typeResolver(this) : new T();
 
         if (usepool)
         {
-            blockPool[Position] = result;
+            blockPool[Position] = block;
         }
 
-        result.Read(this, parameters);
+        return false;
+    }
 
+    /// <summary>
+    /// Reads a block.
+    /// </summary>
+    public T ReadBlock<T>() where T : IResourceBlock, new()
+    {
+        if (!TryGetPooledBlock(out T result))
+        {
+            result.Read(this);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Reads a block that needs arguments from its parent, such as an element count.
+    /// </summary>
+    public T ReadBlock<T, TArgs>(TArgs args) where T : IResourceBlock<TArgs>, new()
+    {
+        if (!TryGetPooledBlock(out T result))
+        {
+            result.Read(this, args);
+        }
         return result;
     }
 
     /// <summary>
     /// Reads a block at a specified position.
     /// </summary>
-    public T ReadBlockAt<T>(ulong position, params Span<object> parameters) where T : IResourceBlock, new()
+    public T ReadBlockAt<T>(ulong position) where T : IResourceBlock, new()
     {
         if (position == 0)
         {
@@ -254,11 +273,36 @@ public sealed class ResourceDataReader : DataReader
         var positionBackup = Position;
 
         Position = (long)position;
-        var result = ReadBlock<T>(parameters);
+        var result = ReadBlock<T>();
         Position = positionBackup;
 
         return result;
     }
+
+    /// <summary>
+    /// Reads a block that needs arguments from its parent at a specified position.
+    /// </summary>
+    public T ReadBlockAt<T, TArgs>(ulong position, TArgs args) where T : IResourceBlock<TArgs>, new()
+    {
+        if (position == 0)
+        {
+            return default;
+        }
+
+        var positionBackup = Position;
+
+        Position = (long)position;
+        var result = ReadBlock<T, TArgs>(args);
+        Position = positionBackup;
+
+        return result;
+    }
+
+    /// <summary>
+    /// Reads a block that takes an element count or byte length at a specified position.
+    /// </summary>
+    public T ReadBlockAt<T>(ulong position, int count) where T : IResourceBlock<int>, new()
+        => ReadBlockAt<T, int>(position, count);
 
     [return: NotNullIfNotNull(nameof(pointers))]
     public T[]? ReadBlocks<T>(ulong[]? pointers) where T : IResourceBlock, new()
@@ -378,7 +422,7 @@ public sealed class ResourceDataReader : DataReader
         if ((position <= 0) || (count == 0))
             return null;
 
-        uint structsize = (uint)Marshal.SizeOf<T>();
+        uint structsize = (uint)Unsafe.SizeOf<T>();
         var length = count * structsize;
         byte[] data = ReadBytesAt(position, length, false);
 
@@ -392,7 +436,7 @@ public sealed class ResourceDataReader : DataReader
     
     public T[] ReadStructs<T>(uint count) where T : struct
     {
-        var structsize = Marshal.SizeOf<T>();
+        var structsize = Unsafe.SizeOf<T>();
         //var result = new T[count];
         var length = (int)count * structsize;
         byte[] data = ReadBytes(length);
@@ -402,10 +446,9 @@ public sealed class ResourceDataReader : DataReader
 
     public T ReadStruct<T>() where T : struct
     {
-        var structsize = Marshal.SizeOf<T>();
-        byte[] data = ReadBytes(structsize);
-
-        return MemoryMarshal.Read<T>(data);
+        Span<byte> bytes = stackalloc byte[Unsafe.SizeOf<T>()];
+        ReadBytes(bytes);
+        return MemoryMarshal.Read<T>(bytes);
     }
 
     public T ReadStructAt<T>(long position) where T : struct
@@ -598,12 +641,21 @@ public interface IResourceBlock
     /// <summary>
     /// Reads the data block.
     /// </summary>
-    void Read(ResourceDataReader reader, params Span<object> parameters);
+    void Read(ResourceDataReader reader);
 
     /// <summary>
     /// Writes the data block.
     /// </summary>
-    void Write(ResourceDataWriter writer, params Span<object> parameters);
+    void Write(ResourceDataWriter writer);
+}
+
+/// <summary>
+/// A data block that can only be read with arguments from its parent, such as an element count.
+/// Read it with <see cref="ResourceDataReader.ReadBlockAt{T, TArgs}(ulong, TArgs)"/>; its parameterless Read throws.
+/// </summary>
+public interface IResourceBlock<TArgs> : IResourceBlock
+{
+    void Read(ResourceDataReader reader, TArgs args);
 }
 
 /// <summary>
@@ -617,17 +669,17 @@ public interface IResourceSystemBlock : IResourceBlock
     (long, IResourceBlock)[] GetParts();
 
     /// <summary>
-    /// Returns a list of data blocks that are referenced by this block.
+    /// Returns a list of data blocks that are referenced by this block. Entries can be null.
     /// </summary>
-    IResourceBlock[] GetReferences();
+    IResourceBlock?[] GetReferences();
 }
 
 public interface IResourceXXSystemBlock : IResourceSystemBlock
 {
-    static abstract IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters);
+    static abstract IResourceSystemBlock GetType(ResourceDataReader reader);
 }
 
-public delegate IResourceSystemBlock ResourceBlockTypeResolverFunc(ResourceDataReader reader, Span<object> parameters);
+public delegate IResourceSystemBlock ResourceBlockTypeResolverFunc(ResourceDataReader reader);
 
 /// <summary>
 /// Per-type facts ReadBlock needs, computed once per <typeparamref name="T"/> instead of on every read.
@@ -652,8 +704,8 @@ internal static class ResourceBlockInfo<T>
             .CreateDelegate<ResourceBlockTypeResolverFunc>();
     }
 
-    private static IResourceSystemBlock Invoke<TBlock>(ResourceDataReader reader, Span<object> parameters) where TBlock : IResourceXXSystemBlock
-        => TBlock.GetType(reader, parameters);
+    private static IResourceSystemBlock Invoke<TBlock>(ResourceDataReader reader) where TBlock : IResourceXXSystemBlock
+        => TBlock.GetType(reader);
 }
 
 /// <summary>
@@ -707,12 +759,12 @@ public abstract class ResourceSystemBlock : IResourceSystemBlock
     /// <summary>
     /// Reads the data block.
     /// </summary>
-    public abstract void Read(ResourceDataReader reader, params Span<object> parameters);
+    public abstract void Read(ResourceDataReader reader);
 
     /// <summary>
     /// Writes the data block.
     /// </summary>
-    public abstract void Write(ResourceDataWriter writer, params Span<object> parameters);
+    public abstract void Write(ResourceDataWriter writer);
 
 
     /// <summary>
@@ -724,9 +776,9 @@ public abstract class ResourceSystemBlock : IResourceSystemBlock
     }
 
     /// <summary>
-    /// Returns a list of data blocks that are referenced by this block.
+    /// Returns a list of data blocks that are referenced by this block. Entries can be null.
     /// </summary>
-    public virtual IResourceBlock[] GetReferences()
+    public virtual IResourceBlock?[] GetReferences()
     {
         return [];
     }
@@ -758,12 +810,12 @@ public abstract class ResourceGraphicsBlock : IResourceGraphicsBlock
     /// <summary>
     /// Reads the data block.
     /// </summary>
-    public abstract void Read(ResourceDataReader reader, params Span<object> parameters);
+    public abstract void Read(ResourceDataReader reader);
 
     /// <summary>
     /// Writes the data block.
     /// </summary>
-    public abstract void Write(ResourceDataWriter writer, params Span<object> parameters);
+    public abstract void Write(ResourceDataWriter writer);
 }
 
 

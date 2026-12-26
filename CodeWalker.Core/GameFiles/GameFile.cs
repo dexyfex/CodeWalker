@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -14,9 +14,7 @@ public abstract class GameFile : Cacheable<GameFileCacheKey>
     public string Name { get; set; }
     public string FilePath { get; set; } //used by the project form.
     public GameFileType Type { get; set; }
-
-
-
+    
     public GameFile(RpfFileEntry? entry, GameFileType type)
     {
         RpfFileEntry = entry;
@@ -41,8 +39,6 @@ public abstract class GameFile : Cacheable<GameFileCacheKey>
     {
         return (string.IsNullOrEmpty(Name)) ? JenkIndex.GetString(Key.Hash) : Name;
     }
-
-
 }
 
 

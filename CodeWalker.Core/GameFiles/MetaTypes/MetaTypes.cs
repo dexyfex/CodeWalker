@@ -291,7 +291,7 @@ public static class MetaTypes
     }
 
 
-    public static MetaStructureInfo GetStructureInfo(MetaName name)
+    public static MetaStructureInfo? GetStructureInfo(MetaName name)
     {
         //to generate structinfos
         switch (name)
@@ -1237,7 +1237,7 @@ public static class MetaTypes
                 return null;
         }
     }
-    public static MetaEnumInfo GetEnumInfo(MetaName name)
+    public static MetaEnumInfo? GetEnumInfo(MetaName name)
     {
         //to generate enuminfos
         switch (name)
@@ -1438,6 +1438,12 @@ public static class MetaTypes
         MemoryMarshal.Write(arr, in item);
         return arr;
     }
+
+    public static void ConvertToBytes<T>(in T item, Span<byte> destination) where T : unmanaged
+    {
+        MemoryMarshal.Write(destination, in item);
+    }
+    
     public static byte[] ConvertArrayToBytes<T>(params T[] items) where T : unmanaged
     {
         if (items is null)
@@ -1455,39 +1461,37 @@ public static class MetaTypes
     }
 
 
-    public static T ConvertData<T>(byte[] data) where T : struct
+    public static T ConvertData<T>(byte[] data) where T : unmanaged
     {
         return MemoryMarshal.Read<T>(data);
     }
-    public static T ConvertData<T>(byte[] data, int offset) where T : struct
+    public static T ConvertData<T>(byte[] data, int offset) where T : unmanaged
     {
         return MemoryMarshal.Read<T>(data.AsSpan(offset));
     }
-    public static Span<T> ConvertDataArray<T>(byte[] data, int offset, int count) where T : struct
+    public static Span<T> ConvertDataArray<T>(byte[] data, int offset, int count) where T : unmanaged
     {
-        Debug.Assert(data.Length >= offset + count * Marshal.SizeOf<T>());
-        return MemoryMarshal.Cast<byte, T>(data.AsSpan(offset, count * Marshal.SizeOf<T>()));
+        Debug.Assert(data.Length >= offset + count * Unsafe.SizeOf<T>());
+        return MemoryMarshal.Cast<byte, T>(data.AsSpan(offset, count * Unsafe.SizeOf<T>()));
     }
-    public static T[]? ConvertDataArray<T>(Meta meta, MetaName name, Array_StructurePointer array) where T : struct
+    public static T[]? ConvertDataArray<T>(Meta meta, MetaName name, Array_StructurePointer array) where T : unmanaged
     {
         //return ConvertDataArray<T>(meta, name, array.Pointer, array.Count1);
         uint count = array.Count1;
         if (count == 0) return null;
-        MetaPOINTER[] ptrs = GetPointerArray(meta, array);
+        MetaPointer[] ptrs = GetPointerArray(meta, array);
         if (ptrs == null) return null;
         if (ptrs.Length < count)
         { return null; }
 
         T[] items = new T[count];
-        int itemsize = Marshal.SizeOf<T>();
-        int itemsleft = (int)count; //large arrays get split into chunks...
 
         //MetaName blocktype = 0;
         for (int i = 0; i < count; i++)
         {
             var ptr = ptrs[i];
             var offset = ptr.Offset;
-            var block = meta.GetBlock(ptr.BlockID);
+            var block = meta.GetBlock(ptr.BlockId);
             if (block is null)
             {
                 Debug.Assert(block is null);
@@ -1513,23 +1517,27 @@ public static class MetaTypes
 
         return items;
     }
-    public static T[]? ConvertDataArray<T>(Meta meta, MetaName name, Array_Structure array) where T : struct
+    public static T[]? ConvertDataArray<T>(Meta meta, MetaName name, Array_Structure array) where T : unmanaged
     {
         return ConvertDataArray<T>(meta, name, array.Pointer, array.Count1);
     }
-    public static T[]? ConvertDataArray<T>(Meta meta, MetaName name, ulong pointer, uint count) where T : struct
+    
+    public static T[]? ConvertDataArray<T>(Meta meta, MetaName name, ulong pointer, uint count) where T : unmanaged
     {
-        if (count == 0) return null;
+        if (count == 0)
+            return null;
 
-        T[] items = new T[count];
-        int itemsize = Marshal.SizeOf<T>();
+        var items = new T[count];
+        int itemsize = Unsafe.SizeOf<T>();
         int itemsleft = (int)count; //large arrays get split into chunks...
 
         uint ptrindex = (uint)(pointer & 0xFFF) - 1;
         uint ptroffset = (uint)((pointer >> 12) & 0xFFFFF);
-        var ptrblock = (ptrindex < meta.DataBlocks.Count) ? meta.DataBlocks[(int)ptrindex] : null;
-        if ((ptrblock == null) || (ptrblock.Data == null) || (ptrblock.StructureNameHash != name))
-        { return null; } //no block or wrong block? shouldn't happen!
+        var ptrblock = ptrindex < meta.DataBlocks.Count ? meta.DataBlocks[(int)ptrindex] : null;
+        if (ptrblock?.Data == null || (ptrblock.StructureNameHash != name))
+        {
+            return null;
+        } //no block or wrong block? shouldn't happen!
 
         int byteoffset = (int)ptroffset;// (ptroffset * 16 + ptrunkval);
         int itemoffset = byteoffset / itemsize;
@@ -1541,36 +1549,42 @@ public static class MetaTypes
             int itemcount = blockcount - itemoffset;
             if (itemcount > itemsleft)
             { itemcount = itemsleft; } //don't try to read too many items..
-            for (int i = 0; i < itemcount; i++)
+            if (itemcount > 0) //can be negative when the offset is past the end of the first block
             {
-                int offset = (itemoffset + i) * itemsize;
-                int index = curi + i;
-                items[index] = ConvertData<T>(ptrblock.Data, offset);
+                var src = ptrblock.Data.AsSpan(itemoffset * itemsize, itemcount * itemsize);
+                MemoryMarshal.Cast<byte, T>(src).CopyTo(items.AsSpan(curi, itemcount));
             }
             itemoffset = 0; //start at beginning of next block..
             curi += itemcount;
             itemsleft -= itemcount;
             if (itemsleft <= 0)
-            { return items; }//all done!
+            {
+                return items;
+            }//all done!
             ptrindex++;
             ptrblock = (ptrindex < meta.DataBlocks.Count) ? meta.DataBlocks[(int)ptrindex] : null;
-            if ((ptrblock == null) || (ptrblock.Data == null))
-            { break; } //not enough items..?
+            if (ptrblock?.Data is null)
+            {
+                break;
+            } //not enough items..?
+
             if (ptrblock.StructureNameHash != name)
-            { break; } //type mismatch..
+            {
+                break;
+            } //type mismatch..
         }
 
         return null;
     }
 
-    public static MetaPOINTER[]? GetPointerArray(Meta meta, Array_StructurePointer array)
+    public static MetaPointer[]? GetPointerArray(Meta meta, Array_StructurePointer array)
     {
         uint count = array.Count1;
         if (count == 0)
             return null;
 
-        MetaPOINTER[] ptrs = new MetaPOINTER[count];
-        int ptrsize = Marshal.SizeOf<MetaPOINTER>();
+        MetaPointer[] ptrs = new MetaPointer[count];
+        int ptrsize = Unsafe.SizeOf<MetaPointer>();
         int ptroffset = (int)array.PointerDataOffset;
         var ptrblock = meta.GetBlock((int)array.PointerDataId);
         if (ptrblock?.Data is null || ptrblock.StructureNameHash != (MetaName)MetaTypeName.POINTER)
@@ -1578,44 +1592,43 @@ public static class MetaTypes
             return null;
         }
 
-        for (int i = 0; i < count; i++)
+        //pointers starting past the block end stay empty, but one cut off by the block end throws
+        int remaining = ptrblock.Data.Length - ptroffset;
+        int readcount = (remaining > 0) ? (int)Math.Min(count, (uint)(remaining + ptrsize - 1) / (uint)ptrsize) : 0;
+        if (readcount > 0)
         {
-            int offset = ptroffset + (i * ptrsize);
-            if (offset >= ptrblock.Data.Length)
-            {
-                break;
-            }
-            ptrs[i] = ConvertData<MetaPOINTER>(ptrblock.Data, offset);
+            var src = ptrblock.Data.AsSpan(ptroffset, readcount * ptrsize);
+            MemoryMarshal.Cast<byte, MetaPointer>(src).CopyTo(ptrs);
         }
 
         return ptrs;
     }
 
-    public static MetaHash[] GetHashArray(Meta meta, Array_uint array)
+    public static MetaHash[]? GetHashArray(Meta meta, Array_uint array)
     {
         return ConvertDataArray<MetaHash>(meta, (MetaName)MetaTypeName.HASH, array.Pointer, array.Count1);
     }
-    public static Vector4[] GetPaddedVector3Array(Meta meta, Array_Vector3 array)
+    public static Vector4[]? GetPaddedVector3Array(Meta meta, Array_Vector3 array)
     {
         return ConvertDataArray<Vector4>(meta, (MetaName)MetaTypeName.VECTOR4, array.Pointer, array.Count1);
     }
-    public static uint[] GetUintArray(Meta meta, Array_uint array)
+    public static uint[]? GetUintArray(Meta meta, Array_uint array)
     {
         return ConvertDataArray<uint>(meta, (MetaName)MetaTypeName.UINT, array.Pointer, array.Count1);
     }
-    public static ushort[] GetUshortArray(Meta meta, Array_ushort array)
+    public static ushort[]? GetUshortArray(Meta meta, Array_ushort array)
     {
         return ConvertDataArray<ushort>(meta, (MetaName)MetaTypeName.USHORT, array.Pointer, array.Count1);
     }
-    public static short[] GetShortArray(Meta meta, Array_ushort array)
+    public static short[]? GetShortArray(Meta meta, Array_ushort array)
     {
         return ConvertDataArray<short>(meta, (MetaName)MetaTypeName.USHORT, array.Pointer, array.Count1);
     }
-    public static float[] GetFloatArray(Meta meta, Array_float array)
+    public static float[]? GetFloatArray(Meta meta, Array_float array)
     {
         return ConvertDataArray<float>(meta, (MetaName)MetaTypeName.FLOAT, array.Pointer, array.Count1);
     }
-    public static byte[] GetByteArray(Meta meta, Array_byte array)
+    public static byte[]? GetByteArray(Meta meta, Array_byte array)
     {
         uint ptrindex = array.PointerDataIndex;
         uint ptroffset = array.PointerDataOffset;
@@ -1646,37 +1659,43 @@ public static class MetaTypes
     }
 
 
-    public static T[] GetTypedPointerArray<T>(Meta meta, MetaName name, MetaPOINTER[] arr) where T : struct
+    public static T[] GetTypedPointerArray<T>(Meta meta, MetaName name, MetaPointer[]? arr) where T : unmanaged
     {
         //this is really a bad hack just for ymap entities so as not to completely rewrite all of the YmapFile stuff.
         //there could be subclasses in the array, which the returned struct array can't handle.
         //so, this will return a filtered list with only types matching the given name parameter.
         //NOTE: this is very similar to ConvertDataArray(Meta, MetaName, Array_StructurePointer)
-        if (arr == null) return null;//use GetPointerArray for this parameter
-        var datablocks = meta.DataBlocks.Data;
-        if (datablocks == null) return null;
-        int tsize = Marshal.SizeOf<T>();
+        if (arr is null)
+            return [];//use GetPointerArray for this parameter
+        var datablocks = meta.DataBlocks?.Data;
+        if (datablocks is null)
+            return [];
+        int tsize = Unsafe.SizeOf<T>();
         var list = new List<T>();
         for (int i = 0; i < arr.Length; i++)
         {
             ref var ptr = ref arr[i];
             var blockind = ptr.BlockIndex;
-            if (blockind < 0) continue;
-            if (blockind >= datablocks.Count) continue;
+            if (blockind < 0)
+                continue;
+            if (blockind >= datablocks.Count)
+                continue;
             var block = datablocks[blockind];
-            if (block == null) continue;
-            if (block.Data == null) continue;
-            if (block.StructureNameHash != name) continue;//filter only matching types
+            if (block?.Data is null)
+                continue;
+            if (block.StructureNameHash != name)
+                continue;//filter only matching types
             var offset = ptr.Offset;
-            if (offset < 0) continue;
-            if (offset + tsize > block.Data.Length) continue;
+            if (offset < 0)
+                continue;
+            if (offset + tsize > block.Data.Length)
+                continue;
             var item = ConvertData<T>(block.Data, offset);
             list.Add(item);
         }
-        if (list.Count == 0) return null;
         return list.ToArray();
     }
-    public static T GetTypedData<T>(Meta meta, MetaName name) where T : struct
+    public static T GetTypedData<T>(Meta meta, MetaName name) where T : unmanaged
     {
         foreach (var block in meta.DataBlocks)
         {
@@ -1797,7 +1816,7 @@ public static class MetaTypes
             {
                 var extptr = extptrs[i];
                 MetaWrapper ext = null;
-                var block = meta.GetBlock(extptr.BlockID);
+                var block = meta.GetBlock(extptr.BlockId);
                 var h = block.StructureNameHash;
                 switch (h)
                 {
@@ -1870,7 +1889,7 @@ public static class MetaTypes
     }
 
 
-    public static int GetDataOffset(MetaDataBlock block, MetaPOINTER ptr)
+    public static int GetDataOffset(MetaDataBlock block, MetaPointer ptr)
     {
         if (block == null) return -1;
         var offset = ptr.Offset;
@@ -1878,9 +1897,9 @@ public static class MetaTypes
         { return -1; }
         return offset;
     }
-    public static T GetData<T>(Meta meta, MetaPOINTER ptr) where T : struct
+    public static T GetData<T>(Meta meta, MetaPointer ptr) where T : unmanaged
     {
-        var block = meta.GetBlock(ptr.BlockID);
+        var block = meta.GetBlock(ptr.BlockId);
         var offset = GetDataOffset(block, ptr);
         if (offset < 0) return new T();
         return ConvertData<T>(block.Data, offset);
@@ -1972,8 +1991,8 @@ public enum MetaTypeName : uint
 [TC(typeof(EXP))] public abstract class MetaWrapper
 {
     public virtual string Name { get { return ToString(); } }
-    public abstract void Load(Meta meta, MetaPOINTER ptr);
-    public abstract MetaPOINTER Save(MetaBuilder mb);
+    public abstract void Load(Meta meta, MetaPointer ptr);
+    public abstract MetaPointer Save(MetaBuilder mb);
 }
 
 
@@ -2360,14 +2379,14 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         AttachedObjects = MetaTypes.GetUintArray(meta, _Data.attachedObjects);
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CMloRoomDef>(meta, ptr);
         RoomName = MetaTypes.GetString(meta, _Data.name);
         AttachedObjects = MetaTypes.GetUintArray(meta, _Data.attachedObjects);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         if (!string.IsNullOrEmpty(RoomName))
         {
@@ -2451,14 +2470,14 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         AttachedObjects = MetaTypes.GetUintArray(meta, _Data.attachedObjects);
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CMloPortalDef>(meta, ptr);
         Corners = MetaTypes.GetPaddedVector3Array(meta, _Data.corners);
         AttachedObjects = MetaTypes.GetUintArray(meta, _Data.attachedObjects);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         if (Corners!=null)
         {
@@ -2525,7 +2544,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         Load(meta);
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CMloEntitySet>(meta, ptr);
         Load(meta);
@@ -2547,7 +2566,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     }
 
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         if (Locations != null)
         {
@@ -2703,13 +2722,13 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         OwnerMlo = arch;
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CEntityDef>(meta, ptr);
         Extensions = MetaTypes.GetExtensions(meta, _Data.extensions);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         if (Extensions != null)
         {
@@ -2950,13 +2969,13 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
 
     public string fxName { get; set; }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefParticleEffect>(meta, ptr);
         fxName = MetaTypes.GetString(meta, _Data.fxName);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         if (fxName != null)
         {
@@ -3003,13 +3022,13 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
 
     public CLightAttrDef[] instances { get; set; }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefLightEffect>(meta, ptr);
         instances = MetaTypes.ConvertDataArray<CLightAttrDef>(meta, MetaName.CLightAttrDef, _Data.instances);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         if (instances != null)
         {
@@ -3100,12 +3119,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefAudioCollisionSettings _Data;
     public CExtensionDefAudioCollisionSettings Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefAudioCollisionSettings>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CExtensionDefAudioCollisionSettings);
         return mb.AddItemPtr(MetaName.CExtensionDefAudioCollisionSettings, _Data);
@@ -3149,12 +3168,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefAudioEmitter _Data;
     public CExtensionDefAudioEmitter Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefAudioEmitter>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CExtensionDefAudioEmitter);
         return mb.AddItemPtr(MetaName.CExtensionDefAudioEmitter, _Data);
@@ -3201,13 +3220,13 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
 
     public string explosionName { get; set; }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefExplosionEffect>(meta, ptr);
         explosionName = MetaTypes.GetString(meta, _Data.explosionName);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         if (explosionName != null)
         {
@@ -3262,12 +3281,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefLadder _Data;
     public CExtensionDefLadder Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefLadder>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddEnumInfo(MetaName.CExtensionDefLadderMaterialType);
         mb.AddStructureInfo(MetaName.CExtensionDefLadder);
@@ -3307,12 +3326,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefBuoyancy _Data;
     public CExtensionDefBuoyancy Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefBuoyancy>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CExtensionDefBuoyancy);
         return mb.AddItemPtr(MetaName.CExtensionDefBuoyancy, _Data);
@@ -3357,12 +3376,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefExpression _Data;
     public CExtensionDefExpression Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefExpression>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CExtensionDefExpression);
         return mb.AddItemPtr(MetaName.CExtensionDefExpression, _Data);
@@ -3431,12 +3450,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefLightShaft _Data;
     public CExtensionDefLightShaft Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefLightShaft>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddEnumInfo(MetaName.CExtensionDefLightShaftDensityType);
         mb.AddEnumInfo(MetaName.CExtensionDefLightShaftVolumeType);
@@ -3484,12 +3503,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefDoor _Data;
     public CExtensionDefDoor Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefDoor>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CExtensionDefDoor);
         return mb.AddItemPtr(MetaName.CExtensionDefDoor, _Data);
@@ -3590,12 +3609,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         }
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefSpawnPoint>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddEnumInfo(MetaName.CSpawnPoint__AvailabilityMpSp);
         mb.AddEnumInfo(MetaName.CScenarioPointFlags__Flags);
@@ -3646,12 +3665,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefSpawnPointOverride _Data;
     public CExtensionDefSpawnPointOverride Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefSpawnPointOverride>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddEnumInfo(MetaName.CSpawnPoint__AvailabilityMpSp);
         mb.AddEnumInfo(MetaName.CScenarioPointFlags__Flags);
@@ -3702,12 +3721,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefWindDisturbance _Data;
     public CExtensionDefWindDisturbance Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefWindDisturbance>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CExtensionDefWindDisturbance);
         return mb.AddItemPtr(MetaName.CExtensionDefWindDisturbance, _Data);
@@ -3758,12 +3777,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public CExtensionDefProcObject _Data;
     public CExtensionDefProcObject Data { get { return _Data; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CExtensionDefProcObject>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CExtensionDefProcObject);
         return mb.AddItemPtr(MetaName.CExtensionDefProcObject, _Data);
@@ -3798,7 +3817,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
 
     public Mrage__phCapsuleBoundDef[] CollisionData { get; set; }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<rage__phVerletClothCustomBounds>(meta, ptr);
 
@@ -3813,7 +3832,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         }
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         if (CollisionData != null)
         {
@@ -3860,13 +3879,13 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         _Data = s;
         OwnerName = MetaTypes.GetString(meta, _Data.OwnerName);
     }
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<rage__phCapsuleBoundDef>(meta, ptr);
         OwnerName = MetaTypes.GetString(meta, _Data.OwnerName);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         if (OwnerName != null)
         {
@@ -4024,7 +4043,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
 
     public int VersionNumber { get { return _Data.VersionNumber; } set { _Data.VersionNumber = value; } }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         var data = MetaTypes.GetData<CScenarioPointRegion>(meta, ptr);
         Load(meta, data);
@@ -4102,7 +4121,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         #endregion
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
 
         var sprb = mb.EnsureBlock(MetaName.CScenarioPointRegion);
@@ -4442,13 +4461,13 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         }
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CScenarioPointContainer>(meta, ptr);
         Init(meta);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CScenarioPointContainer);
         return mb.AddItemPtr(MetaName.CScenarioPointContainer, _Data);
@@ -4683,12 +4702,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     }
 
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CScenarioPoint>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CScenarioPoint);
         return mb.AddItemPtr(MetaName.CScenarioPoint, _Data);
@@ -4783,13 +4802,13 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
 
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CScenarioEntityOverride>(meta, ptr);
         Init(meta);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CScenarioEntityOverride);
 
@@ -4943,7 +4962,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         }
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CScenarioChainingGraph>(meta, ptr);
         Init(meta);
@@ -4951,7 +4970,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
 
 
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CScenarioChainingGraph);
         return mb.AddItemPtr(MetaName.CScenarioChainingGraph, _Data);
@@ -5224,12 +5243,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         Type = copy.Type;
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CScenarioChainingNode>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CScenarioChainingNode);
         return mb.AddItemPtr(MetaName.CScenarioChainingNode, _Data);
@@ -5298,12 +5317,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         NodeTo = copy.NodeTo;//these should be updated later...
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CScenarioChainingEdge>(meta, ptr);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CScenarioChainingEdge);
         return mb.AddItemPtr(MetaName.CScenarioChainingEdge, _Data);
@@ -5363,7 +5382,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         EdgeIds = MetaTypes.GetUshortArray(meta, _Data.EdgeIds);
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CScenarioChain>(meta, ptr);
         EdgeIds = MetaTypes.GetUshortArray(meta, _Data.EdgeIds);
@@ -5417,7 +5436,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     }
 
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         //TODO!
         //if (EdgeIds != null)
@@ -5509,14 +5528,14 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         Points.Parent = this;
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CScenarioPointCluster>(meta, ptr);
         Points = new MCScenarioPointContainer(Region, meta, _Data.Points);
         Points.Parent = this;
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.rage__spdSphere);
         mb.AddStructureInfo(MetaName.CScenarioPointCluster);
@@ -5626,13 +5645,13 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         RequiredIMapNames = MetaTypes.GetHashArray(meta, _Data.RequiredIMapNames);
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CScenarioPointLookUps>(meta, ptr);
         Init(meta);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         mb.AddStructureInfo(MetaName.CScenarioPointLookUps);
         return mb.AddItemPtr(MetaName.CScenarioPointLookUps, _Data);
@@ -5900,7 +5919,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public MCPedPropInfo PropInfo { get; set; }
 
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         var data = MetaTypes.GetData<CPedVariationInfo>(meta, ptr);
         Load(meta, data);
@@ -5952,7 +5971,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         for (int i = 0; i < 12; i++) //set the component type indices on all the component variants, for them to use
         {
             var compInd = ComponentIndices[i];
-            if ((compInd > 0) && (compInd < ComponentData3?.Length))
+            if (compInd < ComponentData3?.Length) //255 when the ped doesn't have this component, 0 is a valid index
             {
                 var compvar = ComponentData3[compInd];
                 compvar.ComponentType = i;
@@ -5977,7 +5996,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         //TODO!
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         throw new NotImplementedException();
     }
@@ -5988,7 +6007,7 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         if ((componentType < 0) || (componentType > 11)) return null;
         if (ComponentIndices == null) return null;
         var index = ComponentIndices[componentType];
-        if (index > ComponentData3?.Length) return null;
+        if ((ComponentData3 == null) || (index >= ComponentData3.Length)) return null; //255 when the ped doesn't have this component
         return ComponentData3[index];
     }
 
@@ -6054,13 +6073,13 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     }
 
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         _Data = MetaTypes.GetData<CPVComponentData>(meta, ptr);
         Init(meta);
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         throw new NotImplementedException();
     }
@@ -6081,41 +6100,38 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     public Array_Structure aTexData { get; set; } //8   8: Array: 0: aTexData  {0: Structure: CPVTextureData: 256}
     public CPVDrawblData__CPVClothComponentData clothData { get; set; } //24   24: Structure: CPVDrawblData__CPVClothComponentData: clothData
 }
-[TC(typeof(EXP))] public sealed class MCPVDrawblData : MetaWrapper
+[TC(typeof(EXP))]
+public sealed class MCPVDrawblData : MetaWrapper
 {
     public MCPVComponentData Owner { get; set; }
 
     public CPVDrawblData _Data;
-    public CPVDrawblData Data { get { return _Data; } }
+    public CPVDrawblData Data => _Data;
 
     public CPVTextureData[] TexData { get; set; }
 
     public int ComponentType { get; set; } = 0;
     public int DrawableIndex { get; set; } = 0;
-    public int PropMask { get { return _Data.propMask; } }
-    public int NumAlternatives { get { return _Data.numAlternatives; } }
+    public int PropMask => _Data.propMask;
+    public int NumAlternatives => _Data.numAlternatives;
 
-    public int PropType { get { return (PropMask >> 4) & 3; } }
+    public int PropType => (PropMask >> 4) & 3;
 
     public string GetDrawableName(int altnum = 0)
     {
-        string r = (ComponentType < 12) ? MCPVComponentData.ComponentTypeNames[ComponentType] : "error";
-        r += "_";
-        r += DrawableIndex.ToString("000");
-        r += "_";
-        switch (PropType)
+        string r =
+            $"{(ComponentType < 12 ? MCPVComponentData.ComponentTypeNames[ComponentType] : "error")}_{DrawableIndex:000}_";
+        r += PropType switch
         {
-            case 0: r += "u"; break;//what do these mean?
-            case 1: r += "r"; break;
-            case 2: r += "m"; break;
-            case 3: r += "m"; break;
-            default:
-                break;
-        }
+            0 => "u",
+            1 => "r",
+            2 or 3 => "m",
+            _ => "",
+        };
+        
         if (altnum > 0)
         {
-            r += "_";
-            r += altnum.ToString();
+            r += $"_{altnum}";
         }
         return r;
     }
@@ -6187,12 +6203,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     }
 
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         throw new NotImplementedException();
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         throw new NotImplementedException();
     }
@@ -6246,12 +6262,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         Owner = owner;
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         throw new NotImplementedException();
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         throw new NotImplementedException();
     }
@@ -6290,12 +6306,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     }
 
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         throw new NotImplementedException();
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         throw new NotImplementedException();
     }
@@ -6361,12 +6377,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
 
 
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         throw new NotImplementedException();
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         throw new NotImplementedException();
     }
@@ -6408,12 +6424,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
         TexData = MetaTypes.ConvertDataArray<CPedPropTexData>(meta, MetaName.CPedPropTexData, _Data.texData);
     }
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         throw new NotImplementedException();
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         throw new NotImplementedException();
     }
@@ -6453,12 +6469,12 @@ public struct CBaseArchetypeDef //144 bytes, Key:2411387556
     }
 
 
-    public override void Load(Meta meta, MetaPOINTER ptr)
+    public override void Load(Meta meta, MetaPointer ptr)
     {
         throw new NotImplementedException();
     }
 
-    public override MetaPOINTER Save(MetaBuilder mb)
+    public override MetaPointer Save(MetaBuilder mb)
     {
         throw new NotImplementedException();
     }

@@ -1,7 +1,10 @@
+#nullable enable
+
 using CommunityToolkit.HighPerformance;
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -13,77 +16,8 @@ namespace CodeWalker.GameFiles;
 public sealed class ResourceBuilder
 {
     private const int RESOURCE_IDENT = 0x37435352;
-    private const int BASE_SIZE = 0x2000;
     private const int SKIP_SIZE = 16;//512;//256;//64;
     private const int ALIGN_SIZE = 16;//512;//64;
-
-    public sealed class ResourceBuilderBlock
-    {
-        public IResourceBlock Block;
-        public long Length;
-
-        public ResourceBuilderBlock(IResourceBlock block)
-        {
-            Block = block;
-            Length = block?.BlockLength ?? 0;
-        }
-    }
-    public sealed class ResourceBuilderBlockSet
-    {
-        public bool IsSystemSet = false;
-        public ResourceBuilderBlock RootBlock = null;
-        public LinkedList<ResourceBuilderBlock> BlockList = new LinkedList<ResourceBuilderBlock>();
-        public Dictionary<ResourceBuilderBlock, LinkedListNode<ResourceBuilderBlock>> BlockDict = new Dictionary<ResourceBuilderBlock, LinkedListNode<ResourceBuilderBlock>>();
-
-        public int Count => BlockList.Count;
-
-        public ResourceBuilderBlockSet(IList<IResourceBlock> blocks, bool sys)
-        {
-            IsSystemSet = sys;
-            if (sys && (blocks.Count > 0))
-            {
-                RootBlock = new ResourceBuilderBlock(blocks[0]);
-            }
-            var list = new List<ResourceBuilderBlock>();
-            int start = sys ? 1 : 0;
-            for (int i = start; i < blocks.Count; i++)
-            {
-                var bb = new ResourceBuilderBlock(blocks[i]);
-                list.Add(bb);
-            }
-            list.Sort((a, b) => b.Length.CompareTo(a.Length));
-            foreach (var bb in list)
-            {
-                var ln = BlockList.AddLast(bb);
-                BlockDict[bb] = ln;
-            }
-        }
-
-        public ResourceBuilderBlock FindBestBlock(long maxSize)
-        {
-            var n = BlockList.First;
-            while ((n != null) && (n.Value.Length > maxSize))
-            {
-                n = n.Next;
-            }
-            return n?.Value;
-        }
-
-        public ResourceBuilderBlock TakeBestBlock(long maxSize)
-        {
-            var r = FindBestBlock(maxSize);
-            if (r != null)
-            {
-                if (BlockDict.TryGetValue(r, out LinkedListNode<ResourceBuilderBlock> ln))
-                {
-                    BlockList.Remove(ln);
-                    BlockDict.Remove(r);
-                }
-            }
-            return r;
-        }
-
-    }
 
     public static void GetBlocks(IResourceBlock rootBlock, out IList<IResourceBlock> sys, out IList<IResourceBlock> gfx)
     {
@@ -110,6 +44,7 @@ public sealed class ResourceBuilder
                 var references = sblock.GetReferences();
                 foreach (var reference in references)
                 {
+                    if (reference is null) continue; // e.g. a shader parameter without a texture
                     if (!processed.Contains(reference))
                     {
                         processed.Add(reference);
@@ -139,134 +74,6 @@ public sealed class ResourceBuilder
         {
             gfx.Add(s);
         }
-    }
-
-    public static void AssignPositions(IList<IResourceBlock> blocks, uint basePosition, out RpfResourcePageFlags pageFlags, uint maxPageCount)
-    {
-        if ((blocks.Count > 0) && (blocks[0] is Meta))
-        {
-            //use naive packing strategy for Meta resources, due to crashes caused by the improved packing
-            AssignPositionsForMeta(blocks, basePosition, out pageFlags);
-            return;
-        }
-
-        var sys = (basePosition == 0x50000000);
-
-        long pad(long p)
-        {
-            return ((ALIGN_SIZE - (p % ALIGN_SIZE)) % ALIGN_SIZE);
-        }
-
-        long largestBlockSize = 0; // find largest structure
-        long startPageSize = BASE_SIZE;// 0x2000; // find starting page size
-        long totalBlockSize = 0;
-        foreach (var block in blocks)
-        {
-            var blockLength = block.BlockLength;
-            totalBlockSize += blockLength;
-            totalBlockSize += pad(totalBlockSize);
-            if (largestBlockSize < blockLength)
-            {
-                largestBlockSize = blockLength;
-            }
-        }
-        while (startPageSize < largestBlockSize)
-        {
-            startPageSize *= 2;
-        }
-
-
-        pageFlags = new RpfResourcePageFlags();
-        var pageSizeMult = 1;
-
-        while (true)
-        {
-            if (blocks.Count == 0) break;
-
-            var blockset = new ResourceBuilderBlockSet(blocks, sys);
-            var rootblock = blockset.RootBlock;
-            var currentPosition = 0L;
-            var currentPageSize = startPageSize;
-            var currentPageStart = 0L;
-            var currentPageSpace = startPageSize;
-            var currentRemainder = totalBlockSize;
-            var pageCount = 1;
-            var pageCounts = new uint[9];
-            var pageCountIndex = 0;
-            var targetPageSize = Math.Max(65536 * pageSizeMult, startPageSize >> (sys ? 5 : 2));
-            var minPageSize = Math.Max(512 * pageSizeMult, Math.Min(targetPageSize, startPageSize) >> 4);
-            var baseShift = 0u;
-            var baseSize = 512;
-            while (baseSize < minPageSize)
-            {
-                baseShift++;
-                baseSize *= 2;
-                if (baseShift >= 0xF) break;
-            }
-            var baseSizeMax = baseSize << 8;
-            var baseSizeMaxTest = startPageSize;
-            while (baseSizeMaxTest < baseSizeMax)
-            {
-                pageCountIndex++;
-                baseSizeMaxTest *= 2;
-            }
-            pageCounts[pageCountIndex] = 1;
-
-            while (true)
-            {
-                var isroot = sys && (currentPosition == 0);
-                var block = isroot ? rootblock : blockset.TakeBestBlock(currentPageSpace);
-                var blockLength = block?.Length ?? 0;
-                if (block != null)
-                {
-                    //add this block to the current page.
-                    block.Block.FilePosition = basePosition + currentPosition;
-                    var opos = currentPosition;
-                    currentPosition += blockLength;
-                    currentPosition += pad(currentPosition);
-                    var usedspace = currentPosition - opos;
-                    currentPageSpace -= usedspace;
-                    currentRemainder -= usedspace;//blockLength;// 
-
-                }
-                else if (blockset.Count > 0)
-                {
-                    //allocate a new page
-                    currentPageStart += currentPageSize;
-                    currentPosition = currentPageStart;
-                    block = blockset.FindBestBlock(long.MaxValue); //just find the biggest block
-                    blockLength = block?.Length ?? 0;
-                    while (blockLength <= (currentPageSize >> 1))//determine best new page size
-                    {
-                        if (currentPageSize <= minPageSize) break;
-                        if (pageCountIndex >= 8) break;
-                        if ((currentPageSize <= targetPageSize) && (currentRemainder >= (currentPageSize - minPageSize))) break;
-
-                        currentPageSize = currentPageSize >> 1;
-                        pageCountIndex++;
-                    }
-                    currentPageSpace = currentPageSize;
-                    pageCounts[pageCountIndex]++;
-                    pageCount++;
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-
-            pageFlags = new RpfResourcePageFlags(pageCounts, baseShift);
-
-            if ((pageCount == pageFlags.Count) && (pageFlags.Size >= currentPosition) && (pageCount <= maxPageCount)) //make sure page counts fit in the flags value
-            {
-                break;
-            }
-
-            startPageSize *= 2;
-            pageSizeMult *= 2;
-        }
-
     }
 
     public static void AssignPositionsForMeta(IList<IResourceBlock> blocks, uint basePosition, out RpfResourcePageFlags pageFlags)
@@ -330,7 +137,7 @@ public sealed class ResourceBuilder
     }
 
 
-    public static void AssignPositions2(IList<IResourceBlock> blocks, uint basePosition, out RpfResourcePageFlags pageFlags, uint maxPageCount, bool gen9)
+    public static void AssignPositions(IList<IResourceBlock> blocks, uint basePosition, out RpfResourcePageFlags pageFlags, uint maxPageCount, bool gen9)
     {
         if ((blocks.Count > 0) && (blocks[0] is Meta))//TODO: try remove this?
         {
@@ -384,7 +191,6 @@ public sealed class ResourceBuilder
         var rootBlock = (sys && (blocks.Count > 0)) ? blocks[0] : null;
         foreach (var block in blocks)
         {
-            if (block == null) continue;
             if (block != rootBlock) sortedBlocks.Add(block);
         }
         if (gen9)
@@ -399,7 +205,7 @@ public sealed class ResourceBuilder
 
 
         var pageCounts = new uint[5];
-        var pageSizes = new List<long>[5];
+        var pageSizes = new List<long>?[5];
         var blockPages = new Dictionary<IResourceBlock, (int, int, long)>();//(pageSizeIndex, pageIndex, offset)
         while (true)
         {
@@ -540,11 +346,9 @@ public sealed class ResourceBuilder
         IList<IResourceBlock> graphicBlocks;
         GetBlocks(fileBase, out systemBlocks, out graphicBlocks);
 
-        //AssignPositions(systemBlocks, 0x50000000, out var systemPageFlags, 128);
-        //AssignPositions(graphicBlocks, 0x60000000, out var graphicsPageFlags, 128 - systemPageFlags.Count);
 
-        AssignPositions2(systemBlocks, 0x50000000, out var systemPageFlags, 128, gen9);
-        AssignPositions2(graphicBlocks, 0x60000000, out var graphicsPageFlags, 128 - systemPageFlags.Count, gen9);
+        AssignPositions(systemBlocks, 0x50000000, out var systemPageFlags, 128, gen9);
+        AssignPositions(graphicBlocks, 0x60000000, out var graphicsPageFlags, 128 - systemPageFlags.Count, gen9);
 
 
         fileBase.FilePagesInfo.SystemPagesCount = (byte)systemPageFlags.Count;
@@ -553,20 +357,22 @@ public sealed class ResourceBuilder
 
         var systemStream = new MemoryStream();
         var graphicsStream = new MemoryStream();
-        var resourceWriter = new ResourceDataWriter(systemStream, graphicsStream);
-        resourceWriter.IsGen9 = gen9;
+        var resourceWriter = new ResourceDataWriter(systemStream, graphicsStream)
+        {
+            IsGen9 = gen9,
+            Position = 0x50000000
+        };
 
-        resourceWriter.Position = 0x50000000;
         foreach (var block in systemBlocks)
         {
             resourceWriter.Position = block.FilePosition;
 
-            var pos_before = resourceWriter.Position;
+            var posBefore = resourceWriter.Position;
             block.Write(resourceWriter);
-            var pos_after = resourceWriter.Position;
+            var posAfter = resourceWriter.Position;
             var blen = resourceWriter.IsGen9 ? block.BlockLength_Gen9 : block.BlockLength;
 
-            if ((pos_after - pos_before) != blen)
+            if ((posAfter - posBefore) != blen)
             {
                 throw new Exception("error in system length");
             }
@@ -577,12 +383,12 @@ public sealed class ResourceBuilder
         {
             resourceWriter.Position = block.FilePosition;
 
-            var pos_before = resourceWriter.Position;
+            var posBefore = resourceWriter.Position;
             block.Write(resourceWriter);
-            var pos_after = resourceWriter.Position;
+            var posAfter = resourceWriter.Position;
             var blen = resourceWriter.IsGen9 ? block.BlockLength_Gen9 : block.BlockLength;
 
-            if ((pos_after - pos_before) != blen)
+            if ((posAfter - posBefore) != blen)
             {
                 throw new Exception("error in graphics length");
             }
@@ -641,7 +447,8 @@ public sealed class ResourceBuilder
         BitConverter.TryWriteBytes(data[12..], graphicsFlags);
     }
 
-    public static byte[] AddResourceHeader(RpfResourceFileEntry entry, byte[] data)
+    [return: NotNullIfNotNull(nameof(data))]
+    public static byte[]? AddResourceHeader(RpfResourceFileEntry entry, byte[]? data)
     {
         if (data == null) return null;
         var newdata = new byte[ResourceHeaderSize + data.Length];

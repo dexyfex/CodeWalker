@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using Vortice.Direct3D11;
 using System;
 using System.Collections.Generic;
@@ -323,10 +323,10 @@ namespace CodeWalker.Rendering
 
 
 
-            var lights = dd?.LightAttributes?.data_items;
+            var lights = dd?.LightAttributes?.DataItems;
             if ((lights == null) && (fd != null) && (fd?.OwnerFragment?.Drawable == fd))
             {
-                lights = fd.OwnerFragment.LightAttributes?.data_items;
+                lights = fd.OwnerFragment.LightAttributes?.DataItems;
             }
             if (lights != null)
             {
@@ -635,7 +635,7 @@ namespace CodeWalker.Rendering
         { 
             if (anim == null)
             { return; }
-            if (anim.BoneIds?.data_items == null)
+            if (anim.BoneIds?.DataItems == null)
             { return; }
             if (anim.Sequences?.DataItems == null)
             { return; }
@@ -653,9 +653,9 @@ namespace CodeWalker.Rendering
             Vector4 v;
             Quaternion q;
 
-            for (int i = 0; i < anim.BoneIds.data_items.Length; i++)
+            for (int i = 0; i < anim.BoneIds.DataItems.Length; i++)
             {
-                var boneiditem = anim.BoneIds.data_items[i];
+                var boneiditem = anim.BoneIds.DataItems[i];
                 var boneid = boneiditem.BoneId;
                 var track = boneiditem.Track;
 
@@ -770,7 +770,7 @@ namespace CodeWalker.Rendering
         {
             if (anim == null)
             { return; }
-            if (anim.BoneIds?.data_items == null)
+            if (anim.BoneIds?.DataItems == null)
             { return; }
             if (anim.Sequences?.DataItems == null)
             { return; }
@@ -783,9 +783,9 @@ namespace CodeWalker.Rendering
             var globalAnimUV1 = new Vector4(0.0f, 1.0f, 0.0f, 0.0f);
 
 
-            for (int i = 0; i < anim.BoneIds.data_items.Length; i++)
+            for (int i = 0; i < anim.BoneIds.DataItems.Length; i++)
             {
-                var boneiditem = anim.BoneIds.data_items[i];
+                var boneiditem = anim.BoneIds.DataItems[i];
                 var track = boneiditem.Track;
                 if ((track != 17) && (track != 18))
                 { continue; }//17 and 18 would be UV0 and UV1

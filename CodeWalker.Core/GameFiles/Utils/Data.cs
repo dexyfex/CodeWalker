@@ -25,9 +25,10 @@
 
 
 using CodeWalker.Mathematics;
+using Microsoft.Extensions.ObjectPool;
 using System.Numerics;
 using System;
-using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -61,6 +62,9 @@ public enum DataType
 
 public class DataReader
 {
+    private static readonly ObjectPool<StringBuilder> _stringBuilderPool =
+        new DefaultObjectPoolProvider().CreateStringBuilderPool();
+
     private Stream baseStream;
 
     /// <summary>
@@ -147,7 +151,7 @@ public class DataReader
     [SkipLocalsInit]
     private T ReadPrimitiveType<T>() where T : struct
     {
-        Span<byte> buffer = stackalloc byte[Marshal.SizeOf<T>()];
+        Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<T>()];
         ReadFromStream(buffer);
         return MemoryMarshal.Read<T>(buffer);
     }
@@ -234,84 +238,91 @@ public class DataReader
     }
 
     /// <summary>
-    /// Reads a null-terminated UTF-8 string.
+    /// Reads a null-terminated Latin-1 string, matching the game's plain char* strings byte for char.
     /// </summary>
     [SkipLocalsInit]
     public string ReadString()
     {
         // read ahead in chunks and scan for the terminator, then seek back to just past it.
         // an unseekable stream can't be rewound, so it goes a byte at a time.
-        var chunkSize = baseStream is { CanSeek: false } ? 1 : 256;
-        var start = chunkSize > 1 ? Position : 0;
-        Span<byte> buffer = stackalloc byte[256];
-        byte[]? rented = null;
-        var length = 0;
+        // latin-1 is one byte per char, so chunks decode independently and the char count is the byte count.
+        Span<byte> chunk = stackalloc byte[baseStream is { CanSeek: false } ? 1 : 256];
+        var start = chunk.Length > 1 ? Position : 0;
+        var read = ReadAvailable(chunk);
+        var terminator = chunk[..read].IndexOf((byte)0);
+        if (terminator < 0)
+            return ReadLongString(chunk, read, start);
+
+        if (chunk.Length > 1)
+            Position = start + terminator + 1;
+        return Encoding.Latin1.GetString(chunk[..terminator]);
+    }
+
+    /// <summary>
+    /// Finishes a <see cref="ReadString"/> whose first chunk had no terminator, kept out of the common path.
+    /// </summary>
+    [SkipLocalsInit]
+    private string ReadLongString(Span<byte> chunk, int read, long start)
+    {
+        Span<char> chars = stackalloc char[chunk.Length];
+        var builder = _stringBuilderPool.Get();
         try
         {
             while (true)
             {
-                if (buffer.Length - length < chunkSize)
-                {
-                    var grown = ArrayPool<byte>.Shared.Rent(buffer.Length * 2);
-                    buffer[..length].CopyTo(grown);
-                    if (rented != null)
-                        ArrayPool<byte>.Shared.Return(rented);
-                    buffer = rented = grown;
-                }
+                if (read < chunk.Length)
+                    throw new EndOfStreamException();
+                builder.Append(chars[..Encoding.Latin1.GetChars(chunk, chars)]);
 
-                var chunk = buffer.Slice(length, chunkSize);
-                var read = ReadAvailable(chunk);
+                read = ReadAvailable(chunk);
                 var terminator = chunk[..read].IndexOf((byte)0);
                 if (terminator >= 0)
                 {
-                    length += terminator;
-                    if (chunkSize > 1)
-                        Position = start + length + 1;
-                    return Encoding.UTF8.GetString(buffer[..length]);
+                    builder.Append(chars[..Encoding.Latin1.GetChars(chunk[..terminator], chars)]);
+                    if (chunk.Length > 1)
+                        Position = start + builder.Length + 1;
+                    return builder.ToString();
                 }
-                if (read < chunkSize)
-                    throw new EndOfStreamException();
-                length += read;
             }
         }
         finally
         {
-            if (rented != null)
-                ArrayPool<byte>.Shared.Return(rented);
+            _stringBuilderPool.Return(builder);
         }
     }
 
 
+    /// <summary>
+    /// Reads a struct made only of floats straight into its memory in one read.
+    /// Endianess is handled per float, not over the whole struct.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private T ReadFloats<T>() where T : unmanaged
+    {
+        Unsafe.SkipInit(out T value);
+        var bytes = MemoryMarshal.AsBytes(new Span<T>(ref value));
+        ReadFromStream(bytes, true);
+        if (Endianess == Endianess.BigEndian)
+        {
+            var words = MemoryMarshal.Cast<byte, uint>(bytes);
+            BinaryPrimitives.ReverseEndianness(words, words);
+        }
+        return value;
+    }
+
     public Vector3 ReadVector3()
     {
-        return new Vector3(ReadSingle(), ReadSingle(), ReadSingle());
+        return ReadFloats<Vector3>();
     }
     public Vector4 ReadVector4()
     {
-        return new Vector4(ReadSingle(), ReadSingle(), ReadSingle(), ReadSingle());
+        return ReadFloats<Vector4>();
     }
 
     public Matrix4x4 ReadMatrix()
     {
-        return new Matrix4x4
-        {
-            M11 = ReadSingle(),
-            M21 = ReadSingle(),
-            M31 = ReadSingle(),
-            M41 = ReadSingle(),
-            M12 = ReadSingle(),
-            M22 = ReadSingle(),
-            M32 = ReadSingle(),
-            M42 = ReadSingle(),
-            M13 = ReadSingle(),
-            M23 = ReadSingle(),
-            M33 = ReadSingle(),
-            M43 = ReadSingle(),
-            M14 = ReadSingle(),
-            M24 = ReadSingle(),
-            M34 = ReadSingle(),
-            M44 = ReadSingle()
-        };
+        // stored column by column (M11, M21, M31, M41, M12, ...), while Matrix4x4 is laid out row by row.
+        return Matrix4x4.Transpose(ReadFloats<Matrix4x4>());
     }
 
 

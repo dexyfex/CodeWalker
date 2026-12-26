@@ -1,4 +1,4 @@
-﻿namespace CodeWalker
+namespace CodeWalker
 {
     partial class ExploreForm
     {
@@ -167,7 +167,6 @@
             this.SaveFileDialog = new System.Windows.Forms.SaveFileDialog();
             this.OpenFileDialog = new System.Windows.Forms.OpenFileDialog();
             this.FolderBrowserDialog = new System.Windows.Forms.FolderBrowserDialog();
-            this.VSExtender = new WeifenLuo.WinFormsUI.Docking.VisualStudioToolStripExtender(this.components);
             this.MainMenu.SuspendLayout();
             this.MainToolbar.SuspendLayout();
             this.MainStatusBar.SuspendLayout();
@@ -1373,10 +1372,6 @@
             // 
             this.OpenFileDialog.Multiselect = true;
             // 
-            // VSExtender
-            // 
-            this.VSExtender.DefaultRenderer = null;
-            // 
             // ExploreForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -1525,7 +1520,6 @@
         private System.Windows.Forms.ToolStripMenuItem ViewThemeBlueMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeLightMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeDarkMenu;
-        private WeifenLuo.WinFormsUI.Docking.VisualStudioToolStripExtender VSExtender;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeWindowsMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeSystemMenu;
         private System.Windows.Forms.ToolStripMenuItem ListContextImportFbxMenu;

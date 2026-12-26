@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -40,6 +40,17 @@ namespace CodeWalker.Utils
             }
 
             return func();
+        }
+        
+        public static async Task InvokeIfRequiredAsync(this Control control, Func<CancellationToken, ValueTask> func, CancellationToken ct = default)
+        {
+            if (control.InvokeRequired)
+            {
+                await control.InvokeAsync(func, ct);
+                return;
+            }
+
+            await func(ct);
         }
         
         public static async Task<T> InvokeIfRequiredAsync<T>(this Control control, Func<CancellationToken, ValueTask<T>> func, CancellationToken ct = default)

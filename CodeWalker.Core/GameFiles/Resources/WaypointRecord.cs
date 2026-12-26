@@ -23,9 +23,9 @@ public sealed class WaypointRecordList : ResourceFileBase
 
     public ResourceSimpleArray<WaypointRecordEntry> Entries;
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         this.Unknown_10h = reader.ReadUInt32();
         this.Unknown_14h = reader.ReadUInt32();
@@ -37,12 +37,12 @@ public sealed class WaypointRecordList : ResourceFileBase
 
         this.Entries = reader.ReadBlockAt<ResourceSimpleArray<WaypointRecordEntry>>(
             this.EntriesPointer, // offset
-            this.EntriesCount
+            (int)this.EntriesCount
         );
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.EntriesPointer = (ulong)(this.Entries?.FilePosition ?? 0);
@@ -60,7 +60,7 @@ public sealed class WaypointRecordList : ResourceFileBase
     public void WriteXml(StringBuilder sb, int indent)
     {
 
-        if (Entries?.Data != null)
+        if (Entries != null)
         {
             foreach (var e in Entries.Data)
             {
@@ -93,7 +93,7 @@ public sealed class WaypointRecordList : ResourceFileBase
     public static void WriteXmlNode(WaypointRecordList l, StringBuilder sb, int indent, string name = "WaypointRecordList")
     {
         if (l == null) return;
-        if ((l.Entries?.Data == null) || (l.Entries.Data.Count == 0))
+        if ((l.Entries == null) || (l.Entries.Count == 0))
         {
             YwrXml.SelfClosingTag(sb, indent, name);
         }
@@ -132,7 +132,7 @@ public sealed class WaypointRecordEntry : ResourceSystemBlock
     public ushort Unk2;
     public ushort Unk3;
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Position = reader.ReadVector3();
@@ -141,7 +141,7 @@ public sealed class WaypointRecordEntry : ResourceSystemBlock
         this.Unk2 = reader.ReadUInt16();
         this.Unk3 = reader.ReadUInt16();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.Position);

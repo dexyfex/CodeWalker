@@ -90,7 +90,7 @@ public class ConversionEquivalenceTests
     {
         var meta = RandomMeta(r);
         c.Data = Dump(meta);
-        int blocks = meta.DataBlocks.Count;
+        int blocks = meta.DataBlocks!.Count;
         var lengths = meta.DataBlocks.Data.Select(b => r.Next(4) == 0 ? b.Data?.Length ?? 0 : b.DataLength).ToArray();
 
         c.Same("GetStrings", () => S(Ref.GetStrings(meta)), () => S(MetaTypes.GetStrings(meta)));
@@ -126,16 +126,17 @@ public class ConversionEquivalenceTests
             c.Same($"ConvertDataArray<uint>(Array_StructurePointer){at}", () => H(Ref.ConvertDataArray<uint>(meta, name, spa)), () => H(MetaTypes.ConvertDataArray<uint>(meta, name, spa)));
             c.Same($"ConvertDataArray<CEntityDef>(Array_StructurePointer){at}", () => H(Ref.ConvertDataArray<CEntityDef>(meta, name, spa)), () => H(MetaTypes.ConvertDataArray<CEntityDef>(meta, name, spa)));
 
-            var mp = new MetaPOINTER { Pointer = ptr };
+            var mp = new MetaPointer { Pointer = ptr };
             c.Same($"GetData<uint>{at}", () => H(Ref.GetData<uint>(meta, mp)), () => H(MetaTypes.GetData<uint>(meta, mp)));
             c.Same($"GetData<CEntityDef>{at}", () => H(Ref.GetData<CEntityDef>(meta, mp)), () => H(MetaTypes.GetData<CEntityDef>(meta, mp)));
             var block = blocks > 0 && r.Next(6) != 0 ? meta.DataBlocks[r.Next(blocks)] : null;
             c.Same($"GetDataOffset{at}", () => H(Ref.GetDataOffset(block!, mp)), () => H(MetaTypes.GetDataOffset(block!, mp)));
 
-            var ptrs = r.Next(8) == 0 ? null : Enumerable.Range(0, r.Next(0, 8)).Select(_ => new MetaPOINTER { Pointer = RandomPointer(r, blocks) }).ToArray();
-            string ptrsAt = ptrs is null ? "(null)" : $"({string.Join(", ", ptrs.Select(p => $"{p.BlockID}+{p.Offset}"))}, name {(uint)name:X})";
-            c.Same($"GetTypedPointerArray<uint>{ptrsAt}", () => H(Ref.GetTypedPointerArray<uint>(meta, name, ptrs!)), () => H(MetaTypes.GetTypedPointerArray<uint>(meta, name, ptrs!)));
-            c.Same($"GetTypedPointerArray<CEntityDef>{ptrsAt}", () => H(Ref.GetTypedPointerArray<CEntityDef>(meta, name, ptrs!)), () => H(MetaTypes.GetTypedPointerArray<CEntityDef>(meta, name, ptrs!)));
+            var ptrs = r.Next(8) == 0 ? null : Enumerable.Range(0, r.Next(0, 8)).Select(_ => new MetaPointer { Pointer = RandomPointer(r, blocks) }).ToArray();
+            string ptrsAt = ptrs is null ? "(null)" : $"({string.Join(", ", ptrs.Select(p => $"{p.BlockId}+{p.Offset}"))}, name {(uint)name:X})";
+            // the reference returns null where the live version now returns an empty array
+            c.Same($"GetTypedPointerArray<uint>{ptrsAt}", () => H(Ref.GetTypedPointerArray<uint>(meta, name, ptrs!) ?? []), () => H(MetaTypes.GetTypedPointerArray<uint>(meta, name, ptrs)));
+            c.Same($"GetTypedPointerArray<CEntityDef>{ptrsAt}", () => H(Ref.GetTypedPointerArray<CEntityDef>(meta, name, ptrs!) ?? []), () => H(MetaTypes.GetTypedPointerArray<CEntityDef>(meta, name, ptrs)));
 
             c.Same($"GetTypedData<uint>(name {(uint)name:X})", () => H(Ref.GetTypedData<uint>(meta, name)), () => H(MetaTypes.GetTypedData<uint>(meta, name)));
         }
@@ -351,7 +352,7 @@ public class ConversionEquivalenceTests
         return sb.ToString();
     }
 
-    private static string Dump(Meta meta) => string.Concat(meta.DataBlocks.Data.Select((b, i) =>
+    private static string Dump(Meta meta) => string.Concat(meta.DataBlocks!.Data.Select((b, i) =>
         $"\n    block {i + 1}: type {(uint)b.StructureNameHash:X}, DataLength {b.DataLength}, data {(b.Data is null ? "null" : Convert.ToHexString(b.Data))}"));
 
     private static string Dump(PsoFile pso) => $"\n    data {Convert.ToHexString(pso.DataSection.Data)}" + string.Concat(pso.DataMapSection.Entries.Select((e, i) =>

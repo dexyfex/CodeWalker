@@ -48,9 +48,9 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_10h = reader.ReadUInt32();
@@ -64,7 +64,7 @@ namespace CodeWalker.GameFiles;
         {
             for (int i = 0; i < Filters.DataItems.Length; i++)
             {
-                var h = ((FilterNameHashes?.data_items != null) && (i < FilterNameHashes.data_items.Length)) ? FilterNameHashes.data_items[i] : 0;
+                var h = ((FilterNameHashes?.DataItems != null) && (i < FilterNameHashes.DataItems.Length)) ? FilterNameHashes.DataItems[i] : 0;
                 if (Filters.DataItems[i] != null)
                 {
                     Filters.DataItems[i].NameHash = h;
@@ -76,9 +76,9 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Unknown_10h);
@@ -154,7 +154,7 @@ namespace CodeWalker.GameFiles;
         }
 
         FilterNameHashes = new ResourceSimpleList64_s<MetaHash>();
-        FilterNameHashes.data_items = namehashes.ToArray();
+        FilterNameHashes.DataItems = namehashes.ToArray();
         Filters = new ResourcePointerList64<FrameFilterBase>();
         Filters.DataItems = filters.ToArray();
     }
@@ -189,7 +189,7 @@ public enum FrameFilterType : uint
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -203,7 +203,7 @@ public enum FrameFilterType : uint
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.VFT);
@@ -219,7 +219,7 @@ public enum FrameFilterType : uint
         return [];
     }
 
-    public static IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
+    public static IResourceSystemBlock GetType(ResourceDataReader reader)
     {
         reader.Position += 0x10;
         var type = reader.ReadUInt32();
@@ -342,9 +342,9 @@ public enum FrameFilterType : uint
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
         // read structure data
         this.Entries = reader.ReadBlock<ResourceSimpleList64_s<TrackIdIndex>>();
         this.Weights = reader.ReadBlock<ResourceSimpleList64_float>();
@@ -354,9 +354,9 @@ public enum FrameFilterType : uint
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
         // write structure data
         writer.WriteBlock(this.Entries);
         writer.WriteBlock(this.Weights);
@@ -374,7 +374,7 @@ public enum FrameFilterType : uint
     public override void WriteXml(StringBuilder sb, int indent)
     {
         base.WriteXml(sb, indent);
-        YfdXml.WriteItemArray(sb, Entries?.data_items, indent, "Entries");
+        YfdXml.WriteItemArray(sb, Entries?.DataItems, indent, "Entries");
         YfdXml.WriteRawArray(sb, Weights?.data_items, indent, "Weights", "", FloatUtil.ToString);
     }
 
@@ -384,7 +384,7 @@ public enum FrameFilterType : uint
         Unknown_38h = 0;
 
         Entries = new ResourceSimpleList64_s<TrackIdIndex>();
-        Entries.data_items = XmlMeta.ReadItemArray<TrackIdIndex>(node, "Entries");
+        Entries.DataItems = XmlMeta.ReadItemArray<TrackIdIndex>(node, "Entries");
 
         Weights = new ResourceSimpleList64_float();
         Weights.data_items = Xml.GetChildRawFloatArray(node, "Weights");
@@ -395,21 +395,21 @@ public enum FrameFilterType : uint
 
     public void SortEntries()
     {
-        if (Entries?.data_items == null)
+        if (Entries?.DataItems == null)
         {
             return;
         }
 
-        Array.Sort(Entries.data_items, (x, y) => x.GetSortKey().CompareTo(y.GetSortKey()));
+        Array.Sort(Entries.DataItems, (x, y) => x.GetSortKey().CompareTo(y.GetSortKey()));
     }
 
     public override uint CalculateSignature()
     {
         // CRC-32 hash of the Entries and Weights arrays
         uint s = 0;
-        if (Entries?.data_items != null && Entries?.data_items.Length > 0)
+        if (Entries?.DataItems != null && Entries?.DataItems.Length > 0)
         {
-            var data = MetaTypes.ConvertArrayToBytes(Entries.data_items);
+            var data = MetaTypes.ConvertArrayToBytes(Entries.DataItems);
             s = Crc32Hash(data, s);
         }
         if (Weights?.data_items != null && Weights?.data_items.Length > 0)

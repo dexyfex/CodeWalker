@@ -57,20 +57,21 @@ public sealed class MetaBuilder
             data = newdata; //make sure item size is multiple of 16... so pointers don't need sub offsets!
         }
         int idx = block.AddItem(data);
-        MetaBuilderPointer r = new MetaBuilderPointer();
-        r.BlockID = block.Index + 1;
-        r.Offset = (idx * data.Length);
-        r.Length = data.Length;
-        return r;
+        return new MetaBuilderPointer
+        {
+            BlockID = block.Index + 1,
+            Offset = idx * data.Length,
+            Length = data.Length
+        };
     }
 
     public MetaBuilderPointer AddItemArray<T>(MetaName type, T[] items) where T : unmanaged
     {
-        byte[] data = MetaTypes.ConvertArrayToBytes(items);
+        var data = MetaTypes.ConvertArrayToBytesSpan(items);
         return AddItemArray(type, data, items.Length);
     }
 
-    public MetaBuilderPointer AddItemArray(MetaName type, byte[] data, int length)
+    public MetaBuilderPointer AddItemArray(MetaName type, ReadOnlySpan<byte> data, int length)
     {
         MetaBuilderBlock block = EnsureBlock(type);
         int datalen = data.Length;
@@ -81,14 +82,15 @@ public sealed class MetaBuilder
             newlen += (16 - lenrem);
         }
         byte[] newdata = new byte[newlen];
-        Buffer.BlockCopy(data, 0, newdata, 0, datalen);
+        data.CopyTo(newdata);
         int offs = block.TotalSize;
         int idx = block.AddItem(newdata);
-        MetaBuilderPointer r = new MetaBuilderPointer();
-        r.BlockID = block.Index + 1;
-        r.Offset = offs; //(idx * data.Length);;
-        r.Length = length;
-        return r;
+        return new MetaBuilderPointer
+        {
+            BlockID = block.Index + 1,
+            Offset = offs, //(idx * data.Length);;
+            Length = length
+        };
     }
 
     public MetaBuilderPointer AddString(string str)
@@ -108,91 +110,100 @@ public sealed class MetaBuilder
         return r;
     }
 
-    public MetaPOINTER AddItemPtr<T>(MetaName type, T item) where T : unmanaged //helper method for AddItem<T>
+    public MetaPointer AddItemPtr<T>(MetaName type, T item) where T : unmanaged //helper method for AddItem<T>
     {
         var ptr = AddItem(type, item);
-        return new MetaPOINTER(ptr.BlockID, ptr.Offset);
+        return new MetaPointer(ptr.BlockID, ptr.Offset);
     }
 
-    public MetaPOINTER AddItemPtr(MetaName type, byte[] data)//helper method for AddItem<T>
+    public MetaPointer AddItemPtr(MetaName type, byte[] data)//helper method for AddItem<T>
     {
         var ptr = AddItem(type, data);
-        return new MetaPOINTER(ptr.BlockID, ptr.Offset);
+        return new MetaPointer(ptr.BlockID, ptr.Offset);
     }
 
-    public Array_Structure AddItemArrayPtr<T>(MetaName type, T[] items) where T : unmanaged //helper method for AddItemArray<T>
+    public Array_Structure AddItemArrayPtr<T>(MetaName type, T[]? items) where T : unmanaged //helper method for AddItemArray<T>
     {
-        if ((items == null) || (items.Length == 0)) return new Array_Structure();
+        if (items == null || items.Length == 0)
+            return new Array_Structure();
+        
         var ptr = AddItemArray(type, items);
         return new Array_Structure(ptr);
     }
 
-    public Array_Structure AddItemArrayPtr(MetaName type, byte[][] data) //helper method for AddItemArray<T>
+    public Array_Structure AddItemArrayPtr(MetaName type, byte[][]? datas) //helper method for AddItemArray<T>
     {
-        if ((data == null) || (data.Length == 0)) return new Array_Structure();
+        if ((datas == null) || (datas.Length == 0)) return new Array_Structure();
 
         int len = 0;
 
-        for (int i = 0; i < data.Length; i++)
+        foreach (var bytes in datas)
         {
-            len += data[i].Length;
+            len += bytes.Length;
         }
 
         var newdata = new byte[len];
 
-        int offset = 0;
+        var offset = 0;
 
-        for (int i = 0; i < data.Length; i++)
+        foreach (var bytes in datas)
         {
-            Buffer.BlockCopy(data[i], 0, newdata, offset, data[i].Length);
-            offset += data[i].Length;
+            bytes.CopyTo(newdata, offset);
+            offset += bytes.Length;
         }
 
-        var ptr = AddItemArray(type, newdata, data.Length);
+        var ptr = AddItemArray(type, newdata, datas.Length);
         return new Array_Structure(ptr);
     }
 
-    public Array_Vector3 AddPaddedVector3ArrayPtr(Vector4[] items)
+    public Array_Vector3 AddPaddedVector3ArrayPtr(Vector4[]? items)
     {
         if ((items == null) || (items.Length == 0)) return new Array_Vector3();
         var ptr = AddItemArray((MetaName)MetaTypeName.VECTOR4, items); //padded to vec4...
         return new Array_Vector3(ptr);
     }
-    public Array_uint AddHashArrayPtr(MetaHash[] items)
+    
+    public Array_uint AddHashArrayPtr(MetaHash[]? items)
     {
         if ((items == null) || (items.Length == 0)) return new Array_uint();
         var ptr = AddItemArray((MetaName)MetaTypeName.HASH, items);
         return new Array_uint(ptr);
     }
-    public Array_uint AddUintArrayPtr(uint[] items)
+    
+    public Array_uint AddUintArrayPtr(uint[]? items)
     {
         if ((items == null) || (items.Length == 0)) return new Array_uint();
         var ptr = AddItemArray((MetaName)MetaTypeName.UINT, items);
         return new Array_uint(ptr);
     }
-    public Array_ushort AddUshortArrayPtr(ushort[] items)
+    
+    public Array_ushort AddUshortArrayPtr(ushort[]? items)
     {
         if ((items == null) || (items.Length == 0)) return new Array_ushort();
         var ptr = AddItemArray((MetaName)MetaTypeName.USHORT, items);
         return new Array_ushort(ptr);
     }
-    public Array_byte AddByteArrayPtr(byte[] items)
+    
+    public Array_byte AddByteArrayPtr(byte[]? items)
     {
         if ((items == null) || (items.Length == 0)) return new Array_byte();
         var ptr = AddItemArray((MetaName)MetaTypeName.BYTE, items);
         return new Array_byte(ptr);
     }
-    public Array_float AddFloatArrayPtr(float[] items)
+    
+    public Array_float AddFloatArrayPtr(float[]? items)
     {
         if ((items == null) || (items.Length == 0)) return new Array_float();
         var ptr = AddItemArray((MetaName)MetaTypeName.FLOAT, items);
         return new Array_float(ptr);
     }
+    
     public CharPointer AddStringPtr(string str) //helper method for AddString
     {
         var ptr = AddString(str);
         return new CharPointer(ptr);
     }
+    
     public DataBlockPointer AddDataBlockPtr(byte[] data, MetaName type)
     {
         var block = AddBlock(type);
@@ -203,23 +214,26 @@ public sealed class MetaBuilder
     }
 
 
-    public Array_StructurePointer AddPointerArray(MetaPOINTER[] arr)
+    public Array_StructurePointer AddPointerArray(MetaPointer[]? arr)
     {
-        if ((arr == null) || (arr.Length == 0)) return new Array_StructurePointer();
+        if (arr == null || arr.Length == 0)
+            return new Array_StructurePointer();
+        
         var ptr = AddItemArray((MetaName)MetaTypeName.POINTER, arr);
-        Array_StructurePointer sp = new Array_StructurePointer();
-        sp.Count1 = (ushort)arr.Length;
-        sp.Count2 = sp.Count1;
-        sp.Pointer = ptr.Pointer;
-        return sp;
+        return new Array_StructurePointer
+        {
+            Count1 = (ushort)arr.Length,
+            Count2 = (ushort)arr.Length,
+            Pointer = ptr.Pointer,
+        };
     }
 
-    public Array_StructurePointer AddItemPointerArrayPtr<T>(MetaName type, T[] items) where T : unmanaged
+    public Array_StructurePointer AddItemPointerArrayPtr<T>(MetaName type, T[]? items) where T : unmanaged
     {
         //helper method for creating a pointer array
-        if ((items == null) || (items.Length == 0)) return new Array_StructurePointer();
+        if (items == null || items.Length == 0) return new Array_StructurePointer();
 
-        MetaPOINTER[] ptrs = new MetaPOINTER[items.Length];
+        MetaPointer[] ptrs = new MetaPointer[items.Length];
         for (int i = 0; i < items.Length; i++)
         {
             ptrs[i] = AddItemPtr(type, items[i]);
@@ -243,41 +257,29 @@ public sealed class MetaBuilder
     }
 
 
-    public Array_StructurePointer AddWrapperArrayPtr(MetaWrapper[] items)
+    public Array_StructurePointer AddWrapperArrayPtr(MetaWrapper[]? items)
     {
-        if ((items == null) || (items.Length == 0)) return new Array_StructurePointer();
+        if (items == null || items.Length == 0) return new Array_StructurePointer();
 
 
-        MetaPOINTER[] ptrs = new MetaPOINTER[items.Length];
+        MetaPointer[] ptrs = new MetaPointer[items.Length];
         for (int i = 0; i < items.Length; i++)
         {
             ptrs[i] = items[i].Save(this);
         }
         return AddPointerArray(ptrs);
-
-        //Array_StructurePointer sp = new Array_StructurePointer();
-        //sp.Count1 = (ushort)items.Length;
-        //sp.Count2 = sp.Count1;
-        //for (int i = 0; i < items.Length; i++)
-        //{
-        //    var item = items[i];
-        //    var meptr = item.Save(this);
-        //    var mptr = AddItem((MetaName)MetaTypeName.POINTER, meptr);
-        //    if (i == 0)
-        //    {
-        //        sp.Pointer = mptr.Pointer; //main pointer points to the first item.
-        //    }
-        //}
-        //return sp;
     }
 
-    public Array_Structure AddWrapperArray(MetaWrapper[] items)
+    public Array_Structure AddWrapperArray(MetaWrapper[]? items)
     {
-        if ((items == null) || (items.Length == 0)) return new Array_Structure();
+        if (items == null || items.Length == 0)
+            return new Array_Structure();
 
-        var sa = new Array_Structure();
-        sa.Count1 = (ushort)items.Length;
-        sa.Count2 = sa.Count1;
+        var sa = new Array_Structure
+        {
+            Count1 = (ushort)items.Length,
+            Count2 = (ushort)items.Length,
+        };
         for (int i = 0; i < items.Length; i++)
         {
             var item = items[i];
@@ -285,7 +287,7 @@ public sealed class MetaBuilder
             if (i == 0)
             {
                 MetaBuilderPointer mbp = new MetaBuilderPointer();
-                mbp.BlockID = meptr.BlockID;
+                mbp.BlockID = meptr.BlockId;
                 mbp.Offset = meptr.Offset;
                 sa.Pointer = mbp.Pointer;
             }
@@ -328,26 +330,24 @@ public sealed class MetaBuilder
         if (!StructureInfos.ContainsKey(name))
         {
             MetaStructureInfo si = MetaTypes.GetStructureInfo(name);
-            if (si != null)
+            if (si is not null)
             {
                 StructureInfos[name] = si;
             }
         }
     }
+    
     public void AddEnumInfo(MetaName name)
     {
         if (!EnumInfos.ContainsKey(name))
         {
-            MetaEnumInfo ei = MetaTypes.GetEnumInfo(name);
-            if (ei != null)
+            MetaEnumInfo? ei = MetaTypes.GetEnumInfo(name);
+            if (ei is not null)
             {
                 EnumInfos[name] = ei;
             }
         }
     }
-
-
-
 
     public Meta GetMeta(string metaName = "")
     {
@@ -420,13 +420,7 @@ public sealed class MetaBuilderBlock
         return idx;
     }
 
-    public uint BasePointer
-    {
-        get
-        {
-            return (((uint)Index + 1) & 0xFFF);
-        }
-    }
+    public uint BasePointer => (((uint)Index + 1) & 0xFFF);
 
 
     public MetaDataBlock GetMetaDataBlock()

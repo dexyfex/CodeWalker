@@ -18,7 +18,7 @@ public class MetaTypesConversionTests
     public void ConvertToBytes_writes_little_endian_memory_layout()
     {
         Assert.Equal(new byte[] { 0x44, 0x33, 0x22, 0x11 }, MetaTypes.ConvertToBytes(0x11223344u));
-        Assert.Equal(new byte[] { 0x01, 0x20, 0x00, 0x00, 0, 0, 0, 0 }, MetaTypes.ConvertToBytes(new MetaPOINTER(1, 2)));
+        Assert.Equal(new byte[] { 0x01, 0x20, 0x00, 0x00, 0, 0, 0, 0 }, MetaTypes.ConvertToBytes(new MetaPointer(1, 2)));
     }
 
     [Fact]
@@ -162,12 +162,12 @@ public class MetaTypesConversionTests
             Block(Ushort, (ushort)0xFFFF),
             Block(Float, 1.5f));
 
-        Assert.Equal(0xAAu, Assert.Single(MetaTypes.GetHashArray(meta, new Array_uint(Ptr(1, 0), 1))).Hash);
-        Assert.Equal(new Vector4(1, 2, 3, 4), Assert.Single(MetaTypes.GetPaddedVector3Array(meta, new Array_Vector3(Ptr(2, 0), 1))));
-        Assert.Equal(7u, Assert.Single(MetaTypes.GetUintArray(meta, new Array_uint(Ptr(3, 0), 1))));
-        Assert.Equal((ushort)0xFFFF, Assert.Single(MetaTypes.GetUshortArray(meta, new Array_ushort(Ptr(4, 0), 1))));
-        Assert.Equal((short)-1, Assert.Single(MetaTypes.GetShortArray(meta, new Array_ushort(Ptr(4, 0), 1))));
-        Assert.Equal(1.5f, Assert.Single(MetaTypes.GetFloatArray(meta, new Array_float(Ptr(5, 0), 1))));
+        Assert.Equal(0xAAu, Assert.Single(MetaTypes.GetHashArray(meta, new Array_uint(Ptr(1, 0), 1))!).Hash);
+        Assert.Equal(new Vector4(1, 2, 3, 4), Assert.Single(MetaTypes.GetPaddedVector3Array(meta, new Array_Vector3(Ptr(2, 0), 1))!));
+        Assert.Equal(7u, Assert.Single(MetaTypes.GetUintArray(meta, new Array_uint(Ptr(3, 0), 1))!));
+        Assert.Equal((ushort)0xFFFF, Assert.Single(MetaTypes.GetUshortArray(meta, new Array_ushort(Ptr(4, 0), 1))!));
+        Assert.Equal((short)-1, Assert.Single(MetaTypes.GetShortArray(meta, new Array_ushort(Ptr(4, 0), 1))!));
+        Assert.Equal(1.5f, Assert.Single(MetaTypes.GetFloatArray(meta, new Array_float(Ptr(5, 0), 1))!));
 
         // each helper checks the block type, so a uint block isn't read as hashes
         Assert.Null(MetaTypes.GetHashArray(meta, new Array_uint(Ptr(3, 0), 1)));
@@ -181,10 +181,10 @@ public class MetaTypesConversionTests
     [Fact]
     public void GetPointerArray_reads_pointers_from_a_pointer_block()
     {
-        var meta = Meta(Block(Pointer, new MetaPOINTER(2, 16), new MetaPOINTER(3, 32)));
+        var meta = Meta(Block(Pointer, new MetaPointer(2, 16), new MetaPointer(3, 32)));
         var ptrs = MetaTypes.GetPointerArray(meta, PointerArray(1, 0, 2));
 
-        Assert.Equal([(2, 16), (3, 32)], ptrs!.Select(p => (p.BlockID, p.Offset)));
+        Assert.Equal([(2, 16), (3, 32)], ptrs!.Select(p => (BlockID: p.BlockId, p.Offset)));
     }
 
     [Fact]
@@ -200,18 +200,34 @@ public class MetaTypesConversionTests
     [Fact]
     public void GetPointerArray_leaves_pointers_past_the_block_end_empty()
     {
-        var meta = Meta(Block(Pointer, new MetaPOINTER(2, 16)));
+        var meta = Meta(Block(Pointer, new MetaPointer(2, 16)));
         var ptrs = MetaTypes.GetPointerArray(meta, PointerArray(1, 0, 3));
 
         Assert.Equal(3, ptrs!.Length);
-        Assert.Equal([new MetaPOINTER(2, 16).Pointer, 0ul, 0ul], ptrs.Select(p => p.Pointer));
+        Assert.Equal([new MetaPointer(2, 16).Pointer, 0ul, 0ul], ptrs.Select(p => p.Pointer));
+    }
+
+    [Fact]
+    public void GetPointerArray_leaves_every_pointer_empty_when_the_offset_is_past_the_block_end()
+    {
+        var meta = Meta(Block(Pointer, new MetaPointer(2, 16)));
+        var ptrs = MetaTypes.GetPointerArray(meta, PointerArray(1, 8, 2));
+
+        Assert.Equal([0ul, 0ul], ptrs!.Select(p => p.Pointer));
+    }
+
+    [Fact]
+    public void Quirk_GetPointerArray_throws_when_the_block_ends_inside_a_pointer()
+    {
+        var meta = Meta(Block(Pointer, new byte[12]));
+        Assert.ThrowsAny<ArgumentException>(() => MetaTypes.GetPointerArray(meta, PointerArray(1, 0, 2)));
     }
 
     [Fact]
     public void ConvertDataArray_from_pointers_reads_each_pointed_to_item()
     {
         var meta = Meta(
-            Block(Pointer, new MetaPOINTER(2, 4), new MetaPOINTER(3, 0)),
+            Block(Pointer, new MetaPointer(2, 4), new MetaPointer(3, 0)),
             Block(Uint, 1u, 2u),
             Block(Uint, 3u));
         Assert.Equal(new uint[] { 2, 3 }, MetaTypes.ConvertDataArray<uint>(meta, Uint, PointerArray(1, 0, 2)));
@@ -220,7 +236,7 @@ public class MetaTypesConversionTests
     [Fact]
     public void ConvertDataArray_from_pointers_returns_null_if_any_item_is_another_type()
     {
-        var meta = Meta(Block(Pointer, new MetaPOINTER(2, 0), new MetaPOINTER(3, 0)), Block(Uint, 1u), Block(Float, 2f));
+        var meta = Meta(Block(Pointer, new MetaPointer(2, 0), new MetaPointer(3, 0)), Block(Uint, 1u), Block(Float, 2f));
         Assert.Null(MetaTypes.ConvertDataArray<uint>(meta, Uint, PointerArray(1, 0, 2)));
     }
 
@@ -228,7 +244,7 @@ public class MetaTypesConversionTests
     public void ConvertDataArray_from_pointers_leaves_unreadable_items_default()
     {
         var meta = Meta(
-            Block(Pointer, new MetaPOINTER(9, 0), new MetaPOINTER(2, 8), new MetaPOINTER(3, 0), new MetaPOINTER(2, 4)),
+            Block(Pointer, new MetaPointer(9, 0), new MetaPointer(2, 8), new MetaPointer(3, 0), new MetaPointer(2, 4)),
             Block(Uint, 1u, 2u),
             Block(Uint, (byte[]?)null));
         // missing block, offset past the end, null data, then a good one
@@ -239,7 +255,7 @@ public class MetaTypesConversionTests
     public void ConvertDataArray_from_pointers_reads_pointers_past_the_block_end_as_default_items()
     {
         // GetPointerArray pads with empty pointers, which point at no block
-        var meta = Meta(Block(Pointer, new MetaPOINTER(2, 0)), Block(Uint, 1u));
+        var meta = Meta(Block(Pointer, new MetaPointer(2, 0)), Block(Uint, 1u));
         Assert.Equal(new uint[] { 1, 0 }, MetaTypes.ConvertDataArray<uint>(meta, Uint, PointerArray(1, 0, 2)));
     }
 
@@ -255,7 +271,7 @@ public class MetaTypesConversionTests
     public void GetTypedPointerArray_keeps_only_items_of_the_requested_type()
     {
         var meta = Meta(Block(Uint, 1u, 2u), Block(Float, 3f), Block(Uint, 4u));
-        MetaPOINTER[] ptrs = [new(1, 4), new(2, 0), new(3, 0), new(1, 0)];
+        MetaPointer[] ptrs = [new(1, 4), new(2, 0), new(3, 0), new(1, 0)];
         Assert.Equal(new uint[] { 2, 4, 1 }, MetaTypes.GetTypedPointerArray<uint>(meta, Uint, ptrs));
     }
 
@@ -263,17 +279,17 @@ public class MetaTypesConversionTests
     public void GetTypedPointerArray_skips_items_that_do_not_fit_in_their_block()
     {
         var meta = Meta(Block(Uint, 1u, 2u));
-        MetaPOINTER[] ptrs = [new(1, 5), new(0, 0), new(5, 0), new(1, 4)];
+        MetaPointer[] ptrs = [new(1, 5), new(0, 0), new(5, 0), new(1, 4)];
         Assert.Equal(new uint[] { 2 }, MetaTypes.GetTypedPointerArray<uint>(meta, Uint, ptrs));
     }
 
     [Fact]
-    public void GetTypedPointerArray_returns_null_rather_than_empty()
+    public void GetTypedPointerArray_returns_empty_rather_than_null()
     {
         var meta = Meta(Block(Uint, 1u));
-        Assert.Null(MetaTypes.GetTypedPointerArray<uint>(meta, Uint, null!));
-        Assert.Null(MetaTypes.GetTypedPointerArray<uint>(meta, Uint, []));
-        Assert.Null(MetaTypes.GetTypedPointerArray<uint>(meta, Float, [new(1, 0)]));
+        Assert.Empty(MetaTypes.GetTypedPointerArray<uint>(meta, Uint, null));
+        Assert.Empty(MetaTypes.GetTypedPointerArray<uint>(meta, Uint, []));
+        Assert.Empty(MetaTypes.GetTypedPointerArray<uint>(meta, Float, [new(1, 0)]));
     }
 
     // ---- single items ----
@@ -282,25 +298,25 @@ public class MetaTypesConversionTests
     public void GetData_reads_the_item_a_pointer_points_at()
     {
         var meta = Meta(Block(Uint, 1u, 2u));
-        Assert.Equal(2u, MetaTypes.GetData<uint>(meta, new MetaPOINTER(1, 4)));
+        Assert.Equal(2u, MetaTypes.GetData<uint>(meta, new MetaPointer(1, 4)));
     }
 
     [Fact]
     public void GetData_returns_default_for_a_bad_pointer()
     {
         var meta = Meta(Block(Uint, 1u), Block(Uint, (byte[]?)null));
-        Assert.Equal(0u, MetaTypes.GetData<uint>(meta, new MetaPOINTER(0, 0)));
-        Assert.Equal(0u, MetaTypes.GetData<uint>(meta, new MetaPOINTER(1, 4)));
-        Assert.Equal(0u, MetaTypes.GetData<uint>(meta, new MetaPOINTER(2, 0)));
+        Assert.Equal(0u, MetaTypes.GetData<uint>(meta, new MetaPointer(0, 0)));
+        Assert.Equal(0u, MetaTypes.GetData<uint>(meta, new MetaPointer(1, 4)));
+        Assert.Equal(0u, MetaTypes.GetData<uint>(meta, new MetaPointer(2, 0)));
     }
 
     [Fact]
     public void GetDataOffset_returns_minus_one_when_out_of_range()
     {
         var block = Block(Uint, 1u, 2u);
-        Assert.Equal(4, MetaTypes.GetDataOffset(block, new MetaPOINTER(1, 4)));
-        Assert.Equal(-1, MetaTypes.GetDataOffset(block, new MetaPOINTER(1, 8)));
-        Assert.Equal(-1, MetaTypes.GetDataOffset(null!, new MetaPOINTER(1, 0)));
+        Assert.Equal(4, MetaTypes.GetDataOffset(block, new MetaPointer(1, 4)));
+        Assert.Equal(-1, MetaTypes.GetDataOffset(block, new MetaPointer(1, 8)));
+        Assert.Equal(-1, MetaTypes.GetDataOffset(null!, new MetaPointer(1, 0)));
     }
 
     [Fact]
@@ -321,7 +337,7 @@ public class MetaTypesConversionTests
         var bytes = MetaTypes.GetByteArray(meta, new Array_byte(Ptr(1, 1), 3));
 
         Assert.Equal(new byte[] { 2, 3, 4 }, bytes);
-        bytes[0] = 99;
+        bytes![0] = 99;
         Assert.Equal(2, block.Data![1]);
     }
 

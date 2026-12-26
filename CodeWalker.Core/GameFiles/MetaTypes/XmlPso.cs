@@ -3,6 +3,7 @@ using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -1233,68 +1234,75 @@ struct PsoArrayResults
 
     public void WriteArrays(byte[] data)
     {
+        Span<byte> structureBytes = stackalloc byte[Unsafe.SizeOf<Array_Structure>()];
         foreach (KeyValuePair<int, Array_Structure> ptr in Structures)
         {
             var val = ptr.Value;
             val.SwapEnd();
-            var _data = MetaTypes.ConvertToBytes(val);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(val, structureBytes);
+            structureBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
+        Span<byte> ptrBytes = stackalloc byte[Unsafe.SizeOf<Array_StructurePointer>()];
         foreach (KeyValuePair<int, Array_StructurePointer> ptr in StructurePointers)
         {
             var val = ptr.Value;
             val.SwapEnd();
-            var _data = MetaTypes.ConvertToBytes(val);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(val, ptrBytes);
+            ptrBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
+        Span<byte> uintBytes = stackalloc byte[Unsafe.SizeOf<Array_uint>()];
         foreach (KeyValuePair<int, Array_uint> ptr in UInts)
         {
             var val = ptr.Value;
             val.SwapEnd();
-            var _data = MetaTypes.ConvertToBytes(val);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(val, uintBytes);
+            uintBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
+        Span<byte> ushortBytes = stackalloc byte[Unsafe.SizeOf<Array_ushort>()];
         foreach (KeyValuePair<int, Array_ushort> ptr in UShorts)
         {
             var val = ptr.Value;
             val.SwapEnd();
-            var _data = MetaTypes.ConvertToBytes(val);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(val, ushortBytes);
+            ushortBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
+        Span<byte> byteBytes = stackalloc byte[Unsafe.SizeOf<Array_byte>()];
         foreach (KeyValuePair<int, Array_byte> ptr in UBytes)
         {
             var val = ptr.Value;
             val.SwapEnd();
-            var _data = MetaTypes.ConvertToBytes(val);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(val, byteBytes);
+            byteBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
+        Span<byte> floatBytes = stackalloc byte[Unsafe.SizeOf<Array_float>()];
         foreach (KeyValuePair<int, Array_float> ptr in Floats)
         {
             var val = ptr.Value;
             val.SwapEnd();
-            var _data = MetaTypes.ConvertToBytes(val);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(val, floatBytes);
+            floatBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
+        Span<byte> vector3Bytes = stackalloc byte[Unsafe.SizeOf<Array_Vector3>()];
         foreach (KeyValuePair<int, Array_Vector3> ptr in Float_XYZs)
         {
             var val = ptr.Value;
             val.SwapEnd();
-            var _data = MetaTypes.ConvertToBytes(val);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(val, vector3Bytes);
+            vector3Bytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
         foreach (KeyValuePair<int, Array_uint> ptr in Hashes)
         {
             var val = ptr.Value;
             val.SwapEnd();
-            var _data = MetaTypes.ConvertToBytes(val);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(val, uintBytes);
+            uintBytes.CopyTo(data.AsSpan(ptr.Key));
         }
     }
 }

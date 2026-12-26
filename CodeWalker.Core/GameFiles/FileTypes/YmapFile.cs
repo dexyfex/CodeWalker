@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
@@ -27,8 +28,8 @@ public sealed class YmapFile : GameFile, PackedFile
         get => _CMapData;
         set => _CMapData = value;
     }
-    public CEntityDef[]? CEntityDefs { get; set; }
-    public CMloInstanceDef[]? CMloInstanceDefs { get; set; }
+    public CEntityDef[] CEntityDefs { get; set; } = [];
+    public CMloInstanceDef[] CMloInstanceDefs { get; set; } = [];
     public CCarGen[]? CCarGens { get; set; }
     public CTimeCycleModifier[]? CTimeCycleModifiers { get; set; }
     public MetaHash[]? physicsDictionaries { get; set; }
@@ -92,8 +93,7 @@ public sealed class YmapFile : GameFile, PackedFile
         Name = entry.Name;
         RpfFileEntry = entry;
 
-        RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
-        if (resentry == null)
+        if (entry is not RpfResourceFileEntry resentry)
         {
             NonMetaLoad(data);
             Loaded = true;
@@ -139,101 +139,6 @@ public sealed class YmapFile : GameFile, PackedFile
         EnsureOccludeModels(Meta);
 
         EnsureContainerLods(Meta);
-
-
-        #region data block test and old code
-
-        //foreach (var block in Meta.DataBlocks)
-        //{
-        //    switch (block.StructureNameHash)
-        //    {
-        //        case (MetaName)MetaTypeName.STRING:
-        //        case (MetaName)MetaTypeName.POINTER:
-        //        case (MetaName)MetaTypeName.HASH:
-        //        case (MetaName)MetaTypeName.UINT:
-        //        case (MetaName)MetaTypeName.VECTOR3: //distant lod lights uses this
-        //        case MetaName.CMapData:
-        //        case MetaName.CEntityDef:
-        //        case MetaName.CTimeCycleModifier: //these sections are handled already
-        //        case MetaName.CCarGen:
-        //        case MetaName.CLightAttrDef:
-        //        case MetaName.CMloInstanceDef:
-        //        case MetaName.CExtensionDefDoor:
-        //        case MetaName.CExtensionDefLightEffect:
-        //        case MetaName.CExtensionDefSpawnPointOverride:
-        //        case MetaName.rage__fwGrassInstanceListDef: //grass instance buffer
-        //        case MetaName.rage__fwGrassInstanceListDef__InstanceData: //grass instance buffer data
-        //            break;
-        //        case MetaName.PhVerletClothCustomBounds: //these sections still todo..
-        //        case MetaName.SectionUNKNOWN1:
-        //        case MetaName.SectionUNKNOWN5://occlusion vertex data container
-        //        case MetaName.SectionUNKNOWN7://occlusion related?
-        //            break;
-        //        case (MetaName)17: //vertex data - occlusion related - SectionUNKNOWN5
-        //            break;
-        //        case (MetaName)33: //what is this? maybe lodlights related
-        //            break;
-        //        default:
-        //            break;
-        //    }
-        //}
-
-
-
-        //MetaTypes.ParseMetaData(Meta);
-
-        //string shortname = resentry.Name.Substring(0, resentry.Name.LastIndexOf('.'));
-        //uint namehash = JenkHash.GenHash(shortname);
-
-
-
-
-
-        //CLightAttrDefs = MetaTypes.GetTypedDataArray<CLightAttrDef>(Meta, MetaName.CLightAttrDef);
-        //if (CLightAttrDefs != null)
-        //{ }
-
-
-        //var unk5s = MetaTypes.GetTypedDataArray<SectionUNKNOWN5>(Meta, MetaName.SectionUNKNOWN5);
-        //if (unk5s != null) //used in occlusion ymaps
-        //{
-        //    foreach (var unk5 in unk5s)
-        //    {
-        //        if ((unk5.verts.Ptr > 0) && (unk5.verts.Ptr <= (ulong)Meta.DataBlocks.Length))
-        //        {
-        //            var indicesoffset = unk5.numVertsInBytes;
-        //            var datablock = Meta.DataBlocks[((int)unk5.verts.Ptr) - 1];
-        //            if (datablock != null)
-        //            { }//vertex data... occlusion mesh?
-        //        }
-        //    }
-        //}
-
-        //var unk7s = MetaTypes.GetTypedDataArray<SectionUNKNOWN7>(Meta, MetaName.SectionUNKNOWN7);
-        //if (unk7s != null)
-        //{ } //used in occlusion ymaps
-
-        //var unk10s = MetaTypes.GetTypedDataArray<SectionUNKNOWN10>(Meta, MetaName.SectionUNKNOWN10);
-        //if (unk10s != null)
-        //{ } //entity pointer array.. 
-
-        //CDoors = MetaTypes.GetTypedDataArray<CExtensionDefDoor>(Meta, MetaName.CExtensionDefDoor);
-        //if (CDoors != null)
-        //{ } //needs work - doors can be different types? not enough bytes for one
-
-        //CExtLightEffects = MetaTypes.GetTypedDataArray<CExtensionDefLightEffect>(Meta, MetaName.CExtensionDefLightEffect);
-        //if (CExtLightEffects != null)
-        //{ }
-
-        //CSpawnOverrides = MetaTypes.GetTypedDataArray<CExtensionDefSpawnPointOverride>(Meta, MetaName.CExtensionDefSpawnPointOverride);
-        //if (CSpawnOverrides != null)
-        //{ }
-
-        #endregion
-
-//#if !DEBUG
-//            Meta = null; //this object is required for XML conversion! can't just let go of it here
-//#endif
     }
 
 
@@ -263,16 +168,18 @@ public sealed class YmapFile : GameFile, PackedFile
 
     //the entity type a CMapData.entities pointer points at, with the same checks as GetTypedPointerArray,
     //or 0 when GetTypedPointerArray would have skipped the pointer.
-    private static MetaName EntityPointerType(Meta meta, MetaPOINTER ptr)
+    private static MetaName EntityPointerType(Meta meta, MetaPointer ptr)
     {
         var blocks = meta.DataBlocks.Data;
         var blockind = ptr.BlockIndex;
-        if ((blocks == null) || (blockind < 0) || (blockind >= blocks.Count)) return 0;
+        if (blocks == null || blockind < 0 ||blockind >= blocks.Count)
+            return 0;
+        
         var block = blocks[blockind];
         if (block?.Data == null) return 0;
         var name = block.StructureNameHash;
-        int size = (name == MetaName.CMloInstanceDef) ? Marshal.SizeOf<CMloInstanceDef>() : Marshal.SizeOf<CEntityDef>();
-        if ((ptr.Offset < 0) || (ptr.Offset + size > block.Data.Length)) return 0;
+        int size = (name == MetaName.CMloInstanceDef) ? Unsafe.SizeOf<CMloInstanceDef>() : Unsafe.SizeOf<CEntityDef>();
+        if (ptr.Offset < 0 || ptr.Offset + size > block.Data.Length) return 0;
         return name;
     }
 
@@ -281,19 +188,13 @@ public sealed class YmapFile : GameFile, PackedFile
         var eptrs = MetaTypes.GetPointerArray(Meta, _CMapData.entities);
 
         CMloInstanceDefs = MetaTypes.GetTypedPointerArray<CMloInstanceDef>(Meta, MetaName.CMloInstanceDef, eptrs);
-        if (CMloInstanceDefs != null)
-        { }
 
         CEntityDefs = MetaTypes.GetTypedPointerArray<CEntityDef>(Meta, MetaName.CEntityDef, eptrs);
-        if (CEntityDefs != null)
-        { }
 
 
 
 
-        int instcount = 0;
-        if (CEntityDefs != null) instcount += CEntityDefs.Length;
-        if (CMloInstanceDefs != null) instcount += CMloInstanceDefs.Length;
+        int instcount = CEntityDefs.Length + CMloInstanceDefs.Length;
 
         if (instcount > 0)
         {
@@ -301,21 +202,20 @@ public sealed class YmapFile : GameFile, PackedFile
             //build the entity hierarchy.
             List<YmapEntityDef> roots = new List<YmapEntityDef>(instcount);
             List<YmapEntityDef> alldefs = new List<YmapEntityDef>(instcount);
-            List<YmapEntityDef> mlodefs = null;
+            List<YmapEntityDef> mlodefs = new List<YmapEntityDef>(CMloInstanceDefs.Length);
 
             //keep the file's order of CEntityDefs and CMloInstanceDefs: parentIndex values index into it,
             //and Save() writes AllEntities back in this order.
-            if (CMloInstanceDefs != null) mlodefs = new List<YmapEntityDef>();
             int ei = 0, mi = 0;
             foreach (var ptr in eptrs)
             {
                 var type = EntityPointerType(Meta, ptr);
-                if ((type == MetaName.CEntityDef) && (CEntityDefs != null) && (ei < CEntityDefs.Length))
+                if ((type == MetaName.CEntityDef) && (ei < CEntityDefs.Length))
                 {
                     YmapEntityDef d = new YmapEntityDef(this, alldefs.Count, ref CEntityDefs[ei++]);
                     alldefs.Add(d);
                 }
-                else if ((type == MetaName.CMloInstanceDef) && (CMloInstanceDefs != null) && (mi < CMloInstanceDefs.Length))
+                else if ((type == MetaName.CMloInstanceDef) && (mi < CMloInstanceDefs.Length))
                 {
                     YmapEntityDef d = new YmapEntityDef(this, alldefs.Count, ref CMloInstanceDefs[mi]);
                     MetaHash[] defentsets = MetaTypes.GetHashArray(Meta, CMloInstanceDefs[mi].defaultEntitySets);
@@ -368,10 +268,7 @@ public sealed class YmapFile : GameFile, PackedFile
 
             AllEntities = alldefs.ToArray();
             RootEntities = roots.ToArray();
-            if (mlodefs != null)
-            {
-                MloEntities = mlodefs.ToArray();
-            }
+            MloEntities = mlodefs.ToArray();
 
 
             foreach (var ent in AllEntities)
@@ -524,8 +421,8 @@ public sealed class YmapFile : GameFile, PackedFile
         //recreates the CEntityDefs and CMloInstanceDefs arrays from AllEntities.
         //TODO: save entity extensions!!?
 
-        CEntityDefs = null;
-        CMloInstanceDefs = null;
+        CEntityDefs = [];
+        CMloInstanceDefs = [];
         if (AllEntities == null)
         {
             return;
@@ -548,14 +445,8 @@ public sealed class YmapFile : GameFile, PackedFile
             }
         }
 
-        if (centdefs.Count > 0)
-        {
-            CEntityDefs = centdefs.ToArray();
-        }
-        if (cmlodefs.Count > 0)
-        {
-            CMloInstanceDefs = cmlodefs.ToArray();
-        }
+        CEntityDefs = centdefs.ToArray();
+        CMloInstanceDefs = cmlodefs.ToArray();
     }
     public void BuildCCarGens()
     {
@@ -668,7 +559,7 @@ public sealed class YmapFile : GameFile, PackedFile
                 ent._CEntityDef.extensions = mb.AddWrapperArrayPtr(ent.Extensions);
             }
 
-            MetaPOINTER[] ptrs = new MetaPOINTER[AllEntities.Length];
+            MetaPointer[] ptrs = new MetaPointer[AllEntities.Length];
             for (int i = 0; i < AllEntities.Length; i++)
             {
                 var ent = AllEntities[i];
@@ -1413,7 +1304,7 @@ public sealed class YmapFile : GameFile, PackedFile
             }
         }
 
-        if ((CMloInstanceDefs != null) && (CMloInstanceDefs.Length > 0))
+        if (CMloInstanceDefs.Length > 0)
         {
             contentFlags = SetBit(contentFlags, 3); //8  //(interior instance) //is this still necessary?
         }
@@ -2236,14 +2127,14 @@ public sealed class YmapEntityDef
         Bounds? b = null;
         if (dd != null)
         {
-            lightAttrs = dd.LightAttributes?.data_items;
+            lightAttrs = dd.LightAttributes?.DataItems;
             b = dd.Bound;
         }
         else if (fd != null)
         {
             var frag = fd.OwnerFragment;
             skel = skel ?? frag?.Drawable?.Skeleton;
-            lightAttrs = frag?.LightAttributes?.data_items;
+            lightAttrs = frag?.LightAttributes?.DataItems;
             b = frag?.PhysicsLODGroup?.PhysicsLOD1?.Bound;
         }
         if (lightAttrs == null) return;
@@ -2643,12 +2534,10 @@ public sealed class YmapGrassInstanceBatch
         var m = GetNewGrassBounds(points, batchAABB);
 
         // Get the center and size
-        var mm = new Vector3
-        {
-            X = Math.Abs(m.Minimum.X - m.Maximum.X),
-            Y = Math.Abs(m.Minimum.Y - m.Maximum.Y),
-            Z = Math.Abs(m.Minimum.Z - m.Maximum.Z)
-        };
+        var mm = new Vector3(
+            Math.Abs(m.Minimum.X - m.Maximum.X),
+            Math.Abs(m.Minimum.Y - m.Maximum.Y),
+            Math.Abs(m.Minimum.Z - m.Maximum.Z));
 
         // x is the greatest axis...
         if (mm.X > mm.Y && mm.X > mm.Z)
@@ -2866,37 +2755,36 @@ public sealed class YmapPropInstanceBatch
 public sealed class YmapDistantLODLights
 {
     public CDistantLODLight CDistantLODLight { get; set; }
-    public uint[] colours { get; set; }
-    public MetaVECTOR3[] positions { get; set; }
+    public uint[]? colours { get; set; }
+    public MetaVECTOR3[]? positions { get; set; }
 
     public Vector3 BBMin { get; set; }
     public Vector3 BBMax { get; set; }
-    public YmapFile Ymap { get; set; }
+    public YmapFile? Ymap { get; set; }
 
     public void CalcBB()
     {
-        if (positions != null)
+        if (positions is null)
+            return;
+        
+        Vector3 min = new Vector3(float.MaxValue);
+        Vector3 max = new Vector3(float.MinValue);
+        foreach (ref var p in positions.AsSpan())
         {
-            Vector3 min = new Vector3(float.MaxValue);
-            Vector3 max = new Vector3(float.MinValue);
-            for (int i = 0; i < positions.Length; i++)
-            {
-                var p = positions[i];
-                Vector3 pv = p.ToVector3();
-                min = Vector3.Min(min, pv);
-                max = Vector3.Max(max, pv);
-            }
-            BBMin = min;
-            BBMax = max;
+            Vector3 pv = p.ToVector3();
+            min = Vector3.Min(min, pv);
+            max = Vector3.Max(max, pv);
         }
-
+        BBMin = min;
+        BBMax = max;
     }
 
 
     public void RebuildFromLodLights(YmapLODLight[] lodlights)
     {
         var n = lodlights?.Length ?? 0;
-        if (n == 0) return;
+        if (n == 0)
+            return;
 
         colours = new uint[n];
         positions = new MetaVECTOR3[n];
@@ -2916,13 +2804,12 @@ public sealed class YmapDistantLODLights
         cdll.numStreetLights = (ushort)nstreetlights;
 
         CalcBB();
-
     }
 
 
     public override string ToString()
     {
-        if (Ymap != null)
+        if (Ymap is not null)
         {
             return Ymap.ToString();
         }

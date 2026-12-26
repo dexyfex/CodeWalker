@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -77,7 +77,7 @@ public class YtypFile : GameFile, PackedFile
                 }
             }
 
-            MetaPOINTER[] ptrs = new MetaPOINTER[AllArchetypes.Length];
+            MetaPointer[] ptrs = new MetaPointer[AllArchetypes.Length];
             for (int i = 0; i < AllArchetypes.Length; i++)
             {
                 var arch = AllArchetypes[i];
@@ -245,7 +245,7 @@ public class YtypFile : GameFile, PackedFile
             {
                 ref readonly var ptr = ref ptrs[i];
                 var offset = ptr.Offset;
-                var block = Meta.GetBlock(ptr.BlockID);
+                var block = Meta.GetBlock(ptr.BlockId);
                 if (block is null)
                 {
                     continue;

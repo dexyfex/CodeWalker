@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -2696,7 +2696,7 @@ public sealed class AwcStreamFormat
                     break;
             }
 
-            return Name.ToString() + ": " + valstr + ", " + SampleOffset.ToString() + ", " + Unused.ToString();
+            return $"{Name}: {valstr}, {SampleOffset}, {Unused}";
         }
 
     }

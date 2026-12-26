@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.World;
 using CodeWalker.Mathematics;
@@ -356,7 +356,9 @@ public class Renderer
         _renderableCache.UnloadAll();
     }
 
-    public EventWaitHandle[] waitHandles => _renderableCache.waitHandles;
+    /// <summary>Set when GPU uploads are queued: the content thread can wait on it while <see cref="ContentThreadProc"/> has nothing to do.</summary>
+    public WaitHandle ContentWaitHandle => _renderableCache.WorkAvailable;
+    public void WakeContentThread() => _renderableCache.WorkAvailable.Set();
     public bool ContentThreadProc()
     {
         bool rcItemsPending = _renderableCache.ContentThreadProc();
@@ -2712,14 +2714,14 @@ public class Renderer
 
 
 
-    public bool RenderFragment(BaseArchetype arch, YmapEntityDef ent, FragType f, uint txdhash = 0, ClipMapEntry animClip = null)
+    public bool RenderFragment(BaseArchetype arch, YmapEntityDef ent, FragType f, uint txdhash = 0, ClipMapEntry animClip = null, TextureDictionary txdExtra = null)
     {
 
-        RenderDrawable(f.Drawable, arch, ent, txdhash, null, null, animClip);
+        RenderDrawable(f.Drawable, arch, ent, txdhash, txdExtra, null, animClip);
 
         if (f.DrawableCloth != null) //cloth
         {
-            RenderDrawable(f.DrawableCloth, arch, ent, txdhash, null, null, animClip);
+            RenderDrawable(f.DrawableCloth, arch, ent, txdhash, txdExtra, null, animClip);
         }
 
         //vehicle wheels...
@@ -2765,7 +2767,7 @@ public class Renderer
                                 break;
                             default:
 
-                                RenderDrawable(pch.Drawable1, arch, ent, txdhash, null, null, animClip);
+                                RenderDrawable(pch.Drawable1, arch, ent, txdhash, txdExtra, null, animClip);
 
                                 break;
                         }
@@ -2775,7 +2777,7 @@ public class Renderer
                     { }
                     if ((pch.Drawable2 != null) && (pch.Drawable2.AllModels.Length != 0))
                     {
-                        RenderDrawable(pch.Drawable2, arch, ent, txdhash, null, null, animClip);
+                        RenderDrawable(pch.Drawable2, arch, ent, txdhash, txdExtra, null, animClip);
                     }
                     else
                     { }
@@ -2842,7 +2844,7 @@ public class Renderer
                                     //dwbl.VertexDecls = dwblcopy.VertexDecls;
                                 }
 
-                                RenderDrawable(dwbl, arch, ent, txdhash /*, null, null, animClip*/);
+                                RenderDrawable(dwbl, arch, ent, txdhash, txdExtra /*, null, animClip*/);
 
                             }
                             else
@@ -2865,7 +2867,7 @@ public class Renderer
             {
                 for (int i = 0; i < darr.Length; i++)
                 {
-                    RenderDrawable(darr[i], arch, ent, txdhash, null, null, animClip);
+                    RenderDrawable(darr[i], arch, ent, txdhash, txdExtra, null, animClip);
                 }
             }
         }
@@ -3226,10 +3228,10 @@ public class Renderer
             //reinit lights when added/removed from editor
             var dd = rndbl.Key as Drawable;
             var fd = rndbl.Key as FragDrawable;
-            var lights = dd?.LightAttributes?.data_items;
+            var lights = dd?.LightAttributes?.DataItems;
             if ((lights == null) && (fd != null) && (fd?.OwnerFragment?.Drawable == fd))
             {
-                lights = fd.OwnerFragment.LightAttributes?.data_items;
+                lights = fd.OwnerFragment.LightAttributes?.DataItems;
             }
             if ((lights != null) && (lights.Length != rndbl.Lights.Length))
             {

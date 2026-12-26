@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -11,7 +11,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
-using csFastFloat;
 using CodeWalker.Mathematics;
 using System.Numerics;
 using Color = CodeWalker.Mathematics.Color;
@@ -80,60 +79,56 @@ public static class TextUtil
         // Returns the human-readable file size for an arbitrary, 64-bit file size 
         // The default format is "0.### XB", e.g. "4.2 KB" or "1.434 GB"
         // Get absolute value
-        long absolute_i = (i < 0 ? -i : i);
+        long absoluteI = (i < 0 ? -i : i);
         // Determine the suffix and readable value
         string suffix;
         double readable;
-        if (absolute_i >= 0x1000000000000000) // Exabyte
+        switch (absoluteI)
         {
-            suffix = "EB";
-            readable = (i >> 50);
+            // Exabyte
+            case >= 0x1000000000000000:
+                suffix = "EB";
+                readable = (i >> 50);
+                break;
+            // Petabyte
+            case >= 0x4000000000000:
+                suffix = "PB";
+                readable = (i >> 40);
+                break;
+            // Terabyte
+            case >= 0x10000000000:
+                suffix = "TB";
+                readable = (i >> 30);
+                break;
+            // Gigabyte
+            case >= 0x40000000:
+                suffix = "GB";
+                readable = (i >> 20);
+                break;
+            // Megabyte
+            case >= 0x100000:
+                suffix = "MB";
+                readable = (i >> 10);
+                break;
+            // Kilobyte
+            case >= 0x400:
+                suffix = "KB";
+                readable = i;
+                break;
+            default:
+                return i.ToString("0 bytes"); // Byte
         }
-        else if (absolute_i >= 0x4000000000000) // Petabyte
-        {
-            suffix = "PB";
-            readable = (i >> 40);
-        }
-        else if (absolute_i >= 0x10000000000) // Terabyte
-        {
-            suffix = "TB";
-            readable = (i >> 30);
-        }
-        else if (absolute_i >= 0x40000000) // Gigabyte
-        {
-            suffix = "GB";
-            readable = (i >> 20);
-        }
-        else if (absolute_i >= 0x100000) // Megabyte
-        {
-            suffix = "MB";
-            readable = (i >> 10);
-        }
-        else if (absolute_i >= 0x400) // Kilobyte
-        {
-            suffix = "KB";
-            readable = i;
-        }
-        else
-        {
-            return i.ToString("0 bytes"); // Byte
-        }
+        
         // Divide by 1024 to get fractional value
-        readable = (readable / 1024);
+        readable = readable / 1024;
 
-        string fmt = "0.### ";
-        if (readable > 1000)
+        string fmt = readable switch
         {
-            fmt = "0";
-        }
-        else if (readable > 100)
-        {
-            fmt = "0.#";
-        }
-        else if (readable > 10)
-        {
-            fmt = "0.##";
-        }
+            > 1000 => "0",
+            > 100 => "0.#",
+            > 10 => "0.##",
+            _ => "0.### "
+        };
 
         // Return formatted number with suffix
         return readable.ToString(fmt, CultureInfo.InvariantCulture) + suffix;
@@ -147,7 +142,8 @@ public static class TextUtil
         {
             return string.Empty;
         } //file not found..
-        if ((bytes.Length > 3) && (bytes[0] == 0xEF) && (bytes[1] == 0xBB) && (bytes[2] == 0xBF))
+
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
         {
             bytes = bytes[3..];
         }
@@ -168,7 +164,6 @@ public static class TextUtil
     {
         return new StreamReader(ms, Encoding.UTF8, true);
     }
-
 }
 
 
@@ -178,7 +173,12 @@ public static class FloatUtil
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryParse(ReadOnlySpan<char> s, out float f)
     {
-        return FastFloatParser.TryParseFloat(s, out f, NumberStyles.Any);
+        if (float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out f))
+        {
+            return true;
+        }
+        Debug.WriteLine($"FloatUtil.TryParse failed to parse \"{s}\"");
+        return false;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -295,25 +295,25 @@ public static class FloatUtil
         }
         return p;
     }
-    public static Vector4 ParseVector4String(string s)
+    public static Vector4 ParseVector4String(ReadOnlySpan<char> s)
     {
         Vector4 p = new Vector4(0.0f);
-        string[] ss = s.Split(',');
-        if (ss.Length > 0)
+        var ss = s.Split(',');
+        if (ss.MoveNext())
         {
-            _ = TryParse(ss[0].Trim(), out p.X);
+            _ = TryParse(s[ss.Current].Trim(), out p.X);
         }
-        if (ss.Length > 1)
+        if (ss.MoveNext())
         {
-            _ = TryParse(ss[1].Trim(), out p.Y);
+            _ = TryParse(s[ss.Current].Trim(), out p.Y);
         }
-        if (ss.Length > 2)
+        if (ss.MoveNext())
         {
-            _ = TryParse(ss[2].Trim(), out p.Z);
+            _ = TryParse(s[ss.Current].Trim(), out p.Z);
         }
-        if (ss.Length > 3)
+        if (ss.MoveNext())
         {
-            _ = TryParse(ss[3].Trim(), out p.W);
+            _ = TryParse(s[ss.Current].Trim(), out p.W);
         }
         return p;
     }
@@ -338,15 +338,15 @@ public static class BitUtil
 {
     public static bool IsBitSet(uint value, int bit)
     {
-        return (((value >> bit) & 1) > 0);
+        return ((value >> bit) & 1) > 0;
     }
     public static uint SetBit(uint value, int bit)
     {
-        return (value | (1u << bit));
+        return value | (1u << bit);
     }
     public static uint ClearBit(uint value, int bit)
     {
-        return (value & (~(1u << bit)));
+        return value & ~(1u << bit);
     }
     public static uint UpdateBit(uint value, int bit, bool flag)
     {

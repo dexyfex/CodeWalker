@@ -60,7 +60,7 @@ internal static class ReferenceConversions
     {
         uint count = array.Count1;
         if (count == 0) return null;
-        MetaPOINTER[] ptrs = GetPointerArray(meta, array);
+        MetaPointer[] ptrs = GetPointerArray(meta, array);
         if (ptrs == null) return null;
         if (ptrs.Length < count)
         { return null; }
@@ -70,7 +70,7 @@ internal static class ReferenceConversions
         {
             var ptr = ptrs[i];
             var offset = ptr.Offset;
-            var block = meta.GetBlock(ptr.BlockID);
+            var block = meta.GetBlock(ptr.BlockId);
             if (block is null)
             {
                 continue;
@@ -138,14 +138,14 @@ internal static class ReferenceConversions
         return null;
     }
 
-    public static MetaPOINTER[] GetPointerArray(Meta meta, Array_StructurePointer array)
+    public static MetaPointer[] GetPointerArray(Meta meta, Array_StructurePointer array)
     {
         uint count = array.Count1;
         if (count == 0)
             return null;
 
-        MetaPOINTER[] ptrs = new MetaPOINTER[count];
-        int ptrsize = Marshal.SizeOf<MetaPOINTER>();
+        MetaPointer[] ptrs = new MetaPointer[count];
+        int ptrsize = Marshal.SizeOf<MetaPointer>();
         int ptroffset = (int)array.PointerDataOffset;
         var ptrblock = meta.GetBlock((int)array.PointerDataId);
         if (ptrblock?.Data is null || ptrblock.StructureNameHash != (MetaName)MetaTypeName.POINTER)
@@ -160,7 +160,7 @@ internal static class ReferenceConversions
             {
                 break;
             }
-            ptrs[i] = ConvertData<MetaPOINTER>(ptrblock.Data, offset);
+            ptrs[i] = ConvertData<MetaPointer>(ptrblock.Data, offset);
         }
 
         return ptrs;
@@ -218,7 +218,7 @@ internal static class ReferenceConversions
         return data;
     }
 
-    public static T[] GetTypedPointerArray<T>(Meta meta, MetaName name, MetaPOINTER[] arr) where T : struct
+    public static T[] GetTypedPointerArray<T>(Meta meta, MetaName name, MetaPointer[] arr) where T : struct
     {
         if (arr == null) return null;
         var datablocks = meta.DataBlocks.Data;
@@ -339,7 +339,7 @@ internal static class ReferenceConversions
         return Encoding.ASCII.GetString(block.Data, offset, length);
     }
 
-    public static int GetDataOffset(MetaDataBlock block, MetaPOINTER ptr)
+    public static int GetDataOffset(MetaDataBlock block, MetaPointer ptr)
     {
         if (block == null) return -1;
         var offset = ptr.Offset;
@@ -347,9 +347,9 @@ internal static class ReferenceConversions
         { return -1; }
         return offset;
     }
-    public static T GetData<T>(Meta meta, MetaPOINTER ptr) where T : struct
+    public static T GetData<T>(Meta meta, MetaPointer ptr) where T : struct
     {
-        var block = meta.GetBlock(ptr.BlockID);
+        var block = meta.GetBlock(ptr.BlockId);
         var offset = GetDataOffset(block, ptr);
         if (offset < 0) return new T();
         return ConvertData<T>(block.Data, offset);

@@ -9,8 +9,8 @@ namespace CodeWalker.GameFiles;
 
 public sealed class JPsoFile : PackedFile
 {
-    public RpfFileEntry FileEntry { get; set; }
-    public PsoFile Pso { get; set; }
+    public RpfFileEntry? FileEntry { get; set; }
+    public PsoFile? Pso { get; set; }
 
 
     public void Load(byte[] data, RpfFileEntry entry)
@@ -19,7 +19,7 @@ public sealed class JPsoFile : PackedFile
 
         FileEntry = entry;
 
-        MemoryStream ms = new MemoryStream(data);
+        using var ms = new MemoryStream(data);
 
         if (PsoFile.IsPSO(ms))
         {
@@ -28,20 +28,8 @@ public sealed class JPsoFile : PackedFile
 
             //PsoTypes.EnsurePsoTypes(Pso);
 
-            var root = PsoTypes.GetRootEntry(Pso);
-            if (root != null)
-            {
-            }
+            //var root = PsoTypes.GetRootEntry(Pso);
             return;
         }
-        else
-        {
-
-        }
-
-
-
-
     }
-
 }

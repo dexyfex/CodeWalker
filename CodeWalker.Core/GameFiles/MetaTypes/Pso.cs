@@ -115,6 +115,7 @@ This is a table i made a while ago for the pso types btw
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -349,7 +350,8 @@ public static class PsoDataTypes
 }
 
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoDataSection
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class PsoDataSection
 {
     public uint Ident { get; set; } = 0x5053494E;
     public int Length { get; private set; }
@@ -376,7 +378,7 @@ public static class PsoDataTypes
 
     public override string ToString()
     {
-        return Ident.ToString() + ": " + Length.ToString();
+        return $"{Ident}: {Length}";
     }
 }
 
@@ -434,7 +436,7 @@ public static class PsoDataTypes
 
     public override string ToString()
     {
-        return Ident.ToString() + ": " + EntriesCount.ToString();
+        return $"{Ident}: {EntriesCount}";
     }
 }
 
@@ -463,7 +465,7 @@ public static class PsoDataTypes
 
     public override string ToString()
     {
-        return NameHash.ToString() + ": " + Offset.ToString() + ": " + Length.ToString();
+        return $"{NameHash}: {Offset}: {Length}";
     }
 }
 
@@ -486,9 +488,7 @@ public static class PsoDataTypes
         EntriesIdx = new PsoElementIndexInfo[Count];
         for (int i = 0; i < Count; i++)
         {
-            var entry = new PsoElementIndexInfo();
-            entry.Read(reader);
-            EntriesIdx[i] = entry;
+            EntriesIdx[i] = new PsoElementIndexInfo(reader);
         }
 
         Entries = new PsoElementInfo[Count];
@@ -500,17 +500,17 @@ public static class PsoDataTypes
             reader.Position = EntriesIdx[i].Offset;
             if (type == 0)
             {
-                var entry = new PsoStructureInfo();
-                entry.Read(reader);
-                entry.IndexInfo = EntriesIdx[i];
-                Entries[i] = entry;
+                Entries[i] = new PsoStructureInfo(reader)
+                {
+                    IndexInfo = EntriesIdx[i]
+                };
             }
             else if (type == 1)
             {
-                var entry = new PsoEnumInfo();
-                entry.Read(reader);
-                entry.IndexInfo = EntriesIdx[i];
-                Entries[i] = entry;
+                Entries[i] = new PsoEnumInfo(reader)
+                {
+                    IndexInfo = EntriesIdx[i]
+                };
             }
             else
                 throw new Exception("unknown type!");
@@ -565,15 +565,23 @@ public static class PsoDataTypes
 
     public override string ToString()
     {
-        return Ident.ToString() + ": " + Count.ToString();
+        return $"{Ident}: {Count}";
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoElementIndexInfo
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class PsoElementIndexInfo
 {
     public MetaName NameHash { get; set; }
     public int Offset { get; set; }
 
+    public PsoElementIndexInfo() { }
+
+    public PsoElementIndexInfo(DataReader reader)
+    {
+        Read(reader);
+    }
+    
     public void Read(DataReader reader)
     {
         NameHash = (MetaName)reader.ReadUInt32();
@@ -588,11 +596,12 @@ public static class PsoDataTypes
 
     public override string ToString()
     {
-        return NameHash.ToString() + ": " + Offset.ToString();
+        return $"{NameHash}: {Offset}";
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public abstract class PsoElementInfo
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public abstract class PsoElementInfo
 {
     public PsoElementIndexInfo IndexInfo { get; set; }
 
@@ -601,7 +610,8 @@ public static class PsoDataTypes
     public abstract void Write(DataWriter writer);
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoStructureInfo : PsoElementInfo
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class PsoStructureInfo : PsoElementInfo
 {
     public byte Type { get; set; } = 0;
     public short EntriesCount { get; private set; }
@@ -609,15 +619,19 @@ public static class PsoDataTypes
     public int StructureLength { get; set; }
     public uint Unk_Ch { get; set; } = 0x00000000;
     public PsoStructureEntryInfo[] Entries { get; set; }
-
-
-    public PsoStructureInfo()
-    { }
+    
+    public PsoStructureInfo(DataReader reader)
+    {
+        Read(reader);
+    }
+    
     public PsoStructureInfo(MetaName nameHash, byte type, byte unk, int length, params PsoStructureEntryInfo[] entries)
     {
-        IndexInfo = new PsoElementIndexInfo();
-        IndexInfo.NameHash = nameHash;
-        IndexInfo.Offset = 0; //todo: fix?
+        IndexInfo = new PsoElementIndexInfo
+        {
+            NameHash = nameHash,
+            Offset = 0 //todo: fix?
+        };
 
         Type = type;
         EntriesCount = (short)(entries?.Length ?? 0);
@@ -627,6 +641,7 @@ public static class PsoDataTypes
         Entries = entries;
     }
 
+    [MemberNotNull(nameof(Entries))]
     public override void Read(DataReader reader)
     {
         uint x = reader.ReadUInt32();
@@ -636,15 +651,10 @@ public static class PsoDataTypes
         StructureLength = reader.ReadInt32();
         Unk_Ch = reader.ReadUInt32();
 
-        if (Unk_Ch != 0)
-        { }
-
         Entries = new PsoStructureEntryInfo[EntriesCount];
         for (int i = 0; i < EntriesCount; i++)
         {
-            var entry = new PsoStructureEntryInfo();
-            entry.Read(reader);
-            Entries[i] = entry;
+            Entries[i] = new PsoStructureEntryInfo(reader);
         }
     }
 
@@ -666,12 +676,12 @@ public static class PsoDataTypes
 
     public override string ToString()
     {
-        return IndexInfo.ToString() + " - " + Type.ToString() + ": " + EntriesCount.ToString();
+        return $"{IndexInfo} - {Type}: {EntriesCount}";
     }
 
     public PsoStructureEntryInfo FindEntry(MetaName name)
     {
-        if (Entries != null)
+        if (Entries is not null)
         {
             foreach (var entry in Entries)
             {
@@ -682,7 +692,7 @@ public static class PsoDataTypes
     }
     public PsoStructureEntryInfo GetEntry(int id)
     {
-        if ((Entries != null) && (id >= 0) && (id < Entries.Length))
+        if ((Entries is not null) && (id >= 0) && (id < Entries.Length))
         {
             return Entries[id];
         }
@@ -726,7 +736,8 @@ public static class PsoDataTypes
 
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoStructureEntryInfo
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class PsoStructureEntryInfo
 {
     public MetaName EntryNameHash { get; set; }
     public PsoDataType Type { get; set; }
@@ -735,8 +746,13 @@ public static class PsoDataTypes
     public uint ReferenceKey { get; set; } // when array -> entry index with type
 
 
-    public PsoStructureEntryInfo()
-    { }
+    public PsoStructureEntryInfo() { }
+
+    public PsoStructureEntryInfo(DataReader reader)
+    {
+        Read(reader);
+    }
+    
     public PsoStructureEntryInfo(MetaName nameHash, PsoDataType type, ushort offset, byte unk, MetaName refKey)
     {
         EntryNameHash = nameHash;
@@ -745,7 +761,7 @@ public static class PsoDataTypes
         DataOffset = offset;
         ReferenceKey = (uint)refKey;
     }
-
+    
     public void Read(DataReader reader)
     {
         EntryNameHash = (MetaName)reader.ReadUInt32();
@@ -768,26 +784,35 @@ public static class PsoDataTypes
     {
         if(ReferenceKey!=0)
         {
-            return EntryNameHash.ToString() + ": " + Type.ToString() + ": " + DataOffset.ToString() + ": " + ((MetaName)ReferenceKey).ToString();
+            return $"{EntryNameHash}: {Type}: {DataOffset}: {((MetaName)ReferenceKey)}";
         }
-        return EntryNameHash.ToString() + ": " + Type.ToString() + ": " + DataOffset.ToString();
+        return $"{EntryNameHash}: {Type}: {DataOffset}";
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoEnumInfo : PsoElementInfo
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class PsoEnumInfo : PsoElementInfo
 {
     public byte Type { get; private set; } = 1;
     public int EntriesCount { get; private set; }
-    public PsoEnumEntryInfo[] Entries { get; set; }
+    public PsoEnumEntryInfo[]? Entries { get; set; }
 
 
     public PsoEnumInfo()
     { }
+
+    public PsoEnumInfo(DataReader reader)
+    {
+        Read(reader);
+    }
+    
     public PsoEnumInfo(MetaName nameHash, byte type, params PsoEnumEntryInfo[] entries)
     {
-        IndexInfo = new PsoElementIndexInfo();
-        IndexInfo.NameHash = nameHash;
-        IndexInfo.Offset = 0; //todo: fix?
+        IndexInfo = new PsoElementIndexInfo
+        {
+            NameHash = nameHash,
+            Offset = 0 //todo: fix?
+        };
 
         EntriesCount = entries?.Length ?? 0;
         Entries = entries;
@@ -825,7 +850,16 @@ public static class PsoDataTypes
 
     public PsoEnumEntryInfo FindEntry(int val)
     {
-        if (Entries == null) return null;
+        if (Entries == null)
+            return null;
+
+        foreach (var entry in Entries)
+        {
+            if (entry.EntryKey == val)
+            {
+                return entry;
+            }
+        }
         for (int i = 0; i < Entries.Length; i++)
         {
             var entry = Entries[i];
@@ -839,7 +873,9 @@ public static class PsoDataTypes
 
     public PsoEnumEntryInfo FindEntryByName(MetaName name)
     {
-        if (Entries == null) return null;
+        if (Entries == null)
+            return null;
+        
         for (int i = 0; i < Entries.Length; i++)
         {
             var entry = Entries[i];
@@ -855,11 +891,12 @@ public static class PsoDataTypes
 
     public override string ToString()
     {
-        return IndexInfo.ToString() + " - " + Type.ToString() + ": " + EntriesCount.ToString();
+        return $"{IndexInfo} - {Type}: {EntriesCount}";
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoEnumEntryInfo
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class PsoEnumEntryInfo
 {
     public MetaName EntryNameHash { get; set; }
     public int EntryKey { get; set; }
@@ -867,6 +904,12 @@ public static class PsoDataTypes
 
     public PsoEnumEntryInfo()
     { }
+
+    public PsoEnumEntryInfo(DataReader reader)
+    {
+        Read(reader);
+    }
+    
     public PsoEnumEntryInfo(MetaName nameHash, int key)
     {
         EntryNameHash = nameHash;
@@ -887,12 +930,13 @@ public static class PsoDataTypes
 
     public override string ToString()
     {
-        return EntryNameHash.ToString() + ": " + EntryKey.ToString();
+        return $"{EntryNameHash}: {EntryKey}";
     }
 }
 
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class PsoSTRFSection
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class PsoSTRFSection
 {
     public int Ident { get; private set; } = 0x53545246;
     public int Length { get; set; }

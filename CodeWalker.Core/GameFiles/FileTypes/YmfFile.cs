@@ -12,9 +12,9 @@ public sealed class YmfFile : PackedFile
 {
     public RpfFileEntry FileEntry { get; set; }
 
-    public Meta Meta { get; set; }
-    public PsoFile Pso { get; set; }
-    public RbfFile Rbf { get; set; }
+    public Meta? Meta { get; set; }
+    public PsoFile? Pso { get; set; }
+    public RbfFile? Rbf { get; set; }
 
     public YmfMapDataGroup[] MapDataGroups { get; set; }
     public CImapDependency[] imapDependencies { get; set; }

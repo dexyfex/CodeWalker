@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
@@ -16,6 +16,7 @@ using CodeWalker.Rendering;
 using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.Tools;
+using CodeWalker.Utils;
 using System.ComponentModel;
 
 namespace CodeWalker
@@ -224,7 +225,8 @@ namespace CodeWalker
 
             using (StartupTrace.Phase("WorldForm.InitializeComponent")) InitializeComponent();
 
-            using (StartupTrace.Phase("GameFileCacheFactory.Create")) gameFileCache = GameFileCacheFactory.Create(UpdateStatus, LogError);
+            using (StartupTrace.Phase("GameFileCacheFactory.Create")) gameFileCache = GameFileCacheFactory.Create(UpdateStatus);
+            LogConsole.AppendErrorsTo(ConsoleTextBox);
             using (StartupTrace.Phase("new Renderer")) renderer = new Renderer(this, gameFileCache);
             camera = renderer.camera;
             timecycle = renderer.timecycle;
@@ -369,7 +371,7 @@ namespace CodeWalker
                 using var iconTexPhase = StartupTrace.Phase("Load map icon textures");
                 foreach (MapIcon icon in Icons)
                 {
-                    icon.LoadTexture(device, LogError);
+                    icon.LoadTexture(device, text => Trace.TraceError(text));
                 }
             }
 
@@ -4226,7 +4228,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading timecycles...");
-                using (StartupTrace.Phase("timecycle.Init")) timecycle.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("timecycle.Init")) timecycle.Init(gameFileCache);
                 timecycle.SetTime(renderer.timeofday);
 #if !DEBUG
             }
@@ -4249,7 +4251,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading weather...");
-                using (StartupTrace.Phase("weather.Init")) weather.Init(gameFileCache, UpdateStatus, timecycle);
+                using (StartupTrace.Phase("weather.Init")) weather.Init(gameFileCache, timecycle);
                 UpdateWeatherTypesComboBox(weather);
 #if !DEBUG
             }
@@ -4261,7 +4263,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading clouds...");
-                using (StartupTrace.Phase("clouds.Init")) clouds.Init(gameFileCache, UpdateStatus, weather);
+                using (StartupTrace.Phase("clouds.Init")) clouds.Init(gameFileCache, weather);
                 UpdateCloudTypesComboBox(clouds);
 #if !DEBUG
             }
@@ -4273,7 +4275,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading water...");
-                using (StartupTrace.Phase("water.Init")) water.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("water.Init")) water.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4284,7 +4286,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading trains...");
-                using (StartupTrace.Phase("trains.Init")) trains.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("trains.Init")) trains.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4295,7 +4297,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading scenarios...");
-                using (StartupTrace.Phase("scenarios.Init")) scenarios.Init(gameFileCache, UpdateStatus, timecycle);
+                using (StartupTrace.Phase("scenarios.Init")) scenarios.Init(gameFileCache, timecycle);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4306,7 +4308,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading popzones...");
-                using (StartupTrace.Phase("popzones.Init")) popzones.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("popzones.Init")) popzones.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4317,7 +4319,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading heightmaps...");
-                using (StartupTrace.Phase("heightmaps.Init")) heightmaps.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("heightmaps.Init")) heightmaps.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4328,7 +4330,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading watermaps...");
-                using (StartupTrace.Phase("watermaps.Init")) watermaps.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("watermaps.Init")) watermaps.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4339,7 +4341,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading audio zones...");
-                using (StartupTrace.Phase("audiozones.Init")) audiozones.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("audiozones.Init")) audiozones.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4350,7 +4352,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading world...");
-                using (StartupTrace.Phase("space.Init")) space.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("space.Init")) space.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4478,7 +4480,7 @@ namespace CodeWalker
                         bool rcItemsPending = renderer.ContentThreadProc();
                         if (!rcItemsPending)
                         {
-                            EventWaitHandle.WaitAny(renderer.waitHandles, 50);
+                            renderer.ContentWaitHandle.WaitOne(50);
                         }
 #if !DEBUG
                     }
@@ -4678,25 +4680,6 @@ namespace CodeWalker
             }
         }
 
-        private void LogError(string text)
-        {
-            Trace.TraceError(text); // for the console this only queues the line; its logging thread does the rest
-            try
-            {
-                if (InvokeRequired)
-                {
-                    BeginInvoke(new Action(() => ConsoleTextBox.AppendText(text + "\r\n")));
-                }
-                else
-                {
-                    ConsoleTextBox.AppendText(text + "\r\n");
-                }
-            }
-            catch(Exception ex)
-            {
-                Trace.TraceError(ex.ToString());
-            }
-        }
 
 
 

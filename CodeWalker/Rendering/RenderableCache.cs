@@ -1,512 +1,472 @@
-﻿using Vortice.Direct3D11;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using CodeWalker.World;
+using System.Buffers;
 using System.Collections.Concurrent;
-using CodeWalker.GameFiles;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Threading;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
+using CodeWalker.World;
+using Vortice.Direct3D11;
 
-namespace CodeWalker.Rendering
+namespace CodeWalker.Rendering;
+
+/// <summary>
+/// Keeps the GPU resources made from game data.
+/// <para>
+/// The render thread asks for items with the Get methods. An item that is not on the GPU yet is queued, and the content thread
+/// uploads it (<see cref="ContentThreadProc"/>). Items that go unused for longer than the cache time, or that have to make room
+/// when a cache is full, are freed on the render thread at the end of a frame (<see cref="RenderThreadSync"/>), so nothing is
+/// freed while a frame may still draw it.
+/// </para>
+/// </summary>
+public sealed class RenderableCache
 {
-    public class RenderableCache
+    private const int MaxItemsPerLoop = 1; //per cache per ContentThreadProc call, so every type keeps flowing
+    private const long MB = 1024 * 1024;
+
+    private readonly RenderableCacheLookup<DrawableBase, Renderable> _renderables;
+    private readonly RenderableCacheLookup<Texture, RenderableTexture> _textures;
+    private readonly RenderableCacheLookup<Bounds, RenderableBoundComposite> _boundcomps;
+    private readonly RenderableCacheLookup<YmapGrassInstanceBatch, RenderableInstanceBatch> _instbatches;
+    private readonly RenderableCacheLookup<YmapFile, RenderableLODLights> _lodlights;
+    private readonly RenderableCacheLookup<YmapDistantLODLights, RenderableDistantLODLights> _distlodlights;
+    private readonly RenderableCacheLookup<BasePathData, RenderablePathBatch> _pathbatches;
+    private readonly RenderableCacheLookup<WaterQuad, RenderableWaterQuad> _waterquads;
+    private readonly IRenderableCacheLookup[] _lookups;
+
+    private readonly AutoResetEvent _workAvailable = new(false);
+    private readonly Lock _updateLock = new(); //keeps UnloadAll and device loss out of a running ContentThreadProc
+    private readonly long _unloadInterval = SecondsToTicks(Settings.Default.GPUCacheFlushTime);
+    private readonly long _busyThreshold = SecondsToTicks(0.25);
+    private long _lastUpdate = Stopwatch.GetTimestamp();
+    private long _lastUnload = Stopwatch.GetTimestamp();
+    private ID3D11Device? _device;
+
+    public RenderableCache()
     {
-        public DateTime LastUpdate = DateTime.UtcNow;
-        public DateTime LastUnload = DateTime.UtcNow;
-        public double CacheTime = Settings.Default.GPUCacheTime;// 10.0; //seconds to keep something that's not used
-        public double UnloadTime = Settings.Default.GPUCacheFlushTime;// 0.1; //seconds between running unload cycles
-        public int MaxItemsPerLoop = 1; //to keep things flowing
+        var settings = Settings.Default;
+        var cacheTime = settings.GPUCacheTime;
+        _renderables = new(settings.GPUGeometryCacheSize, cacheTime, _workAvailable);
+        _textures = new(settings.GPUTextureCacheSize, cacheTime, _workAvailable);
+        _boundcomps = new(settings.GPUBoundCompCacheSize, cacheTime, _workAvailable);
+        _instbatches = new(64 * MB, cacheTime, _workAvailable); //todo: make the sizes below settings
+        _lodlights = new(32 * MB, cacheTime, _workAvailable);
+        _distlodlights = new(32 * MB, cacheTime, _workAvailable);
+        _pathbatches = new(512 * MB, cacheTime, _workAvailable);
+        _waterquads = new(4 * MB, cacheTime, _workAvailable);
+        _lookups = [_renderables, _textures, _boundcomps, _instbatches, _lodlights, _distlodlights, _pathbatches, _waterquads];
+    }
 
-        public long TotalGraphicsMemoryUse
+    internal static long SecondsToTicks(double seconds) => (long)(seconds * Stopwatch.Frequency);
+
+
+    public long TotalGraphicsMemoryUse => Sum(static c => c.CacheUse);
+    public int TotalItemCount => (int)Sum(static c => c.LoadedCount);
+    public int TotalQueueLength => (int)Sum(static c => c.QueueLength);
+    public int LoadedRenderableCount => _renderables.LoadedCount;
+    public int LoadedTextureCount => _textures.LoadedCount;
+    public int MemCachedRenderableCount => _renderables.CachedCount;
+    public int MemCachedTextureCount => _textures.CachedCount;
+
+    /// <summary>Totals since startup, of items uploaded to and freed from the GPU, and their sizes.</summary>
+    public long LoadCount => Sum(static c => c.LoadCount);
+    public long LoadedBytes => Sum(static c => c.LoadedBytes);
+    public long UnloadCount => Sum(static c => c.UnloadCount);
+    public long UnloadedBytes => Sum(static c => c.UnloadedBytes);
+
+    private long Sum(Func<IRenderableCacheLookup, long> value) //read every frame by the profiler, so no allocations
+    {
+        long sum = 0;
+        foreach (var lookup in _lookups)
+            sum += value(lookup);
+        return sum;
+    }
+
+
+    /// <summary>Set when items are queued for upload, so the content thread can sleep on it while there is nothing to do.</summary>
+    public EventWaitHandle WorkAvailable => _workAvailable;
+
+    public void OnDeviceCreated(ID3D11Device device)
+    {
+        _device = device;
+    }
+
+    public void OnDeviceDestroyed()
+    {
+        lock (_updateLock)
         {
-            get
+            _device = null;
+            ClearAll();
+        }
+    }
+
+    /// <summary>Unloads everything from the GPU. Must be called from the render thread.</summary>
+    public void UnloadAll()
+    {
+        lock (_updateLock)
+        {
+            ClearAll();
+        }
+    }
+
+    private void ClearAll()
+    {
+        foreach (var lookup in _lookups)
+            lookup.Clear();
+    }
+
+    /// <summary>Uploads queued items and picks the expired ones to free. Returns true while there is more work queued.</summary>
+    public bool ContentThreadProc()
+    {
+        lock (_updateLock)
+        {
+            var device = _device;
+            if (device == null) return false; //can't do anything with no device
+
+            bool itemsStillPending = false;
+            foreach (var lookup in _lookups)
+                itemsStillPending |= lookup.LoadProc(device, MaxItemsPerLoop) >= MaxItemsPerLoop;
+
+            //don't run the unload pass on every loop, or when loading is slow
+            long now = Stopwatch.GetTimestamp();
+            if ((now - _lastUnload > _unloadInterval) && (now - _lastUpdate < _busyThreshold))
             {
-                return renderables.CacheUse
-                    + textures.CacheUse 
-                    + boundcomps.CacheUse 
-                    + instbatches.CacheUse
-                    + lodlights.CacheUse
-                    + distlodlights.CacheUse
-                    + pathbatches.CacheUse 
-                    + waterquads.CacheUse;
-            }
-        }
-        public int TotalItemCount
-        {
-            get
-            {
-                return renderables.CurrentLoadedCount
-                    + textures.CurrentLoadedCount
-                    + boundcomps.CurrentLoadedCount
-                    + instbatches.CurrentLoadedCount
-                    + lodlights.CurrentLoadedCount
-                    + distlodlights.CurrentLoadedCount
-                    + pathbatches.CurrentLoadedCount
-                    + waterquads.CurrentLoadedCount;
-            }
-        }
-        public int TotalQueueLength
-        {
-            get
-            {
-                return renderables.QueueLength
-                    + textures.QueueLength
-                    + boundcomps.QueueLength
-                    + instbatches.QueueLength
-                    + lodlights.QueueLength
-                    + distlodlights.QueueLength
-                    + pathbatches.QueueLength
-                    + waterquads.QueueLength;
-            }
-        }
-        public int LoadedRenderableCount
-        {
-            get
-            {
-                return renderables.CurrentLoadedCount;// loadedRenderables.Count;
-            }
-        }
-        public int LoadedTextureCount
-        {
-            get
-            {
-                return textures.CurrentLoadedCount;// loadedTextures.Count;
-            }
-        }
-        public int MemCachedRenderableCount
-        {
-            get
-            {
-                return renderables.CurrentCacheCount;// cacheRenderables.Count;
-            }
-        }
-        /// <summary>Totals since startup, of items uploaded to and freed from the GPU, and their sizes.</summary>
-        public long LoadCount => Sum(c => c.LoadCount);
-        public long LoadedBytes => Sum(c => c.LoadedBytes);
-        public long UnloadCount => Sum(c => c.UnloadCount);
-        public long UnloadedBytes => Sum(c => c.UnloadedBytes);
-        private IRenderableCacheStats[] all;
-        private long Sum(Func<IRenderableCacheStats, long> value) //read every frame by the profiler, so no allocations
-        {
-            all ??= [renderables, textures, boundcomps, instbatches, lodlights, distlodlights, pathbatches, waterquads];
-            long sum = 0;
-            foreach (var c in all) sum += value(c);
-            return sum;
-        }
-
-        public int MemCachedTextureCount
-        {
-            get
-            {
-                return textures.CurrentCacheCount;// cacheTextures.Count;
-            }
-        }
-
-
-        private readonly RenderableCacheLookup<DrawableBase, Renderable> renderables = new RenderableCacheLookup<DrawableBase, Renderable>(Settings.Default.GPUGeometryCacheSize, Settings.Default.GPUCacheTime);
-        private readonly RenderableCacheLookup<Texture, RenderableTexture> textures = new RenderableCacheLookup<Texture, RenderableTexture>(Settings.Default.GPUTextureCacheSize, Settings.Default.GPUCacheTime);
-        private readonly RenderableCacheLookup<Bounds, RenderableBoundComposite> boundcomps = new RenderableCacheLookup<Bounds, RenderableBoundComposite>(Settings.Default.GPUBoundCompCacheSize, Settings.Default.GPUCacheTime);
-        private readonly RenderableCacheLookup<YmapGrassInstanceBatch, RenderableInstanceBatch> instbatches = new RenderableCacheLookup<YmapGrassInstanceBatch, RenderableInstanceBatch>(67108864, Settings.Default.GPUCacheTime); //64MB - todo: make this a setting
-        private readonly RenderableCacheLookup<YmapFile, RenderableLODLights> lodlights = new RenderableCacheLookup<YmapFile, RenderableLODLights>(33554432, Settings.Default.GPUCacheTime); //32MB - todo: make this a setting
-        private readonly RenderableCacheLookup<YmapDistantLODLights, RenderableDistantLODLights> distlodlights = new RenderableCacheLookup<YmapDistantLODLights, RenderableDistantLODLights>(33554432, Settings.Default.GPUCacheTime); //32MB - todo: make this a setting
-        private readonly RenderableCacheLookup<BasePathData, RenderablePathBatch> pathbatches = new RenderableCacheLookup<BasePathData, RenderablePathBatch>(536870912 /*33554432*/, Settings.Default.GPUCacheTime); // 512MB /*32MB*/ - todo: make this a setting
-        private readonly RenderableCacheLookup<WaterQuad, RenderableWaterQuad> waterquads = new RenderableCacheLookup<WaterQuad, RenderableWaterQuad>(4194304, Settings.Default.GPUCacheTime); //4MB - todo: make this a setting
-
-
-        private object updateSyncRoot = new object();
-
-        private ID3D11Device currentDevice;
-
-
-        public void OnDeviceCreated(ID3D11Device device)
-        {
-            currentDevice = device;
-        }
-        public void OnDeviceDestroyed()
-        {
-            currentDevice = null;
-
-            renderables.Clear();
-            textures.Clear();
-            boundcomps.Clear();
-            instbatches.Clear();
-            lodlights.Clear();
-            distlodlights.Clear();
-            pathbatches.Clear();
-            waterquads.Clear();
-        }
-
-        /// <summary>
-        /// Unloads everything from the GPU. Must be called from the render thread.
-        /// </summary>
-        public void UnloadAll()
-        {
-            lock (updateSyncRoot) //keep the content thread out while the lookups are cleared
-            {
-                renderables.Clear();
-                textures.Clear();
-                boundcomps.Clear();
-                instbatches.Clear();
-                lodlights.Clear();
-                distlodlights.Clear();
-                pathbatches.Clear();
-                waterquads.Clear();
-            }
-        }
-
-        public EventWaitHandle[] waitHandles => [renderables.waitHandle, textures.waitHandle, boundcomps.waitHandle, instbatches.waitHandle, lodlights.waitHandle, distlodlights.waitHandle, pathbatches.waitHandle, waterquads.waitHandle];
-        public bool ContentThreadProc()
-        {
-            if (currentDevice == null) return false; //can't do anything with no device
-
-            Monitor.Enter(updateSyncRoot);
-
-
-            //load the queued items if possible
-            int renderablecount = renderables.LoadProc(currentDevice, MaxItemsPerLoop);
-            int texturecount = textures.LoadProc(currentDevice, MaxItemsPerLoop);
-            int boundcompcount = boundcomps.LoadProc(currentDevice, MaxItemsPerLoop);
-            int instbatchcount = instbatches.LoadProc(currentDevice, MaxItemsPerLoop);
-            int lodlightcount = lodlights.LoadProc(currentDevice, MaxItemsPerLoop);
-            int distlodlightcount = distlodlights.LoadProc(currentDevice, MaxItemsPerLoop);
-            int pathbatchcount = pathbatches.LoadProc(currentDevice, MaxItemsPerLoop);
-            int waterquadcount = waterquads.LoadProc(currentDevice, MaxItemsPerLoop);
-
-
-            bool itemsStillPending = 
-                (renderablecount >= MaxItemsPerLoop) ||
-                (texturecount >= MaxItemsPerLoop) ||
-                (boundcompcount >= MaxItemsPerLoop) ||
-                (instbatchcount >= MaxItemsPerLoop) ||
-                (lodlightcount >= MaxItemsPerLoop) ||
-                (distlodlightcount >= MaxItemsPerLoop) ||
-                (pathbatchcount >= MaxItemsPerLoop) ||
-                (waterquadcount >= MaxItemsPerLoop);
-
-
-            //todo: change this to unload only when necessary (ie when something is loaded)
-            var now = DateTime.UtcNow;
-            var deltat = (now - LastUpdate).TotalSeconds;
-            var unloadt = (now - LastUnload).TotalSeconds;
-            if ((unloadt > UnloadTime) && (deltat < 0.25)) //don't try the unload on every loop... or when really busy
-            {
-
-                //unload items that haven't been used in longer than the cache period.
-                renderables.UnloadProc();
-                textures.UnloadProc();
-                boundcomps.UnloadProc();
-                instbatches.UnloadProc();
-                lodlights.UnloadProc();
-                distlodlights.UnloadProc();
-                pathbatches.UnloadProc();
-                waterquads.UnloadProc();
-
-                LastUnload = DateTime.UtcNow;
+                foreach (var lookup in _lookups)
+                    lookup.UnloadProc(now);
+                _lastUnload = now;
             }
 
-
-            LastUpdate = DateTime.UtcNow;
-
-            Monitor.Exit(updateSyncRoot);
-
+            _lastUpdate = Stopwatch.GetTimestamp();
             return itemsStillPending;
         }
+    }
 
-        public void RenderThreadSync()
-        {
-            renderables.RenderThreadSync(currentDevice);
-            textures.RenderThreadSync(currentDevice);
-            boundcomps.RenderThreadSync(currentDevice);
-            instbatches.RenderThreadSync(currentDevice);
-            lodlights.RenderThreadSync(currentDevice);
-            distlodlights.RenderThreadSync(currentDevice);
-            pathbatches.RenderThreadSync(currentDevice);
-            waterquads.RenderThreadSync(currentDevice);
-        }
-
-        public Renderable GetRenderable(DrawableBase drawable)
-        {
-            return renderables.Get(drawable);
-        }
-        public RenderableTexture GetRenderableTexture(Texture texture)
-        {
-            return textures.Get(texture);
-        }
-        public RenderableBoundComposite GetRenderableBoundComp(Bounds bound)
-        {
-            return boundcomps.Get(bound);
-        }
-        public RenderableInstanceBatch GetRenderableInstanceBatch(YmapGrassInstanceBatch batch)
-        {
-            return instbatches.Get(batch);
-        }
-        public RenderableDistantLODLights GetRenderableDistantLODLights(YmapDistantLODLights lights)
-        {
-            return distlodlights.Get(lights);
-        }
-        public RenderableLODLights GetRenderableLODLights(YmapFile ymap)
-        {
-            return lodlights.Get(ymap);
-        }
-        public RenderablePathBatch GetRenderablePathBatch(BasePathData pathdata)
-        {
-            return pathbatches.Get(pathdata);
-        }
-        public RenderableWaterQuad GetRenderableWaterQuad(WaterQuad quad)
-        {
-            return waterquads.Get(quad);
-        }
-
-
-
-        public void Invalidate(Bounds bounds)
-        {
-            boundcomps.Invalidate(bounds);
-        }
-        public void Invalidate(BasePathData path)
-        {
-            pathbatches.Invalidate(path);
-        }
-        public void Invalidate(YmapGrassInstanceBatch batch)
-        {
-            instbatches.Invalidate(batch);
-        }
-        public void Invalidate(YmapLODLight lodlight)
-        {
-            lodlights.Invalidate(lodlight.LodLights?.Ymap);
-            distlodlights.Invalidate(lodlight.DistLodLights);
-        }
-        public void InvalidateImmediate(YmapLODLights lodlightsonly)
-        {
-            lodlights.UpdateImmediate(lodlightsonly?.Ymap, currentDevice);
-        }
-
+    /// <summary>Applies invalidations and frees the items picked by the content thread. Call at the end of each frame.</summary>
+    public void RenderThreadSync()
+    {
+        var device = _device;
+        foreach (var lookup in _lookups)
+            lookup.RenderThreadSync(device);
     }
 
 
-    public abstract class RenderableCacheItem<TKey>
-    {
-        public TKey Key;
-        public volatile bool IsLoaded = false;
-        public volatile bool LoadQueued = false;
-        public long LastUseTime = 0;
-        //public DateTime LastUseTime { get; set; }
-        public long DataSize { get; set; }
+    public Renderable? GetRenderable(DrawableBase? drawable) => _renderables.Get(drawable);
+    public RenderableTexture? GetRenderableTexture(Texture? texture) => _textures.Get(texture);
+    public RenderableBoundComposite? GetRenderableBoundComp(Bounds? bound) => _boundcomps.Get(bound);
+    public RenderableInstanceBatch? GetRenderableInstanceBatch(YmapGrassInstanceBatch? batch) => _instbatches.Get(batch);
+    public RenderableDistantLODLights? GetRenderableDistantLODLights(YmapDistantLODLights? lights) => _distlodlights.Get(lights);
+    public RenderableLODLights? GetRenderableLODLights(YmapFile? ymap) => _lodlights.Get(ymap);
+    public RenderablePathBatch? GetRenderablePathBatch(BasePathData? pathdata) => _pathbatches.Get(pathdata);
+    public RenderableWaterQuad? GetRenderableWaterQuad(WaterQuad? quad) => _waterquads.Get(quad);
 
-        public abstract void Init(TKey key);
-        public abstract void Load(ID3D11Device device);
-        public abstract void Unload();
+
+    public void Invalidate(Bounds bounds) => _boundcomps.Invalidate(bounds);
+    public void Invalidate(BasePathData path) => _pathbatches.Invalidate(path);
+    public void Invalidate(YmapGrassInstanceBatch batch) => _instbatches.Invalidate(batch);
+    public void Invalidate(YmapLODLight lodlight)
+    {
+        _lodlights.Invalidate(lodlight.LodLights?.Ymap);
+        _distlodlights.Invalidate(lodlight.DistLodLights);
     }
 
-    public interface IRenderableCacheStats
+    /// <summary>Rebuilds the LOD lights of a ymap now. Must be called from the render thread.</summary>
+    public void InvalidateImmediate(YmapLODLights? lodlightsonly)
     {
-        long LoadCount { get; }
-        long LoadedBytes { get; }
-        long UnloadCount { get; }
-        long UnloadedBytes { get; }
+        var device = _device;
+        if (device != null) _lodlights.Reload(lodlightsonly?.Ymap, device);
+    }
+}
+
+
+public abstract class RenderableCacheItem<TKey> where TKey : class
+{
+    public TKey Key;
+    public volatile bool IsLoaded = false;
+    public volatile bool LoadQueued = false;
+    public long DataSize { get; set; }
+
+    /// <summary>Stopwatch timestamp of the last frame that asked for this item.</summary>
+    internal long LastUseTime;
+    /// <summary>The bytes this item adds to its cache's use: changed only through <c>RenderableCacheLookup.Account</c>.</summary>
+    internal long AccountedSize;
+    /// <summary>Dropped from its cache before it was uploaded: free it as soon as it is.</summary>
+    internal volatile bool Discarded;
+
+    public abstract void Init(TKey key);
+    public abstract void Load(ID3D11Device device);
+    public abstract void Unload();
+}
+
+
+internal interface IRenderableCacheLookup
+{
+    long CacheUse { get; }
+    int LoadedCount { get; }
+    int CachedCount { get; }
+    int QueueLength { get; }
+    long LoadCount { get; }
+    long LoadedBytes { get; }
+    long UnloadCount { get; }
+    long UnloadedBytes { get; }
+
+    int LoadProc(ID3D11Device device, int maxItems);
+    void UnloadProc(long now);
+    void RenderThreadSync(ID3D11Device? device);
+    void Clear();
+}
+
+/// <summary>
+/// The cache of one item type.
+/// <para>
+/// Threads: <see cref="Get"/>, <see cref="Reload"/> and <see cref="RenderThreadSync"/> run on the render thread, which owns
+/// <see cref="_items"/>. <see cref="LoadProc"/> and <see cref="UnloadProc"/> run on the content thread, which owns <see cref="_loaded"/>.
+/// The queues pass items between them.
+/// </para>
+/// </summary>
+internal sealed class RenderableCacheLookup<TKey, TVal> : IRenderableCacheLookup
+    where TKey : class
+    where TVal : RenderableCacheItem<TKey>, new()
+{
+    private static readonly long PressureEvictAge = RenderableCache.SecondsToTicks(1.0); //when full, free items unused this long
+    private static readonly long PressureRetryInterval = RenderableCache.SecondsToTicks(0.1);
+
+    private readonly ConcurrentQueue<TVal> _toLoad = new();
+    private readonly ConcurrentQueue<TVal> _toUnload = new();
+    private readonly ConcurrentQueue<TKey> _toInvalidate = new();
+    private readonly List<TVal> _loaded = []; //content thread only
+    private readonly Dictionary<TKey, TVal> _items = new(ReferenceEqualityComparer.Instance); //render thread only
+    private readonly EventWaitHandle _workAvailable;
+    private readonly long _cacheLimit;
+    private readonly long _cacheTime;
+    private long _cacheUse;
+    private long _frameTime = Stopwatch.GetTimestamp(); //stamped on the items each frame uses
+    private long _nextPressureEvict;
+
+    private long _loadCount, _loadedBytes, _unloadCount, _unloadedBytes;
+
+    public RenderableCacheLookup(long limit, double cacheTimeSeconds, EventWaitHandle workAvailable)
+    {
+        _cacheLimit = limit;
+        _cacheTime = RenderableCache.SecondsToTicks(cacheTimeSeconds);
+        _workAvailable = workAvailable;
     }
 
-    public class RenderableCacheLookup<TKey, TVal> : IRenderableCacheStats where TVal: RenderableCacheItem<TKey>, new()
+    public long CacheUse => Volatile.Read(ref _cacheUse);
+    public int LoadedCount => _loaded.Count;
+    public int CachedCount => _items.Count;
+    public int QueueLength => _toLoad.Count;
+    public long LoadCount => Interlocked.Read(ref _loadCount);
+    public long LoadedBytes => Interlocked.Read(ref _loadedBytes);
+    public long UnloadCount => Interlocked.Read(ref _unloadCount);
+    public long UnloadedBytes => Interlocked.Read(ref _unloadedBytes);
+
+
+    public TVal? Get(TKey? key)
     {
-        private long loadCount, loadedBytes, unloadCount, unloadedBytes;
-        public long LoadCount => Interlocked.Read(ref loadCount);
-        public long LoadedBytes => Interlocked.Read(ref loadedBytes);
-        public long UnloadCount => Interlocked.Read(ref unloadCount);
-        public long UnloadedBytes => Interlocked.Read(ref unloadedBytes);
-
-        private ConcurrentQueue<TVal> itemsToLoad = new ConcurrentQueue<TVal>();
-        private ConcurrentQueue<TVal> itemsToUnload = new ConcurrentQueue<TVal>();
-        private ConcurrentQueue<TKey> keysToInvalidate = new ConcurrentQueue<TKey>();
-        private LinkedList<TVal> loadeditems = new LinkedList<TVal>();//only use from content thread!
-        private Dictionary<TKey, TVal> cacheitems = new Dictionary<TKey, TVal>();//only use from render thread!
-        public long CacheLimit;
-        public long CacheUse = 0;
-        public double CacheTime;
-        public int LoadedCount = 0;//temporary, per loop
-        private long LastFrameTime = 0;
-
-        public RenderableCacheLookup(long limit, double time)
+        if (key is null) return null;
+        if (!_items.TryGetValue(key, out var item))
         {
-            CacheLimit = limit;
-            CacheTime = time;
-            LastFrameTime = DateTime.UtcNow.ToBinary();
+            item = new TVal();
+            item.Init(key);
+            _items.Add(key, item);
         }
-
-        public int QueueLength
+        Volatile.Write(ref item.LastUseTime, _frameTime);
+        if (!item.IsLoaded && !item.LoadQueued)
         {
-            get
-            {
-                return itemsToLoad.Count;
-            }
+            item.LoadQueued = true;
+            _toLoad.Enqueue(item);
+            _workAvailable.Set();
         }
-        public int CurrentLoadedCount
+        return item;
+    }
+
+    public void Invalidate(TKey? key)
+    {
+        if (key is null) return;
+        _toInvalidate.Enqueue(key);
+    }
+
+    /// <summary>Rebuilds an item from its key's current data. Render thread only.</summary>
+    public void Reload(TKey? key, ID3D11Device device)
+    {
+        if (key is null || !_items.TryGetValue(key, out var item)) return;
+
+        if (item.IsLoaded) //the content thread is done with it, so it can be rebuilt here
         {
-            get
-            {
-                return loadeditems.Count;
-            }
+            item.Unload();
+            Account(item, 0);
+            item.Init(key);
+            item.Load(device);
+            Account(item, item.DataSize);
         }
-        public int CurrentCacheCount
+        else //the content thread may be uploading it right now: let the next Get build a fresh one, and free this one
         {
-            get
-            {
-                return cacheitems.Count;
-            }
+            item.Discarded = true;
+            _items.Remove(key);
         }
+    }
 
-        public void Clear()
+
+    public int LoadProc(ID3D11Device device, int maxItems)
+    {
+        int count = 0;
+        while (count < maxItems && _toLoad.TryDequeue(out var item))
         {
-            itemsToLoad = new ConcurrentQueue<TVal>();
-            keysToInvalidate = new ConcurrentQueue<TKey>();
+            if (item.IsLoaded || item.Discarded)
+                continue;
+            
+            count++;
 
-            //items can be loaded without being in loadeditems (pending unload, or reloaded by an invalidate), so gather them all.
-            var items = new HashSet<TVal>(loadeditems);
-            items.UnionWith(cacheitems.Values);
-            while (itemsToUnload.TryDequeue(out var pending))
+            if (!HasRoomFor(item.DataSize) && !MakeRoom(item.DataSize))
             {
-                items.Add(pending);
-            }
-            foreach (TVal rnd in items)
-            {
-                if (rnd.IsLoaded) rnd.Unload();
-                rnd.LoadQueued = false;
+                item.LoadQueued = false; //tried again the next time it is used
+                continue;
             }
 
-            loadeditems.Clear();
-            cacheitems.Clear();
-            Interlocked.Exchange(ref CacheUse, 0);
-        }
-
-
-        public int LoadProc(ID3D11Device device, int maxitemsperloop)
-        {
-            TVal item;
-            LoadedCount = 0;
-            while (itemsToLoad.TryDequeue(out item))
+            try
             {
-                if (item.IsLoaded) continue; //don't load it again...
-                LoadedCount++;
-                long gcachefree = CacheLimit - Interlocked.Read(ref CacheUse);// CacheUse;
-                if (gcachefree > item.DataSize)
-                {
-                    try
-                    {
-                        item.Load(device);
-                        loadeditems.AddLast(item);
-                        Interlocked.Add(ref CacheUse, item.DataSize);
-                        Interlocked.Increment(ref loadCount);
-                        Interlocked.Add(ref loadedBytes, item.DataSize);
-                    }
-                    catch //(Exception ex)
-                    {
-                        //todo: error handling...
-                    }
-                }
-                else
-                {
-                    item.LoadQueued = false; //can try load it again later..
-                }
-                if (LoadedCount >= maxitemsperloop) break;
-            }
-            return LoadedCount;
-        }
-
-        public void UnloadProc()
-        {
-            //unload items that haven't been used in longer than the cache period.
-            var now = DateTime.UtcNow;
-            var rnode = loadeditems.First;
-            while (rnode != null)
-            {
-                var lu = DateTime.FromBinary(Interlocked.Read(ref rnode.Value.LastUseTime));
-                if ((now - lu).TotalSeconds > CacheTime)
-                {
-                    var nextnode = rnode.Next;
-                    itemsToUnload.Enqueue(rnode.Value);
-                    loadeditems.Remove(rnode);
-                    rnode = nextnode;
-                }
-                else
-                {
-                    rnode = rnode.Next;
-                }
-            }
-
-        }
-
-        public void RenderThreadSync(ID3D11Device device)
-        {
-            LastFrameTime = DateTime.UtcNow.ToBinary();
-            TVal item;
-            TKey key;
-            while (keysToInvalidate.TryDequeue(out key))
-            {
-                if (cacheitems.TryGetValue(key, out item))
-                {
-                    Interlocked.Add(ref CacheUse, -item.DataSize);
-                    item.Unload();
-                    item.Init(key);
-                    item.Load(device);
-                    Interlocked.Add(ref CacheUse, item.DataSize);
-                }
-            }
-            while (itemsToUnload.TryDequeue(out item))
-            {
-                if ((item.Key != null) && (cacheitems.ContainsKey(item.Key)))
-                {
-                    cacheitems.Remove(item.Key);
-                }
-                item.Unload();
-                item.LoadQueued = false;
-                Interlocked.Add(ref CacheUse, -item.DataSize);
-                Interlocked.Increment(ref unloadCount);
-                Interlocked.Add(ref unloadedBytes, item.DataSize);
-            }
-        }
-
-        public EventWaitHandle waitHandle = new EventWaitHandle(false, EventResetMode.AutoReset);
-        public TVal Get(TKey key)
-        {
-            if (key == null) return null;
-            if (!cacheitems.TryGetValue(key, out var item))
-            {
-                item = new TVal();
-                item.Init(key);
-                cacheitems.Add(key, item);
-            }
-            Interlocked.Exchange(ref item.LastUseTime, LastFrameTime);
-            if ((!item.IsLoaded) && (!item.LoadQueued))// || 
-            {
-                item.LoadQueued = true;
-                itemsToLoad.Enqueue(item);
-                waitHandle.Set();
-            }
-            return item;
-        }
-
-
-        public void Invalidate(TKey key)
-        {
-            if (key == null) return;
-
-            keysToInvalidate.Enqueue(key);
-
-        }
-        public void UpdateImmediate(TKey key, ID3D11Device device)
-        {
-            TVal item;
-            if (cacheitems.TryGetValue(key, out item))
-            {
-                Interlocked.Add(ref CacheUse, -item.DataSize);
-                item.Unload();
-                item.Init(key);
                 item.Load(device);
-                Interlocked.Add(ref CacheUse, item.DataSize);
             }
+            catch(Exception ex) //todo: report it
+            {
+                Trace.TraceError(ex.ToString());
+                try { item.Unload(); } catch(Exception innerEx) { Trace.TraceError(innerEx.ToString()); } //free whatever was created before it failed
+                item.LoadQueued = true; //and don't try again every frame
+                continue;
+            }
+
+            _loaded.Add(item);
+            Account(item, item.DataSize);
+            Interlocked.Increment(ref _loadCount);
+            Interlocked.Add(ref _loadedBytes, item.DataSize);
+        }
+        return count;
+    }
+
+    /// <summary>Picks the items not used for longer than the cache time, or dropped, to be freed by the render thread.</summary>
+    public void UnloadProc(long now)
+    {
+        long cutoff = now - _cacheTime;
+        var loaded = CollectionsMarshal.AsSpan(_loaded);
+        int kept = 0;
+        foreach (var item in loaded)
+        {
+            if (item.Discarded || Volatile.Read(ref item.LastUseTime) < cutoff)
+                QueueUnload(item);
+            else
+                loaded[kept++] = item;
+        }
+        _loaded.RemoveRange(kept, loaded.Length - kept);
+    }
+
+    /// <summary>
+    /// The cache is full: free the least recently used items, among those unused for <see cref="PressureEvictAge"/>, until
+    /// <paramref name="size"/> fits. Doesn't wait for the cache time, so what's in view can replace what isn't.
+    /// </summary>
+    private bool MakeRoom(long size)
+    {
+        Debug.WriteLine($"Making room for {size}");
+        long now = Stopwatch.GetTimestamp();
+        if (now < _nextPressureEvict) return false; //nothing could be freed a moment ago, so don't sort again for every item
+        _nextPressureEvict = now + PressureRetryInterval;
+
+        var loaded = CollectionsMarshal.AsSpan(_loaded);
+        var rented = ArrayPool<long>.Shared.Rent(loaded.Length);
+        try
+        {
+            //sort on a snapshot of the use times: the render thread keeps changing them
+            var useTimes = rented.AsSpan(0, loaded.Length);
+            for (int i = 0; i < loaded.Length; i++)
+                useTimes[i] = Volatile.Read(ref loaded[i].LastUseTime);
+            useTimes.Sort(loaded);
+
+            long cutoff = now - PressureEvictAge;
+            int freed = 0;
+            while (freed < loaded.Length && useTimes[freed] < cutoff && !HasRoomFor(size))
+                QueueUnload(loaded[freed++]);
+            _loaded.RemoveRange(0, freed);
+        }
+        finally
+        {
+            ArrayPool<long>.Shared.Return(rented);
+        }
+        return HasRoomFor(size);
+    }
+
+    private bool HasRoomFor(long size) => _cacheLimit - Volatile.Read(ref _cacheUse) > size;
+
+    /// <summary>Its bytes count as free from now, so the content thread can use the room before the render thread frees it.</summary>
+    private void QueueUnload(TVal item)
+    {
+        Account(item, 0);
+        _toUnload.Enqueue(item);
+    }
+
+    /// <summary>
+    /// Sets what an item adds to <see cref="_cacheUse"/>. Either thread may call it for the same item at any time, and the
+    /// total stays right, since each item's share is swapped atomically.
+    /// </summary>
+    private void Account(TVal item, long size)
+    {
+        long previous = Interlocked.Exchange(ref item.AccountedSize, size);
+        if (previous != size) Interlocked.Add(ref _cacheUse, size - previous);
+    }
+
+
+    public void RenderThreadSync(ID3D11Device? device)
+    {
+        Volatile.Write(ref _frameTime, Stopwatch.GetTimestamp());
+
+        while (_toInvalidate.TryDequeue(out var key))
+        {
+            if (device != null) Reload(key, device);
+        }
+
+        while (_toUnload.TryDequeue(out var item))
+        {
+            //the key may already map to a newer item, after a Reload dropped this one
+            if (_items.TryGetValue(item.Key, out var current) && ReferenceEquals(current, item))
+                _items.Remove(item.Key);
+
+            if (item.IsLoaded)
+            {
+                Interlocked.Increment(ref _unloadCount);
+                Interlocked.Add(ref _unloadedBytes, item.DataSize);
+            }
+            item.Unload();
+            item.LoadQueued = false;
+            Account(item, 0);
         }
     }
 
+    /// <summary>Frees everything. The content thread must not be running (hold the cache's update lock).</summary>
+    public void Clear()
+    {
+        _toLoad.Clear();
+        _toInvalidate.Clear();
+
+        //items can be on the GPU without being in _loaded (waiting to be freed, or dropped by a Reload), so gather them all
+        var items = new HashSet<TVal>(_loaded);
+        items.UnionWith(_items.Values);
+        while (_toUnload.TryDequeue(out var pending))
+            items.Add(pending);
+
+        foreach (var item in items)
+        {
+            if (item.IsLoaded)
+            {
+                Interlocked.Increment(ref _unloadCount);
+                Interlocked.Add(ref _unloadedBytes, item.DataSize);
+                item.Unload();
+            }
+            item.LoadQueued = false;
+            Account(item, 0);
+        }
+
+        _loaded.Clear();
+        _items.Clear();
+        Interlocked.Exchange(ref _cacheUse, 0);
+    }
 }

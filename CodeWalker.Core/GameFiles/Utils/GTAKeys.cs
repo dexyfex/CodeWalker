@@ -165,7 +165,7 @@ public static class GTA5Keys
 
 
 
-    public static void LoadFromPath(string path = ".\\Keys", bool gen9 = false, string key = null)
+    public static void LoadFromPath(string path = ".\\Keys", bool gen9 = false, string? key = null)
     {
         //PC_AES_KEY = File.ReadAllBytes(path + "\\gtav_aes_key.dat");
         //PC_NG_KEYS = CryptoIO.ReadNgKeys(path + "\\gtav_ng_key.dat");
@@ -245,7 +245,7 @@ public static class GTA5Keys
 
     }
 
-    private static void UseMagicData(string path, bool gen9, string key)
+    private static void UseMagicData(string path, bool gen9, string? key)
     {
 
         if (string.IsNullOrEmpty(key))

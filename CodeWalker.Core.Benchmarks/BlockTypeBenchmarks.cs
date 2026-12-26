@@ -77,7 +77,7 @@ public class BlockTypeBenchmarks
     private static T New<T>(ResourceDataReader reader) where T : IResourceBlock, new()
     {
         var typeResolver = Resolver<T>.Resolve;
-        return typeResolver != null ? (T)typeResolver(reader, default) : new T();
+        return typeResolver != null ? (T)typeResolver(reader) : new T();
     }
 
     private static class Resolver<T>
@@ -88,7 +88,7 @@ public class BlockTypeBenchmarks
                 .MakeGenericMethod(typeof(T)).CreateDelegate<ResourceBlockTypeResolverFunc>()
             : null;
 
-        private static IResourceSystemBlock Invoke<TBlock>(ResourceDataReader reader, Span<object> parameters) where TBlock : IResourceXXSystemBlock
-            => TBlock.GetType(reader, parameters);
+        private static IResourceSystemBlock Invoke<TBlock>(ResourceDataReader reader) where TBlock : IResourceXXSystemBlock
+            => TBlock.GetType(reader);
     }
 }

@@ -33,7 +33,7 @@ public sealed class PopZones : BasePathData
 
 
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus)
+    public void Init(GameFileCache gameFileCache)
     {
         Inited = false;
 

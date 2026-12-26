@@ -46,9 +46,9 @@ namespace CodeWalker.GameFiles;
     public ResourceSimpleList64_s<MetaHash> ClothNameHashes { get; set; }
     public ResourcePointerList64<CharacterCloth> Clothes { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_10h = reader.ReadUInt64();
@@ -60,7 +60,7 @@ namespace CodeWalker.GameFiles;
         {
             for (int i = 0; i < Clothes.DataItems.Length; i++)
             {
-                var h = ((ClothNameHashes?.data_items != null) && (i < ClothNameHashes.data_items.Length)) ? ClothNameHashes.data_items[i] : 0;
+                var h = ((ClothNameHashes?.DataItems != null) && (i < ClothNameHashes.DataItems.Length)) ? ClothNameHashes.DataItems[i] : 0;
                 if (Clothes.DataItems[i] != null)
                 {
                     Clothes.DataItems[i].NameHash = h;
@@ -75,9 +75,9 @@ namespace CodeWalker.GameFiles;
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Unknown_10h);
@@ -117,7 +117,7 @@ namespace CodeWalker.GameFiles;
         }
 
         ClothNameHashes = new ResourceSimpleList64_s<MetaHash>();
-        ClothNameHashes.data_items = clothhashes.ToArray();
+        ClothNameHashes.DataItems = clothhashes.ToArray();
         Clothes = new ResourcePointerList64<CharacterCloth>();
         Clothes.DataItems = clothes.ToArray();
         //BuildDict();
@@ -184,7 +184,7 @@ namespace CodeWalker.GameFiles;
     public VerletCloth VerletCloth2 { get; set; }
     public VerletCloth VerletCloth3 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -231,7 +231,7 @@ namespace CodeWalker.GameFiles;
 
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.BridgeSimGfxPointer = (ulong)(this.BridgeSimGfx != null ? this.BridgeSimGfx.FilePosition : 0);
@@ -382,7 +382,7 @@ namespace CodeWalker.GameFiles;
     public ResourceSimpleList64_uint Unknown_128h { get; set; }
     public ulong Unknown_138h; // 0x0000000000000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -496,7 +496,7 @@ namespace CodeWalker.GameFiles;
         //if (Unknown_138h != 0)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.VFT);
@@ -665,7 +665,7 @@ namespace CodeWalker.GameFiles;
     public float Unknown_38h { get; set; } // 0.0f, 0.1f, 0.0025f, 0.002f, 0.0015f, 0.0005f, 0.0001f
     public uint Unknown_3Ch { get; set; } // 0, 0x00204802   -wtf?
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -794,7 +794,7 @@ namespace CodeWalker.GameFiles;
 
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.VFT);
@@ -909,7 +909,7 @@ namespace CodeWalker.GameFiles;
     public EnvClothVerletBehavior Behavior { get; set; }
     public Unknown_C_007 Unknown_140h_Data { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -1187,7 +1187,7 @@ namespace CodeWalker.GameFiles;
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.BoundPointer = (ulong)(this.Bound != null ? this.Bound.FilePosition : 0);
@@ -1271,21 +1271,21 @@ namespace CodeWalker.GameFiles;
         {
             YldXml.SelfClosingTag(sb, indent, "Behaviour");
         }
-        if (Vertices?.data_items != null)
+        if (Vertices?.DataItems != null)
         {
-            YldXml.WriteRawArray(sb, Vertices.data_items, indent, "Vertices", "", v => FloatUtil.GetVector4String(v), 1);
+            YldXml.WriteRawArray(sb, Vertices.DataItems, indent, "Vertices", "", v => FloatUtil.GetVector4String(v), 1);
         }
-        if (Vertices2?.data_items != null)
+        if (Vertices2?.DataItems != null)
         {
-            YldXml.WriteRawArray(sb, Vertices2.data_items, indent, "Vertices2", "", v => FloatUtil.GetVector4String(v), 1);
+            YldXml.WriteRawArray(sb, Vertices2.DataItems, indent, "Vertices2", "", v => FloatUtil.GetVector4String(v), 1);
         }
-        if (Constraints?.data_items != null)
+        if (Constraints?.DataItems != null)
         {
-            YldXml.WriteItemArray(sb, Constraints.data_items, indent, "Constraints");
+            YldXml.WriteItemArray(sb, Constraints.DataItems, indent, "Constraints");
         }
-        if (Constraints2?.data_items != null)
+        if (Constraints2?.DataItems != null)
         {
-            YldXml.WriteItemArray(sb, Constraints2.data_items, indent, "Constraints2");
+            YldXml.WriteItemArray(sb, Constraints2.DataItems, indent, "Constraints2");
         }
         if (Bound != null)
         {
@@ -1306,13 +1306,13 @@ namespace CodeWalker.GameFiles;
         Unknown_148h = (ushort)Xml.GetChildUIntAttribute(node, "Unknown148", "value");
         Unknown_158h = Xml.GetChildFloatAttribute(node, "Unknown158", "value");
         Vertices = new ResourceSimpleList64_s<Vector4>();
-        Vertices.data_items = Xml.GetChildRawVector4ArrayNullable(node, "Vertices");
+        Vertices.DataItems = Xml.GetChildRawVector4ArrayNullable(node, "Vertices");
         Vertices2 = new ResourceSimpleList64_s<Vector4>();
-        Vertices2.data_items = Xml.GetChildRawVector4ArrayNullable(node, "Vertices2");
+        Vertices2.DataItems = Xml.GetChildRawVector4ArrayNullable(node, "Vertices2");
         Constraints = new ResourceSimpleList64_s<Unknown_C_004>();
-        Constraints.data_items = XmlMeta.ReadItemArray<Unknown_C_004>(node, "Constraints");
+        Constraints.DataItems = XmlMeta.ReadItemArray<Unknown_C_004>(node, "Constraints");
         Constraints2 = new ResourceSimpleList64_s<Unknown_C_004>();
-        Constraints2.data_items = XmlMeta.ReadItemArray<Unknown_C_004>(node, "Constraints2");
+        Constraints2.DataItems = XmlMeta.ReadItemArray<Unknown_C_004>(node, "Constraints2");
         var unode = node.SelectSingleNodeFast("Unknown140");
         if (unode != null)
         {
@@ -1329,8 +1329,8 @@ namespace CodeWalker.GameFiles;
             Bound = Bounds.ReadXmlNode(bnode, this);
         }
 
-        VertexCount = VertexCount2 = (ushort)(Vertices?.data_items?.Length ?? 0);
-        ConstraintCount = (ushort)(Constraints?.data_items.Length ?? 0);
+        VertexCount = VertexCount2 = (ushort)(Vertices?.DataItems?.Length ?? 0);
+        ConstraintCount = (ushort)(Constraints?.DataItems.Length ?? 0);
     }
 
     public override IResourceBlock[] GetReferences()
@@ -1372,7 +1372,7 @@ namespace CodeWalker.GameFiles;
     public ulong Unknown_30h; // 0x0000000000000000
     public ulong Unknown_38h; // 0x0000000000000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Unknown_0h = reader.ReadUInt64();
@@ -1403,7 +1403,7 @@ namespace CodeWalker.GameFiles;
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.Unknown_0h);
@@ -1455,7 +1455,7 @@ namespace CodeWalker.GameFiles;
 
     private ResourceSystemStructBlock<uint> UnknownDataBlock = null;
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -1527,7 +1527,7 @@ namespace CodeWalker.GameFiles;
         //}
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.InstanceTuningPointer = (ulong)(this.InstanceTuning != null ? this.InstanceTuning.FilePosition : 0);
@@ -1658,7 +1658,7 @@ namespace CodeWalker.GameFiles;
     public MetaHash NameHash { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -1711,7 +1711,7 @@ namespace CodeWalker.GameFiles;
 
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.ControllerPointer = (ulong)(this.Controller != null ? this.Controller.FilePosition : 0);
@@ -1740,9 +1740,9 @@ namespace CodeWalker.GameFiles;
     {
         YldXml.StringTag(sb, indent, "Name", YldXml.HashString(NameHash));
         YldXml.WriteRawArray(sb, Transform.ToArray(), indent, "Transform", "", FloatUtil.ToString, 4);
-        if (Unknown_10h?.data_items != null)
+        if (Unknown_10h?.DataItems != null)
         {
-            YldXml.WriteRawArray(sb, Unknown_10h.data_items, indent, "Unknown10", "", v => FloatUtil.GetVector4String(v), 1);
+            YldXml.WriteRawArray(sb, Unknown_10h.DataItems, indent, "Unknown10", "", v => FloatUtil.GetVector4String(v), 1);
         }
         if (Unknown_30h?.data_items != null)
         {
@@ -1768,7 +1768,7 @@ namespace CodeWalker.GameFiles;
         NameHash = XmlRel.GetHash(Xml.GetChildInnerText(node, "Name"));
         Transform = Xml.GetChildMatrix(node, "Transform");
         Unknown_10h = new ResourceSimpleList64_s<Vector4>();
-        Unknown_10h.data_items = Xml.GetChildRawVector4ArrayNullable(node, "Unknown10");
+        Unknown_10h.DataItems = Xml.GetChildRawVector4ArrayNullable(node, "Unknown10");
         Unknown_30h = new ResourceSimpleList64_uint();
         Unknown_30h.data_items = Xml.GetChildRawUintArrayNullable(node, "Unknown30");
         Unknown_90h = new ResourceSimpleList64_uint();
@@ -1823,9 +1823,9 @@ namespace CodeWalker.GameFiles;
     public float Unknown_DCh { get; set; } = 1.0f; // 0x3F800000 = 1.0f
     public ResourceSimpleList64_uint BoneIds { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data         
         this.Indices = reader.ReadBlock<ResourceSimpleList64_ushort>();
@@ -1862,9 +1862,9 @@ namespace CodeWalker.GameFiles;
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data           
         writer.WriteBlock(this.Indices);
@@ -1884,9 +1884,9 @@ namespace CodeWalker.GameFiles;
         base.WriteXml(sb, indent);
         YldXml.ValueTag(sb, indent, "UnknownA0", FloatUtil.ToString(Unknown_A0h));
         YldXml.ValueTag(sb, indent, "UnknownDC", FloatUtil.ToString(Unknown_DCh));
-        if (Vertices?.data_items != null)
+        if (Vertices?.DataItems != null)
         {
-            YldXml.WriteRawArray(sb, Vertices.data_items, indent, "Vertices", "", v => FloatUtil.GetVector4String(v), 1);
+            YldXml.WriteRawArray(sb, Vertices.DataItems, indent, "Vertices", "", v => FloatUtil.GetVector4String(v), 1);
         }
         if (Indices?.data_items != null)
         {
@@ -1900,9 +1900,9 @@ namespace CodeWalker.GameFiles;
         {
             YldXml.WriteRawArray(sb, BoneIds.data_items, indent, "BoneIDs", "");
         }
-        if (BoneWeightsInds?.data_items != null)
+        if (BoneWeightsInds?.DataItems != null)
         {
-            YldXml.WriteItemArray(sb, BoneWeightsInds.data_items, indent, "BoneWeightsIndices");
+            YldXml.WriteItemArray(sb, BoneWeightsInds.DataItems, indent, "BoneWeightsIndices");
         }
     }
     public override void ReadXml(XmlNode node)
@@ -1911,7 +1911,7 @@ namespace CodeWalker.GameFiles;
         Unknown_A0h = Xml.GetChildFloatAttribute(node, "UnknownA0", "value");
         Unknown_DCh = Xml.GetChildFloatAttribute(node, "UnknownDC", "value");
         Vertices = new ResourceSimpleList64_s<Vector4>();
-        Vertices.data_items = Xml.GetChildRawVector4ArrayNullable(node, "Vertices");
+        Vertices.DataItems = Xml.GetChildRawVector4ArrayNullable(node, "Vertices");
         Indices = new ResourceSimpleList64_ushort();
         Indices.data_items = Xml.GetChildRawUshortArrayNullable(node, "Indices");
         Unknown_B0h = new ResourceSimpleList64_uint();
@@ -1919,7 +1919,7 @@ namespace CodeWalker.GameFiles;
         BoneIds = new ResourceSimpleList64_uint();
         BoneIds.data_items = Xml.GetChildRawUintArrayNullable(node, "BoneIDs");
         BoneWeightsInds = new ResourceSimpleList64_s<CharClothBoneWeightsInds>();
-        BoneWeightsInds.data_items = XmlMeta.ReadItemArray<CharClothBoneWeightsInds>(node, "BoneWeightsIndices");
+        BoneWeightsInds.DataItems = XmlMeta.ReadItemArray<CharClothBoneWeightsInds>(node, "BoneWeightsIndices");
     }
 
 
@@ -1958,7 +1958,7 @@ namespace CodeWalker.GameFiles;
     public Unknown_C_006 Unknown_20h_Data { get; set; }
     public Unknown_C_006 Unknown_28h_Data { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -1988,7 +1988,7 @@ namespace CodeWalker.GameFiles;
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.Unknown_18h_Pointer = (ulong)(this.Unknown_18h_Data != null ? this.Unknown_18h_Data.FilePosition : 0);
@@ -2171,7 +2171,7 @@ namespace CodeWalker.GameFiles;
     public uint Unknown_184h; // 0x00000000
     public ulong Unknown_188h; // 0x0000000000000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Unknown_0h = reader.ReadUInt64();
@@ -2291,7 +2291,7 @@ namespace CodeWalker.GameFiles;
         //        break;//+more...
         //}
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.Unknown_0h);
@@ -2337,9 +2337,9 @@ namespace CodeWalker.GameFiles;
     public void WriteXml(StringBuilder sb, int indent)
     {
         YldXml.ValueTag(sb, indent, "Unknown180", FloatUtil.ToString(Unknown_180h));
-        if (Unknown_50h?.data_items != null)
+        if (Unknown_50h?.DataItems != null)
         {
-            YldXml.WriteRawArray(sb, Unknown_50h.data_items, indent, "Unknown50", "", v => FloatUtil.GetVector4String(v), 1);
+            YldXml.WriteRawArray(sb, Unknown_50h.DataItems, indent, "Unknown50", "", v => FloatUtil.GetVector4String(v), 1);
         }
         if (Unknown_60h?.data_items != null)
         {
@@ -2357,9 +2357,9 @@ namespace CodeWalker.GameFiles;
         {
             YldXml.WriteRawArray(sb, Unknown_90h.data_items, indent, "Unknown90", "");
         }
-        if (Unknown_A0h?.data_items != null)
+        if (Unknown_A0h?.DataItems != null)
         {
-            YldXml.WriteRawArray(sb, Unknown_A0h.data_items, indent, "UnknownA0", "", v => FloatUtil.GetVector4String(v), 1);
+            YldXml.WriteRawArray(sb, Unknown_A0h.DataItems, indent, "UnknownA0", "", v => FloatUtil.GetVector4String(v), 1);
         }
         if (Unknown_B0h?.data_items != null)
         {
@@ -2390,7 +2390,7 @@ namespace CodeWalker.GameFiles;
     {
         Unknown_180h = Xml.GetChildUIntAttribute(node, "Unknown180", "value");
         Unknown_50h = new ResourceSimpleList64_s<Vector4>();
-        Unknown_50h.data_items = Xml.GetChildRawVector4ArrayNullable(node, "Unknown50");
+        Unknown_50h.DataItems = Xml.GetChildRawVector4ArrayNullable(node, "Unknown50");
         Unknown_60h = new ResourceSimpleList64_ushort();
         Unknown_60h.data_items = Xml.GetChildRawUshortArrayNullable(node, "Unknown60");
         Unknown_70h = new ResourceSimpleList64_ushort();
@@ -2400,7 +2400,7 @@ namespace CodeWalker.GameFiles;
         Unknown_90h = new ResourceSimpleList64_ushort();
         Unknown_90h.data_items = Xml.GetChildRawUshortArrayNullable(node, "Unknown90");
         Unknown_A0h = new ResourceSimpleList64_s<Vector4>();
-        Unknown_A0h.data_items = Xml.GetChildRawVector4ArrayNullable(node, "UnknownA0");
+        Unknown_A0h.DataItems = Xml.GetChildRawVector4ArrayNullable(node, "UnknownA0");
         Unknown_B0h = new ResourceSimpleList64_ushort();
         Unknown_B0h.data_items = Xml.GetChildRawUshortArrayNullable(node, "UnknownB0");
         Unknown_C0h = new ResourceSimpleList64_ushort();
@@ -2446,7 +2446,7 @@ namespace CodeWalker.GameFiles;
     public ulong Unknown_0h; // 0x0000000000000000
     public ulong Unknown_8h; // 0x0000000000000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Unknown_0h = reader.ReadUInt64();
@@ -2457,7 +2457,7 @@ namespace CodeWalker.GameFiles;
         //if (Unknown_8h != 0)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.Unknown_0h);
@@ -2507,7 +2507,7 @@ public sealed class ClothInstance
         Init(c?.Controller);
 
         var cc = c.Controller;
-        var verts = cc?.Vertices?.data_items;
+        var verts = cc?.Vertices?.DataItems;
         if (verts != null)
         {
             if (verts.Length >= Vertices?.Length)
@@ -2587,7 +2587,7 @@ public sealed class ClothInstance
         if (Bones == null)
         { return; }
 
-        var cv = charCont?.Vertices?.data_items;
+        var cv = charCont?.Vertices?.DataItems;
         if (Vertices.Length > cv?.Length)
         { return; }
 
@@ -2600,9 +2600,9 @@ public sealed class ClothInstance
         var bsg = charCont.BridgeSimGfx;
         var vc1 = charCont.VerletCloth1;
         var unk00 = charCont.Unknown_B0h?.data_items;//anchor verts/constraints..? related to bsg.Unknown_E0h? same count as boneids
-        var winds = charCont.BoneWeightsInds?.data_items;//bone weights/indices   - numverts
-        var cons1 = vc1?.Constraints2?.data_items;//constraints? less than numverts
-        var cons2 = vc1?.Constraints?.data_items;//constraints? more than numverts
+        var winds = charCont.BoneWeightsInds?.DataItems;//bone weights/indices   - numverts
+        var cons1 = vc1?.Constraints2?.DataItems;//constraints? less than numverts
+        var cons2 = vc1?.Constraints?.DataItems;//constraints? more than numverts
         var unk0 = bsg?.Unknown_20h?.data_items;// 0-1 weights values for something?
         var unk1 = bsg?.Unknown_60h?.data_items;// cloth thickness?
         var unk2 = bsg?.Unknown_A0h?.data_items;//numverts zeroes?

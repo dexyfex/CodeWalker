@@ -50,9 +50,9 @@ namespace CodeWalker.GameFiles;
     public Dictionary<MetaHash, Expression> ExprMap { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
         Unknown_10h = reader.ReadUInt32();
         Unknown_14h = reader.ReadUInt32();
         Unknown_18h = reader.ReadUInt32();
@@ -61,9 +61,9 @@ namespace CodeWalker.GameFiles;
         Expressions = reader.ReadBlock<ResourcePointerList64<Expression>>();
         BuildMap();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
         writer.Write(Unknown_10h);
         writer.Write(Unknown_14h);
         writer.Write(Unknown_18h);
@@ -107,7 +107,7 @@ namespace CodeWalker.GameFiles;
         }
 
         ExpressionNameHashes = new ResourceSimpleList64_s<MetaHash>();
-        ExpressionNameHashes.data_items = expressionhashes.ToArray();
+        ExpressionNameHashes.DataItems = expressionhashes.ToArray();
         Expressions = new ResourcePointerList64<Expression>();
         Expressions.DataItems = expressions.ToArray();
             
@@ -153,10 +153,10 @@ namespace CodeWalker.GameFiles;
     {
         ExprMap = new Dictionary<MetaHash, Expression>();
 
-        if ((Expressions?.DataItems != null) && (ExpressionNameHashes?.data_items != null))
+        if ((Expressions?.DataItems != null) && (ExpressionNameHashes?.DataItems != null))
         {
             var exprs = Expressions.DataItems;
-            var names = ExpressionNameHashes.data_items;
+            var names = ExpressionNameHashes.DataItems;
 
             for (int i = 0; i < exprs.Length; i++)
             {
@@ -208,7 +208,7 @@ namespace CodeWalker.GameFiles;
     public Dictionary<ExpressionTrack, ExpressionTrack> BoneTracksDict { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         VFT = reader.ReadUInt32();
         Unknown_4h = reader.ReadUInt32();
@@ -253,7 +253,7 @@ namespace CodeWalker.GameFiles;
 
         #endregion
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
 
@@ -288,9 +288,9 @@ namespace CodeWalker.GameFiles;
         YedXml.ValueTag(sb, indent, "Signature", Signature.ToString()); // TODO: calculate signature?
         YedXml.ValueTag(sb, indent, "Unk7C", Unknown_7Ch.ToString());
 
-        if ((Tracks?.data_items?.Length ?? 0) > 0)
+        if ((Tracks?.DataItems?.Length ?? 0) > 0)
         {
-            YedXml.WriteItemArray(sb, Tracks.data_items, indent, "Tracks");
+            YedXml.WriteItemArray(sb, Tracks.DataItems, indent, "Tracks");
         }
 
         if ((Streams?.DataItems?.Length ?? 0) > 0)
@@ -312,7 +312,7 @@ namespace CodeWalker.GameFiles;
         Unknown_7Ch = Xml.GetChildUIntAttribute(node, "Unk7C");
 
         Tracks = new ResourceSimpleList64_s<ExpressionTrack>();
-        Tracks.data_items = XmlMeta.ReadItemArray<ExpressionTrack>(node, "Tracks");
+        Tracks.DataItems = XmlMeta.ReadItemArray<ExpressionTrack>(node, "Tracks");
 
         Streams = new ResourcePointerList64<ExpressionStream>();
         Streams.DataItems = XmlMeta.ReadItemArray<ExpressionStream>(node, "Streams");
@@ -346,12 +346,12 @@ namespace CodeWalker.GameFiles;
     {
         BoneTracksDict = new Dictionary<ExpressionTrack, ExpressionTrack>();
 
-        if (Tracks?.data_items == null) return;
+        if (Tracks?.DataItems == null) return;
 
         var mapto = new ExpressionTrack();
-        for(int i=0; i< Tracks.data_items.Length;i++)
+        for(int i=0; i< Tracks.DataItems.Length;i++)
         {
-            var bt = Tracks.data_items[i];
+            var bt = Tracks.DataItems[i];
             if ((bt.Flags & 128) == 0)
             {
                 mapto = bt;
@@ -383,7 +383,7 @@ namespace CodeWalker.GameFiles;
             }
         }
         Springs = new ResourceSimpleList64<ExpressionSpringDescriptionBlock>();
-        Springs.data_items = springs.ToArray();
+        Springs.DataItems = springs.ToArray();
     }
     public void UpdateVariables()
     {
@@ -423,7 +423,7 @@ namespace CodeWalker.GameFiles;
         }
 
         Variables = new ResourceSimpleList64_s<MetaHash>();
-        Variables.data_items = list.ToArray();
+        Variables.DataItems = list.ToArray();
 
     }
     public void UpdateStreamBuffers()
@@ -491,7 +491,7 @@ namespace CodeWalker.GameFiles;
 
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         NameHash = reader.ReadUInt32();
         Data1Length = reader.ReadUInt32();
@@ -503,7 +503,7 @@ namespace CodeWalker.GameFiles;
         Data3 = reader.ReadBytes((int)Data3Length);
         ReadInstructions();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         //WriteInstructions();//should already be done by Expression.UpdateStreamBuffers
         writer.Write(NameHash);
@@ -1351,12 +1351,12 @@ public enum ExpressionInstrType : byte
 
     public ExpressionSpringDescription Spring { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         Spring = new ExpressionSpringDescription();
         Spring.Read(reader);
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         if (Spring == null) Spring = new ExpressionSpringDescription();
         Spring.Write(writer);

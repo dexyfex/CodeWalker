@@ -39,7 +39,7 @@ namespace CodeWalker.GameFiles;
 
 public interface IFactory<T>
 {
-    static abstract T Create(ResourceDataReader reader, params Span<object> parameters);
+    static abstract T Create(ResourceDataReader reader);
 }
 
 [TypeConverter(typeof(ExpandableObjectConverter))]
@@ -57,12 +57,12 @@ public sealed class string_r : ResourceSystemBlock
     /// </summary>
     public string Value { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         Value = reader.ReadString();
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         writer.Write(Value);
     }
@@ -323,12 +323,8 @@ public sealed class string_r : ResourceSystemBlock
 [TypeConverter(typeof(ExpandableObjectConverter))]
 public abstract class ListBase<T> : ResourceSystemBlock, ICustomTypeDescriptor, IList<T> where T : IResourceSystemBlock, new()
 {
-
     // this is the data...
-    public List<T> Data { get; set; }
-
-
-
+    public List<T> Data { get; set; } = [];
 
 
     public T this[int index]
@@ -337,42 +333,13 @@ public abstract class ListBase<T> : ResourceSystemBlock, ICustomTypeDescriptor, 
         set => Data[index] = value;
     }
 
-    public int Count
-    {
-        get
-        {
-            return Data?.Count ?? 0;
-        }
-    }
+    public int Count => Data.Count;
 
-    public bool IsReadOnly
-    {
-        get
-        {
-            return false;
-        }
-    }
-
-
-
-
-
-
-    public ListBase()
-    {
-        //Data = new List<T>();
-    }
-
-
-
+    public bool IsReadOnly => false;
 
 
     public void Add(T item)
     {
-        if (Data == null)
-        {
-            Data = new List<T>();
-        }
         Data.Add(item);
     }
 
@@ -391,7 +358,12 @@ public abstract class ListBase<T> : ResourceSystemBlock, ICustomTypeDescriptor, 
         Data.CopyTo(array, arrayIndex);
     }
 
-    public IEnumerator<T> GetEnumerator()
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+    {
+        return Data.GetEnumerator();
+    }
+
+    public List<T>.Enumerator GetEnumerator()
     {
         return Data.GetEnumerator();
     }
@@ -567,69 +539,33 @@ public abstract class ListBase<T> : ResourceSystemBlock, ICustomTypeDescriptor, 
 
 
 [TypeConverter(typeof(ExpandableObjectConverter))]
-public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock where T : IResourceSystemBlock, new()
+public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock, IResourceBlock<int> where T : IResourceSystemBlock, new()
 {
     /// <summary>
     /// Gets the length of the data block.
     /// </summary>
-    public override long BlockLength
-    {
-        get
-        {
-            long length = 0;
-            if (Data != null)
-            {
-                foreach (var x in Data)
-                    length += x.BlockLength;
-            }
-            return length;
-        }
-    }
-    public override long BlockLength_Gen9
-    {
-        get
-        {
-            long length = 0;
-            if (Data != null)
-            {
-                foreach (var x in Data)
-                    length += x.BlockLength_Gen9;
-            }
-            return length;
-        }
-    }
+    public override long BlockLength => Data.Sum(x => x.BlockLength);
 
-
-    public ResourceSimpleArray()
-    {
-        //Data = new List<T>();
-    }
-
-
-
-
-
-
+    public override long BlockLength_Gen9 => Data.Sum(x => x.BlockLength_Gen9);
 
     /// <summary>
     /// Reads the data block.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
-    {
-        int numElements = Convert.ToInt32(parameters[0]);
+    public override void Read(ResourceDataReader reader) => throw new NotSupportedException($"{GetType().Name} is read with an element count.");
 
+    public void Read(ResourceDataReader reader, int numElements)
+    {
         Data = new List<T>(numElements);
         for (int i = 0; i < numElements; i++)
         {
-            T item = reader.ReadBlock<T>();
-            Data.Add(item);
+            Data.Add(reader.ReadBlock<T>());
         }
     }
 
     /// <summary>
     /// Writes the data block.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         foreach (var f in Data)
             f.Write(writer);
@@ -644,29 +580,23 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
 
         var gen9 = RpfManager.IsGen9;//TODO: this is BAD to have here, but what other option is there?
         long length = 0;
-
-        if (Data != null)
+        
+        foreach (var x in Data)
         {
-            foreach (var x in Data)
-            {
-                list.Add(new ValueTuple<long, IResourceBlock>(length, x));
-                length += gen9 ? x.BlockLength_Gen9 : x.BlockLength;
-            }
+            list.Add((length, x));
+            length += gen9 ? x.BlockLength_Gen9 : x.BlockLength;
         }
-            
 
-        return list.ToArray();
+        return [.. list];
     }
 
     public override string ToString() => $"(Count: {Count})";
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : IResourceSystemBlock, new()
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class ResourceSimpleList64<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : IResourceSystemBlock, new()
 {
-    public override long BlockLength
-    {
-        get { return 16; }
-    }
+    public override long BlockLength => 16;
 
     // structure data
     public ulong EntriesPointer { get; private set; }
@@ -675,20 +605,20 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
 
     // reference data
     //public ResourceSimpleArray<T> Entries;
-    public T[] data_items { get; set; }
+    public T[]? DataItems { get; set; }
 
-    private ResourceSimpleArray<T> data_block;//used for saving.
+    private ResourceSimpleArray<T>? _dataBlock;//used for saving.
 
 
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
-        this.EntriesPointer = reader.ReadUInt64();
-        this.EntriesCount = reader.ReadUInt16();
-        this.EntriesCapacity = reader.ReadUInt16();
+        EntriesPointer = reader.ReadUInt64();
+        EntriesCount = reader.ReadUInt16();
+        EntriesCapacity = reader.ReadUInt16();
         reader.Position += 4;
 
         // read reference data
@@ -698,12 +628,12 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
         //);
 
         //TODO: NEEDS TO BE TESTED!!!
-        data_items = new T[EntriesCount];
+        DataItems = new T[EntriesCount];
         var posbckp = reader.Position;
         reader.Position = (long)EntriesPointer;
         for (int i = 0; i < EntriesCount; i++)
         {
-            data_items[i] = reader.ReadBlock<T>();
+            DataItems[i] = reader.ReadBlock<T>();
         }
         reader.Position = posbckp;
 
@@ -712,17 +642,17 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data //TODO: fix
-        this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
-        this.EntriesCount = (ushort)(this.data_block != null ? this.data_block.Count : 0);
-        this.EntriesCapacity = (ushort)(this.data_block != null ? this.data_block.Count : 0);
+        EntriesPointer = (ulong)(_dataBlock is not null ? _dataBlock.FilePosition : 0);
+        EntriesCount = (ushort)(_dataBlock is not null ? _dataBlock.Count : 0);
+        EntriesCapacity = (ushort)(_dataBlock is not null ? _dataBlock.Count : 0);
 
         // write structure data
-        writer.Write(this.EntriesPointer);
-        writer.Write(this.EntriesCount);
-        writer.Write(this.EntriesCapacity);
+        writer.Write(EntriesPointer);
+        writer.Write(EntriesCount);
+        writer.Write(EntriesCapacity);
         writer.Write((uint)0x00000000);
     }
 
@@ -731,31 +661,30 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// </summary>
     public override IResourceBlock[] GetReferences()
     {
-        var list = new List<IResourceBlock>();
-
-        if (data_items?.Length > 0)
+        if (DataItems?.Length > 0)
         {
-            data_block = new ResourceSimpleArray<T>();
-            data_block.Data = new List<T>();
-            data_block.Data.AddRange(data_items);
-            list.Add(data_block);
+            _dataBlock = new ResourceSimpleArray<T>();
+            _dataBlock.Data =
+            [
+                .. DataItems
+            ];
+
+            return [_dataBlock];
         }
         else
         {
-            data_block = null;
+            _dataBlock = null;
         }
 
-        return list.ToArray();
+        return [];
     }
 
     public override string ToString() => $"(Count: {EntriesCount})";
 }
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourceSimpleList64_s<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : unmanaged
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class ResourceSimpleList64_s<T> : ResourceSystemBlock, IResourceNoCacheBlock where T : unmanaged
 {
-    public override long BlockLength
-    {
-        get { return 16; }
-    }
+    public override long BlockLength => 16;
 
     // structure data
     public ulong EntriesPointer { get; private set; }
@@ -763,45 +692,42 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     public ushort EntriesCapacity { get; private set; }
 
     // reference data
-    public T[] data_items { get; set; }
+    public T[]? DataItems { get; set; }
 
-    private ResourceSystemStructBlock<T> data_block;//used for saving.
+    private ResourceSystemStructBlock<T>? _dataBlock;//used for saving.
 
 
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
-        this.EntriesPointer = reader.ReadUInt64();
-        this.EntriesCount = reader.ReadUInt16();
-        this.EntriesCapacity = reader.ReadUInt16();
+        EntriesPointer = reader.ReadUInt64();
+        EntriesCount = reader.ReadUInt16();
+        EntriesCapacity = reader.ReadUInt16();
         reader.Position += 4;
 
         // read reference data
 
         //TODO: NEEDS TO BE TESTED!!!
-        data_items = reader.ReadStructsAt<T>(EntriesPointer, EntriesCount);
-
-        if (EntriesCount != EntriesCapacity)
-        { }
+        DataItems = reader.ReadStructsAt<T>(EntriesPointer, EntriesCount);
     }
 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data //TODO: fix
-        this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
-        this.EntriesCount = (ushort)(this.data_block != null ? this.data_block.ItemCount : 0);
-        this.EntriesCapacity = (ushort)(this.data_block != null ? this.data_block.ItemCount : 0);
+        EntriesPointer = (ulong)(_dataBlock?.FilePosition ?? 0);
+        EntriesCount = (ushort)(_dataBlock?.ItemCount ?? 0);
+        EntriesCapacity = (ushort)(_dataBlock?.ItemCount ?? 0);
 
         // write structure data
-        writer.Write(this.EntriesPointer);
-        writer.Write(this.EntriesCount);
-        writer.Write(this.EntriesCapacity);
+        writer.Write(EntriesPointer);
+        writer.Write(EntriesCount);
+        writer.Write(EntriesCapacity);
         writer.Write((uint)0x00000000);
     }
 
@@ -810,20 +736,18 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// </summary>
     public override IResourceBlock[] GetReferences()
     {
-        var list = new List<IResourceBlock>();
-
-        if (data_items?.Length > 0)
+        if (DataItems?.Length > 0)
         {
-            data_block = new ResourceSystemStructBlock<T>(data_items);
+            _dataBlock = new ResourceSystemStructBlock<T>(DataItems);
 
-            list.Add(data_block);
+            return [_dataBlock];
         }
         else
         {
-            data_block = null;
+            _dataBlock = null;
         }
 
-        return list.ToArray();
+        return [];
     }
 
     public override string ToString() => $"(Count: {EntriesCount})";
@@ -851,7 +775,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.EntriesPointer = reader.ReadUInt64();
@@ -868,7 +792,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data //TODO: fix
         this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -926,7 +850,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.EntriesPointer = reader.ReadUInt64();
@@ -943,7 +867,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data //TODO: fix
         this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1004,7 +928,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.EntriesPointer = reader.ReadUInt64();
@@ -1021,7 +945,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data //TODO: fix
         this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1082,7 +1006,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.EntriesPointer = reader.ReadUInt64();
@@ -1099,7 +1023,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data //TODO: fix
         this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1160,7 +1084,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.EntriesPointer = reader.ReadUInt64();
@@ -1177,7 +1101,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data //TODO: fix
         this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1238,7 +1162,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.EntriesPointer = reader.ReadUInt64();
@@ -1255,7 +1179,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data //TODO: fix
         this.EntriesPointer = (ulong)(this.data_block != null ? this.data_block.FilePosition : 0);
@@ -1297,7 +1221,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
 }
 
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourcePointerArray64<T> : ResourceSystemBlock, IList<T> where T : IResourceSystemBlock, new()
+[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourcePointerArray64<T> : ResourceSystemBlock, IList<T>, IResourceBlock<int> where T : IResourceSystemBlock, new()
 {
 
     public int GetNonEmptyNumber()
@@ -1322,10 +1246,10 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     {
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader) => throw new NotSupportedException($"{GetType().Name} is read with an element count.");
+
+    public void Read(ResourceDataReader reader, int numElements)
     {
-        var numElements = Convert.ToInt32(parameters[0]);
-        
         DataPointers = reader.ReadUlongsAt((ulong)reader.Position, (uint)numElements, false);
         
         DataItems = new T[numElements];
@@ -1335,7 +1259,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
         }
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update...
         var list = new List<ulong>();
@@ -1472,7 +1396,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     private ResourcePointerArray64<T>? _dataBlock;//used for saving.
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         this.EntriesPointer = reader.ReadUInt64();
         this.EntriesCount = reader.ReadUInt16();
@@ -1496,7 +1420,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
 
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update...
         this.EntriesPointer = (ulong)(this._dataBlock?.FilePosition ?? 0);
@@ -1599,7 +1523,7 @@ public sealed class ResourceSimpleArray<T> : ListBase<T>, IResourceNoCacheBlock 
     }
 
 
-    public IResourceBlock CheckForCast(ResourceDataReader reader, params Span<object> parameters)
+    public IResourceBlock CheckForCast(ResourceDataReader reader)
     {
         throw new NotImplementedException();
     }
@@ -1647,12 +1571,12 @@ public sealed class ResourceSystemDataBlock : ResourceSystemBlock //used for wri
     }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         Data = reader.ReadBytes(DataLength);
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         writer.Write(Data);
     }
@@ -1670,17 +1594,17 @@ public sealed class ResourceSystemStructBlock<T> : ResourceSystemBlock where T :
     {
         Items = items;
         ItemCount = Items?.Length ?? 0;
-        StructureSize = Marshal.SizeOf<T>();
+        StructureSize = Unsafe.SizeOf<T>();
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         int dataLength = ItemCount * StructureSize;
         byte[] data = reader.ReadBytes(dataLength);
         Items = [.. MetaTypes.ConvertDataArray<T>(data, 0, ItemCount)];
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
 
         byte[] data = MetaTypes.ConvertArrayToBytes(Items);

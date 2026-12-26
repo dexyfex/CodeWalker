@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Project.Panels;
 using CodeWalker.Properties;
 using CodeWalker.Utils;
@@ -148,7 +148,7 @@ namespace CodeWalker.Project
             }
             else
             {
-                GameFileCache = GameFileCacheFactory.Create(UpdateStatus, UpdateError);
+                GameFileCache = GameFileCacheFactory.Create(UpdateStatus);
                 new Thread(new ThreadStart(() =>
                 {
                     GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
@@ -170,23 +170,6 @@ namespace CodeWalker.Project
                 {
                     //TODO: status text
                     //StatusLabel.Text = text;
-                }
-            }
-            catch { }
-        }
-        private void UpdateError(string text)
-        {
-            Trace.TraceError(text);
-            try
-            {
-                if (InvokeRequired)
-                {
-                    BeginInvoke(new Action(() => { UpdateError(text); }));
-                }
-                else
-                {
-                    //TODO: error text
-                    //ErrorLabel.Text = text;
                 }
             }
             catch { }

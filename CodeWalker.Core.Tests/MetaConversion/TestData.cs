@@ -34,7 +34,7 @@ internal static class TestData
     };
 
     // A meta pointer packs a 1-based block ID into the low 12 bits and a byte offset into the next 20.
-    public static ulong Ptr(int blockId, int offset) => new MetaPOINTER(blockId, offset).Pointer;
+    public static ulong Ptr(int blockId, int offset) => new MetaPointer(blockId, offset).Pointer;
 
     public static PsoFile Pso(byte[] data, params PsoDataMappingEntry[] entries)
     {

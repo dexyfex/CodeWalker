@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -150,9 +150,9 @@ public class Gen9Converter
                         }
                         File.Copy(path, outpath);
 
-                        //var rpflog = new Action<string>((str) => { });
                         var rpf = new RpfFile(outpath, relpath);
-                        rpf.ScanStructure(Log, Log);//rpflog
+                        rpf.ScanStructure();
+                        if (rpf.LastException != null) Log($"{relpath} - Couldn't read the RPF: {rpf.LastException.Message}");
 
                         //check if anything needs converting first?
                         //make sure to process child rpf's first!

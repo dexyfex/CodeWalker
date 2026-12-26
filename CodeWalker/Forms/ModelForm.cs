@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.Rendering;
 using CodeWalker.Utils;
@@ -129,6 +129,7 @@ namespace CodeWalker.Forms
 
         MetaHash ModelHash;
         BaseArchetype ModelArchetype = null;
+        TextureDictionary LooseTextureDict = null; //ytd found next to a model opened from the filesystem
         bool EnableRootMotion = false;
 
 
@@ -359,7 +360,7 @@ namespace CodeWalker.Forms
                     if (!timecycle.Inited)
                     {
                         //UpdateStatus("Loading timecycles...");
-                        timecycle.Init(gameFileCache, UpdateStatus);
+                        timecycle.Init(gameFileCache);
                         timecycle.SetTime(renderer.timeofday);
                         //UpdateStatus("Timecycles loaded.");
                     }
@@ -375,7 +376,7 @@ namespace CodeWalker.Forms
                             try
                             {
                                 UpdateStatus("Loading weather...");
-                                weather.Init(gameFileCache, UpdateStatus, timecycle);
+                                weather.Init(gameFileCache, timecycle);
                                 UpdateStatus("Weather loaded.");
 
                                 if (currentArchetype != null)
@@ -395,7 +396,7 @@ namespace CodeWalker.Forms
                         //if (!clouds.Inited)
                         //{
                         //    UpdateStatus("Loading clouds...");
-                        //    clouds.Init(gameFileCache, UpdateStatus, weather);
+                        //    clouds.Init(gameFileCache, weather);
                         //    UpdateStatus("Clouds loaded.");
                         //}
                     }
@@ -505,6 +506,36 @@ namespace CodeWalker.Forms
             }
 
             return arch;
+        }
+
+        private TextureDictionary TryLoadLooseTextureDict(RpfFileEntry entry, string txdName)
+        {
+            //models opened from the filesystem aren't in the GameFileCache, so their ytd won't be found by hash.
+            //look for a ytd with the same name next to the model file instead.
+            if ((entry == null) || (entry.File != null) || string.IsNullOrEmpty(txdName)) return null;
+            var dir = Path.GetDirectoryName(entry.Path);
+            if (string.IsNullOrEmpty(dir)) return null;
+            var path = Path.Combine(dir, txdName + ".ytd");
+            if (!File.Exists(path)) return null;
+
+            try
+            {
+                var data = File.ReadAllBytes(path);
+                var e = RpfFile.CreateResourceFileEntry(ref data, 0);
+                data = ResourceBuilder.Decompress(data);
+                e.Name = Path.GetFileName(path);
+                e.NameHash = JenkHash.GenHash(e.NameLower);
+                e.ShortNameHash = JenkHash.GenHash(txdName.ToLowerInvariant());
+                e.Path = path;
+                var ytd = new YtdFile();
+                ytd.Load(data, e);
+                return ytd.TextureDict;
+            }
+            catch (Exception ex)
+            {
+                LogError($"Unable to load texture dictionary {path}: {ex.Message}");
+                return null;
+            }
         }
 
 
@@ -692,7 +723,7 @@ namespace CodeWalker.Forms
                 {
                     if (ModelArchetype == null) ModelArchetype = TryGetArchetype(ModelHash);
 
-                    renderer.RenderDrawable(Ydr.Drawable, ModelArchetype, null, ModelHash, null, null, AnimClip);
+                    renderer.RenderDrawable(Ydr.Drawable, ModelArchetype, null, ModelHash, LooseTextureDict, null, AnimClip);
                 }
             }
             else if (Ydd != null)
@@ -706,7 +737,7 @@ namespace CodeWalker.Forms
                         {
                             var arch = TryGetArchetype(kvp.Key);
 
-                            renderer.RenderDrawable(kvp.Value, arch, null, Ydd.RpfFileEntry.ShortNameHash, null, null, AnimClip);
+                            renderer.RenderDrawable(kvp.Value, arch, null, Ydd.RpfFileEntry.ShortNameHash, LooseTextureDict, null, AnimClip);
                         }
                     }
                 }
@@ -736,7 +767,7 @@ namespace CodeWalker.Forms
 
                         if (ModelArchetype == null) ModelArchetype = TryGetArchetype(ModelHash);
 
-                        renderer.RenderFragment(ModelArchetype, null, f, ModelHash, AnimClip);
+                        renderer.RenderFragment(ModelArchetype, null, f, ModelHash, AnimClip, LooseTextureDict);
                     }
                 }
             }
@@ -773,6 +804,7 @@ namespace CodeWalker.Forms
             Ydr = ydr;
             rpfFileEntry = Ydr.RpfFileEntry;
             ModelHash = Ydr.RpfFileEntry?.ShortNameHash ?? 0;
+            LooseTextureDict = TryLoadLooseTextureDict(rpfFileEntry, rpfFileEntry?.GetShortNameLower());
             if (ModelHash != 0)
             {
                 ModelArchetype = TryGetArchetype(ModelHash);
@@ -793,7 +825,7 @@ namespace CodeWalker.Forms
                 Skeleton = ydr.Drawable.Skeleton;
             }
 
-            if(ydr.Drawable?.LightAttributes.data_items.Length > 0)
+            if(ydr.Drawable?.LightAttributes.DataItems.Length > 0)
             {
                 DeferredShadingCheckBox.Checked = true;
             }
@@ -807,6 +839,7 @@ namespace CodeWalker.Forms
             FileName = ydd.Name;
             Ydd = ydd;
             rpfFileEntry = Ydd.RpfFileEntry;
+            LooseTextureDict = TryLoadLooseTextureDict(rpfFileEntry, rpfFileEntry?.GetShortNameLower());
 
             if (Ydd.Drawables != null)
             {
@@ -825,7 +858,7 @@ namespace CodeWalker.Forms
 
             foreach(var draw in ydd.Drawables)
             {
-                if (draw?.LightAttributes.data_items.Length > 0)
+                if (draw?.LightAttributes.DataItems.Length > 0)
                 {
                     DeferredShadingCheckBox.Checked = true;
                     break;
@@ -847,8 +880,10 @@ namespace CodeWalker.Forms
             var namelower = Yft.RpfFileEntry?.GetShortNameLower();
             if (namelower?.EndsWith("_hi") ?? false)
             {
-                ModelHash = JenkHash.GenHash(namelower.Substring(0, namelower.Length - 3));
+                namelower = namelower.Substring(0, namelower.Length - 3);
+                ModelHash = JenkHash.GenHash(namelower);
             }
+            LooseTextureDict = TryLoadLooseTextureDict(rpfFileEntry, namelower);
             if (ModelHash != 0)
             {
                 ModelArchetype = TryGetArchetype(ModelHash);
@@ -871,7 +906,7 @@ namespace CodeWalker.Forms
                 Skeleton = dr.Skeleton;
             }
 
-            if (yft.Fragment?.LightAttributes.data_items.Length > 0)
+            if (yft.Fragment?.LightAttributes.DataItems.Length > 0)
             {
                 DeferredShadingCheckBox.Checked = true;
             }
@@ -1946,7 +1981,7 @@ namespace CodeWalker.Forms
                         else
                         {
                             var texhash = t.NameHash;
-                            tex = tryGetTexture(texhash, txdHash);
+                            tex = LooseTextureDict?.Lookup(texhash) ?? tryGetTexture(texhash, txdHash);
                             if (tex == null)
                             {
                                 var ptxdhash = gameFileCache.TryGetParentYtdHash(txdHash);

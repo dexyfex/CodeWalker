@@ -16,7 +16,7 @@ namespace CodeWalker.GameFiles;
 [TC(typeof(EXP))] public sealed class CutFile : PackedFile
 {
     public RpfFileEntry FileEntry { get; set; }
-    public PsoFile Pso { get; set; }
+    public PsoFile? Pso { get; set; }
 
 
     public CutsceneFile2 CutsceneFile2 { get; set; }
@@ -30,7 +30,7 @@ namespace CodeWalker.GameFiles;
     }
 
 
-    public void Load(byte[] data, RpfFileEntry entry)
+    public void Load(byte[] data, RpfFileEntry? entry)
     {
         FileEntry = entry;
 

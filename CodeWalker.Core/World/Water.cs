@@ -18,7 +18,7 @@ public sealed class Water
     public List<WaterCalmingQuad> CalmingQuads = new List<WaterCalmingQuad>();
     public List<WaterWaveQuad> WaveQuads = new List<WaterWaveQuad>();
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus)
+    public void Init(GameFileCache gameFileCache)
     {
         GameFileCache = gameFileCache;
 

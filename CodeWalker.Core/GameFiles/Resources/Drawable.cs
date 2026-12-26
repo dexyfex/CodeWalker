@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -57,7 +58,7 @@ namespace CodeWalker.GameFiles;
     }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -95,7 +96,7 @@ namespace CodeWalker.GameFiles;
         //if (Unknown_38h != 0)
         //{ }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.TextureDictionaryPointer = (ulong)(this.TextureDictionary != null ? this.TextureDictionary.FilePosition : 0);
@@ -234,7 +235,7 @@ namespace CodeWalker.GameFiles;
     public byte G9_Unknown_38h;
     public ShaderParamInfosG9 G9_ParamInfos { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         if (reader.IsGen9)
         {
@@ -252,7 +253,7 @@ namespace CodeWalker.GameFiles;
             RenderBucketMask = reader.ReadUInt32();
 
             G9_ParamInfos = reader.ReadBlockAt<ShaderParamInfosG9>(G9_ParamInfosPointer);
-            ParametersList = reader.ReadBlockAt<ShaderParametersBlock>(ParametersPointer, 0, this);
+            ParametersList = reader.ReadBlockAt<ShaderParametersBlock, (int, ShaderFX)>(ParametersPointer, (0, this));
             FileName = JenkHash.GenHash(Name.ToCleanString() + ".sps");//TODO: get mapping from G9_Preset to legacy FileName
 
             if (G9_UnknownParamsPointer != 0)
@@ -293,10 +294,9 @@ namespace CodeWalker.GameFiles;
             this.Unknown_28h = reader.ReadUInt64();
 
             // read reference data
-            this.ParametersList = reader.ReadBlockAt<ShaderParametersBlock>(
+            this.ParametersList = reader.ReadBlockAt<ShaderParametersBlock, (int, ShaderFX)>(
                 this.ParametersPointer, // offset
-                this.ParameterCount,
-                this
+                (this.ParameterCount, this)
             );
 
             //// just testing...
@@ -336,7 +336,7 @@ namespace CodeWalker.GameFiles;
 
         }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         if (writer.IsGen9)
         {
@@ -591,7 +591,7 @@ namespace CodeWalker.GameFiles;
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ShaderParametersBlock : ResourceSystemBlock
+[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ShaderParametersBlock : ResourceSystemBlock, IResourceBlock<(int Count, ShaderFX Owner)>
 {
 
     public override long BlockLength
@@ -679,10 +679,11 @@ namespace CodeWalker.GameFiles;
     public byte[] G9_Samplers { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader) => throw new NotSupportedException($"{nameof(ShaderParametersBlock)} is read with a count and owner.");
+
+    public void Read(ResourceDataReader reader, (int Count, ShaderFX Owner) args)
     {
-        Count = Convert.ToInt32(parameters[0]);
-        Owner = parameters[1] as ShaderFX;
+        (Count, Owner) = args;
 
         if (reader.IsGen9)
         {
@@ -911,7 +912,7 @@ namespace CodeWalker.GameFiles;
         }
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         if (writer.IsGen9)
         {
@@ -973,18 +974,14 @@ namespace CodeWalker.GameFiles;
                     else
                     { }
                 }
-                void writeStruct<T>(int o, T val) where T : struct
+                void writeStruct<T>(int o, T val) where T : unmanaged
                 {
-                    int size = Marshal.SizeOf(typeof(T));
-                    IntPtr ptr = Marshal.AllocHGlobal(size);
-                    Marshal.StructureToPtr(val, ptr, true);
-                    Marshal.Copy(ptr, buf0, o, size);
-                    Marshal.FreeHGlobal(ptr);
+                    MemoryMarshal.Write(buf0.AsSpan(o, Unsafe.SizeOf<T>()), in val);
                 }
-                void writeStructs<T>(int o, T[] val) where T : struct
+                void writeStructs<T>(int o, T[] val) where T : unmanaged
                 {
                     if (val == null) return;
-                    int size = Marshal.SizeOf(typeof(T));
+                    int size = Unsafe.SizeOf<T>();
                     foreach (var v in val)
                     {
                         writeStruct(o, v);
@@ -1314,7 +1311,7 @@ namespace CodeWalker.GameFiles;
     public byte Unknown2 { get; set; } = 0xc;//12  threads buffer copy count..?
     public ShaderParamInfoG9[] Params { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         NumBuffers = reader.ReadByte();
         NumTextures = reader.ReadByte();
@@ -1334,7 +1331,7 @@ namespace CodeWalker.GameFiles;
         { }
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         writer.Write(NumBuffers);
         writer.Write(NumTextures);
@@ -1425,7 +1422,7 @@ public enum ShaderParamTypeG9 : byte
     public Matrix3_s[]? BoneTransforms; //for rendering
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -1453,7 +1450,7 @@ public enum ShaderParamTypeG9 : byte
 
         // read reference data
         this.BoneTags = reader.ReadBlockAt<ResourcePointerArray64<SkeletonBoneTag>>(this.BoneTagsPointer, this.BoneTagsCapacity);
-        this.Bones = reader.ReadBlockAt<SkeletonBonesBlock>((this.BonesPointer != 0) ? (BonesPointer - 16) : 0, (uint)this.BonesCount);
+        this.Bones = reader.ReadBlockAt<SkeletonBonesBlock>((this.BonesPointer != 0) ? (BonesPointer - 16) : 0, this.BonesCount);
         this.TransformationsInverted = reader.ReadStructsAt<Matrix4x4>(this.TransformationsInvertedPointer, this.BonesCount);
         this.Transformations = reader.ReadStructsAt<Matrix4x4>(this.TransformationsPointer, this.BonesCount);
         this.ParentIndices = reader.ReadShortsAt(this.ParentIndicesPointer, this.BonesCount);
@@ -1490,7 +1487,7 @@ public enum ShaderParamTypeG9 : byte
         //if (Unknown_68h != 0)
         //{ }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.BoneTagsPointer = (ulong)(this.BoneTags != null ? this.BoneTags.FilePosition : 0);
@@ -2074,7 +2071,7 @@ public enum ShaderParamTypeG9 : byte
 
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class SkeletonBonesBlock : ResourceSystemBlock
+[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class SkeletonBonesBlock : ResourceSystemBlock, IResourceBlock<int>
 {
     public override long BlockLength
     {
@@ -2099,16 +2096,17 @@ public enum ShaderParamTypeG9 : byte
     public Bone[] Items { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader) => throw new NotSupportedException($"{nameof(SkeletonBonesBlock)} is read with a bone count.");
+
+    public void Read(ResourceDataReader reader, int count)
     {
         Count = reader.ReadUInt32();
         Unk0 = reader.ReadUInt32();
         Unk1 = reader.ReadUInt32();
         Unk2 = reader.ReadUInt32();
 
-        var count = (uint)parameters[0];
         var items = new Bone[count];
-        for (uint i = 0; i < count; i++)
+        for (int i = 0; i < count; i++)
         {
             items[i] = reader.ReadBlock<Bone>();
         }
@@ -2126,7 +2124,7 @@ public enum ShaderParamTypeG9 : byte
 
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         Count = (uint)(Items?.Length ?? 0);
 
@@ -2172,7 +2170,7 @@ public enum ShaderParamTypeG9 : byte
     // reference data
     public SkeletonBoneTag Next { get; set; } //don't know why it's linked here
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.BoneTag = reader.ReadUInt32();
@@ -2184,7 +2182,7 @@ public enum ShaderParamTypeG9 : byte
             this.NextPointer // offset
         );
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.NextPointer = (ulong)(this.Next != null ? this.Next.FilePosition : 0);
@@ -2632,7 +2630,7 @@ enum EPedBoneId : ushort
     public Matrix4x4 AbsTransform;//original absolute transform from loaded file, calculated from bones hierarchy
     public Vector4 TransformUnk { get; set; } //unknown value (column 4) from skeleton's transform array, used for IO purposes
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Rotation = reader.ReadVector4().ToQuaternion();
@@ -2671,7 +2669,7 @@ enum EPedBoneId : ushort
         //{ }
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.NamePointer = (ulong)(this.NameBlock != null ? this.NameBlock.FilePosition : 0);
@@ -2836,7 +2834,7 @@ enum EPedBoneId : ushort
     private ResourceSystemStructBlock<JointTranslationLimit_s> TranslationLimitsBlock = null;
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -2873,7 +2871,7 @@ enum EPedBoneId : ushort
 
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.RotationLimitsPointer = (ulong)(this.RotationLimitsBlock != null ? this.RotationLimitsBlock.FilePosition : 0);
@@ -3079,7 +3077,8 @@ enum EPedBoneId : ushort
 
 
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class DrawableModelsBlock : ResourceSystemBlock
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class DrawableModelsBlock : ResourceSystemBlock, IResourceBlock<DrawableBase>
 {
     public override long BlockLength
     {
@@ -3097,11 +3096,11 @@ enum EPedBoneId : ushort
 
     public DrawableBase Owner;
 
-    public DrawableModel[] High { get; set; }
-    public DrawableModel[] Med { get; set; }
-    public DrawableModel[] Low { get; set; }
-    public DrawableModel[] VLow { get; set; }
-    public DrawableModel[] Extra { get; set; } //shouldn't be used
+    public DrawableModel[]? High { get; set; }
+    public DrawableModel[]? Med { get; set; }
+    public DrawableModel[]? Low { get; set; }
+    public DrawableModel[]? VLow { get; set; }
+    public DrawableModel[]? Extra { get; set; } //shouldn't be used
 
     public ResourcePointerListHeader HighHeader { get; set; }
     public ResourcePointerListHeader MedHeader { get; set; }
@@ -3109,16 +3108,18 @@ enum EPedBoneId : ushort
     public ResourcePointerListHeader VLowHeader { get; set; }
     public ResourcePointerListHeader ExtraHeader { get; set; }
 
-    public ulong[] HighPointers { get; set; }
-    public ulong[] MedPointers { get; set; }
-    public ulong[] LowPointers { get; set; }
-    public ulong[] VLowPointers { get; set; }
-    public ulong[] ExtraPointers { get; set; }
+    public ulong[]? HighPointers { get; set; }
+    public ulong[]? MedPointers { get; set; }
+    public ulong[]? LowPointers { get; set; }
+    public ulong[]? VLowPointers { get; set; }
+    public ulong[]? ExtraPointers { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader) => throw new NotSupportedException($"{nameof(DrawableModelsBlock)} is read with its owner.");
+
+    public void Read(ResourceDataReader reader, DrawableBase owner)
     {
-        Owner = parameters[0] as DrawableBase;
+        Owner = owner;
         var pos = (ulong)reader.Position;
         var highPointer = (Owner?.DrawableModelsHighPointer ?? 0);
         var medPointer = (Owner?.DrawableModelsMediumPointer ?? 0);
@@ -3158,7 +3159,7 @@ enum EPedBoneId : ushort
         }
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
 
         ResourcePointerListHeader makeHeader(ref long p, int c)
@@ -3192,31 +3193,31 @@ enum EPedBoneId : ushort
         }
 
         var ptr = writer.Position;
-        if (High != null)
+        if (High is not null)
         {
             HighHeader = makeHeader(ref ptr, High.Length);
             HighPointers = makePointers(ref ptr, High);
             write(HighHeader, HighPointers, High);
         }
-        if (Med != null)
+        if (Med is not null)
         {
             MedHeader = makeHeader(ref ptr, Med.Length);
             MedPointers = makePointers(ref ptr, Med);
             write(MedHeader, MedPointers, Med);
         }
-        if (Low != null)
+        if (Low is not null)
         {
             LowHeader = makeHeader(ref ptr, Low.Length);
             LowPointers = makePointers(ref ptr, Low);
             write(LowHeader, LowPointers, Low);
         }
-        if (VLow != null)
+        if (VLow is not null)
         {
             VLowHeader = makeHeader(ref ptr, VLow.Length);
             VLowPointers = makePointers(ref ptr, VLow);
             write(VLowHeader, VLowPointers, VLow);
         }
-        if (Extra != null)
+        if (Extra is not null)
         {
             ExtraHeader = makeHeader(ref ptr, Extra.Length);
             ExtraPointers = makePointers(ref ptr, Extra);
@@ -3227,34 +3228,24 @@ enum EPedBoneId : ushort
 
 
     private long Pad(long o) => ((16 - (o % 16)) % 16);
-    private long HeaderLength(int listlength) => 16 + ((listlength) * 8);
-    private long ListLength(DrawableModel[] list, long o)
+    private long HeaderLength(int listlength) => 16 + (listlength * 8);
+    private long ListLength(DrawableModel[]? list, long o)
     {
-        if (list == null) return 0;
+        if (list is null)
+            return 0;
         long l = 0;
         l += HeaderLength(list.Length);
-        foreach (var m in list) l += Pad(l) + m.BlockLength;
+        foreach (var m in list)
+            l += Pad(l) + m.BlockLength;
+
         return Pad(o) + l;
     }
 
 
-    public override ValueTuple<long, IResourceBlock>[] GetParts()
+    public override (long, IResourceBlock)[] GetParts()
     {
-        var parts = new List<ValueTuple<long, IResourceBlock>>();
+        var parts = new List<(long, IResourceBlock)>();
         parts.AddRange(base.GetParts());
-
-        void addParts(ref long p, DrawableModel[] a)
-        {
-            if (a == null) return;
-            p += Pad(p);
-            p += HeaderLength(a.Length);
-            foreach (var m in a)
-            {
-                p += Pad(p);
-                parts.Add(new ValueTuple<long, IResourceBlock>(p, m));
-                p += m.BlockLength;
-            }
-        }
 
         var ptr = (long)0;
         addParts(ref ptr, High);
@@ -3263,31 +3254,54 @@ enum EPedBoneId : ushort
         addParts(ref ptr, VLow);
         addParts(ref ptr, Extra);
 
-        return parts.ToArray();
-    }
+        return [.. parts];
 
+        void addParts(ref long p, DrawableModel[]? a)
+        {
+            if (a == null)
+                return;
+
+            p += Pad(p);
+            p += HeaderLength(a.Length);
+            foreach (var m in a)
+            {
+                p += Pad(p);
+                parts.Add((p, m));
+                p += m.BlockLength;
+            }
+        }
+    }
 
     public long GetHighPointer()
     {
-        if (High == null) return 0;
+        if (High is null)
+            return 0;
+
         return FilePosition;
     }
+
     public long GetMedPointer()
     {
-        if (Med == null) return 0;
+        if (Med is null)
+            return 0;
+
         var p = FilePosition;
         p += ListLength(High, p);
         p += Pad(p);
         return p;
     }
+
     public long GetLowPointer()
     {
-        if (Low == null) return 0;
+        if (Low is null)
+            return 0;
+
         var p = GetMedPointer();
         p += ListLength(Med, p);
         p += Pad(p);
         return p;
     }
+
     public long GetVLowPointer()
     {
         if (VLow == null) return 0;
@@ -3296,6 +3310,7 @@ enum EPedBoneId : ushort
         p += Pad(p);
         return p;
     }
+
     public long GetExtraPointer()
     {
         if (Extra == null) return 0;
@@ -3307,7 +3322,8 @@ enum EPedBoneId : ushort
 
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class DrawableModel : ResourceSystemBlock, IMetaXmlItem
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class DrawableModel : ResourceSystemBlock, IMetaXmlItem
 {
     public override long BlockLength
     {
@@ -3345,10 +3361,10 @@ enum EPedBoneId : ushort
     public uint SkeletonBinding { get; set; }//4th byte is bone index, 2nd byte for skin meshes
     public ushort RenderMaskFlags { get; set; } //First byte is called "Mask" in GIMS EVO
     public ushort GeometriesCount3 { get; set; } //always equal to GeometriesCount1, is it ShaderMappingCount?
-    public ushort[] ShaderMapping { get; set; }
-    public ulong[] GeometryPointers { get; set; }
-    public AABB_s[] BoundsData { get; set; }
-    public DrawableGeometry[] Geometries { get; set; }
+    public ushort[]? ShaderMapping { get; set; }
+    public ulong[]? GeometryPointers { get; set; }
+    public AABB_s[]? BoundsData { get; set; }
+    public DrawableGeometry[]? Geometries { get; set; }
 
     public byte BoneIndex
     {
@@ -3392,14 +3408,14 @@ enum EPedBoneId : ushort
         get
         {
             long val = 0;
-            if (Geometries != null)
+            if (Geometries is not null)
             {
                 foreach(var geom in Geometries)
                 {
                     val += geom?.MemoryUsage ?? 0;
                 }
             }
-            if (BoundsData != null)
+            if (BoundsData is not null)
             {
                 val += BoundsData.Length * 32;
             }
@@ -3407,127 +3423,66 @@ enum EPedBoneId : ushort
         }
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
-        this.VFT = reader.ReadUInt32();
-        this.Unknown_4h = reader.ReadUInt32();
-        this.GeometriesPointer = reader.ReadUInt64();
-        this.GeometriesCount1 = reader.ReadUInt16();
-        this.GeometriesCount2 = reader.ReadUInt16();
-        this.Unknown_14h = reader.ReadUInt32();
-        this.BoundsPointer = reader.ReadUInt64();
-        this.ShaderMappingPointer = reader.ReadUInt64();
-        this.SkeletonBinding = reader.ReadUInt32();
-        this.RenderMaskFlags = reader.ReadUInt16();
-        this.GeometriesCount3 = reader.ReadUInt16();
+        VFT = reader.ReadUInt32();
+        Unknown_4h = reader.ReadUInt32();
+        GeometriesPointer = reader.ReadUInt64();
+        GeometriesCount1 = reader.ReadUInt16();
+        GeometriesCount2 = reader.ReadUInt16();
+        Unknown_14h = reader.ReadUInt32();
+        BoundsPointer = reader.ReadUInt64();
+        ShaderMappingPointer = reader.ReadUInt64();
+        SkeletonBinding = reader.ReadUInt32();
+        RenderMaskFlags = reader.ReadUInt16();
+        GeometriesCount3 = reader.ReadUInt16();
 
-        this.ShaderMapping = reader.ReadUshortsAt(this.ShaderMappingPointer, this.GeometriesCount1, false);
-        this.GeometryPointers = reader.ReadUlongsAt(this.GeometriesPointer, this.GeometriesCount1, false);
-        this.BoundsData = reader.ReadStructsAt<AABB_s>(this.BoundsPointer, (uint)(this.GeometriesCount1 > 1 ? this.GeometriesCount1 + 1 : this.GeometriesCount1), false);
-        this.Geometries = reader.ReadBlocks<DrawableGeometry>(this.GeometryPointers);
+        ShaderMapping = reader.ReadUshortsAt(ShaderMappingPointer, GeometriesCount1, false);
+        GeometryPointers = reader.ReadUlongsAt(GeometriesPointer, GeometriesCount1, false);
+        BoundsData = reader.ReadStructsAt<AABB_s>(BoundsPointer, (uint)(GeometriesCount1 > 1 ? GeometriesCount1 + 1 : GeometriesCount1), false);
+        Geometries = reader.ReadBlocks<DrawableGeometry>(GeometryPointers);
 
-        if (Geometries != null)
+        if (Geometries is not null)
         {
             for (int i = 0; i < Geometries.Length; i++)
             {
                 var geom = Geometries[i];
                 if (geom != null)
                 {
-                    geom.ShaderID = ((ShaderMapping != null) && (i < ShaderMapping.Length)) ? ShaderMapping[i] : (ushort)0;
-                    geom.AABB = (BoundsData != null) ? ((BoundsData.Length > 1) && ((i + 1) < BoundsData.Length)) ? BoundsData[i + 1] : BoundsData[0] : new AABB_s();
+                    geom.ShaderID = (ShaderMapping is not null && (i < ShaderMapping.Length)) ? ShaderMapping[i] : (ushort)0;
+                    geom.AABB = (BoundsData is not null) ? ((BoundsData.Length > 1) && ((i + 1) < BoundsData.Length)) ? BoundsData[i + 1] : BoundsData[0] : new AABB_s();
                 }
             }
         }
-
-
-        ////just testing!
-        /*
-        //var pos = (ulong)reader.Position;
-        //var off = (ulong)0;
-        //if (ShaderMappingPointer != (pos + off))
-        //{ }//no hit
-        //off += (ulong)(GeometriesCount1 * 2); //ShaderMapping
-        //if (GeometriesCount1 == 1) off += 6;
-        //else off += ((16 - (off % 16)) % 16);
-        //if (GeometriesPointer != (pos + off))
-        //{ }//no hit
-        //off += (ulong)(GeometriesCount1 * 8); //Geometries pointers
-        //off += ((16 - (off % 16)) % 16);
-        //if (BoundsPointer != (pos + off))
-        //{ }//no hit
-        //off += (ulong)((GeometriesCount1 + ((GeometriesCount1 > 1) ? 1 : 0)) * 32); //BoundsData
-        //if ((GeometryPointers != null) && (Geometries != null))
-        //{
-        //    for (int i = 0; i < GeometriesCount1; i++)
-        //    {
-        //        var geomptr = GeometryPointers[i];
-        //        var geom = Geometries[i];
-        //        if (geom != null)
-        //        {
-        //            off += ((16 - (off % 16)) % 16);
-        //            if (geomptr != (pos + off))
-        //            { }//no hit
-        //            off += (ulong)geom.BlockLength;
-        //        }
-        //        else
-        //        { }//no hit
-        //    }
-        //}
-        //else
-        //{ }//no hit
-
-        //if (SkeletonBindUnk2 != 0)
-        //{ }//no hit
-        //switch (SkeletonBindUnk1)
-        //{
-        //    case 0:
-        //        break;
-        //    case 43://des_plog_light_root.ydr, des_heli_scrapyard_skin002.ydr, v_74_it1_ceiling_smoke_02_skin.ydr, buzzard2.yft, vader.yft, zombiea.yft
-        //        break;
-        //    default:
-        //        break;//no hit
-        //}
-        //switch (HasSkin)
-        //{
-        //    case 0:
-        //    case 1:
-        //        break;
-        //    default:
-        //        break;//no hit
-        //}
-        //if (Unknown_4h != 1)
-        //{ }//no hit
-        //if (Unknown_14h != 0)
-        //{ }//no hit
-        */
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
-        this.GeometriesCount1 = (ushort)(this.Geometries != null ? this.Geometries.Length : 0);
-        this.GeometriesCount2 = this.GeometriesCount1;//is this correct?
-        this.GeometriesCount3 = this.GeometriesCount1;//is this correct?
+        GeometriesCount1 = (ushort)(Geometries?.Length ?? 0);
+        GeometriesCount2 = GeometriesCount1;//is this correct?
+        GeometriesCount3 = GeometriesCount1;//is this correct?
             
         long pad(long o) => ((16 - (o % 16)) % 16);
         var off = writer.Position + 48;
-        this.ShaderMappingPointer = (ulong)off;
+        ShaderMappingPointer = (ulong)off;
         off += (GeometriesCount1 * 2); //ShaderMapping
         if (GeometriesCount1 == 1) off += 6;
         else off += pad(off);
-        this.GeometriesPointer = (ulong)off;
+        GeometriesPointer = (ulong)off;
         off += (GeometriesCount1 * 8); //Geometries pointers
         off += pad(off);
-        this.BoundsPointer = (ulong)off;
+        BoundsPointer = (ulong)off;
         off += (BoundsData.Length) * 32; //BoundsData
-        this.GeometryPointers = new ulong[GeometriesCount1];
+        GeometryPointers = new ulong[GeometriesCount1];
         for (int i = 0; i < GeometriesCount1; i++)
         {
             var geom = (Geometries != null) ? Geometries[i] : null;
             if (geom != null)
             {
                 off += pad(off);
-                this.GeometryPointers[i] = (ulong)off;
+                GeometryPointers[i] = (ulong)off;
                 off += geom.BlockLength; //Geometries
             }
         }
@@ -3535,17 +3490,17 @@ enum EPedBoneId : ushort
 
 
         // write structure data
-        writer.Write(this.VFT);
-        writer.Write(this.Unknown_4h);
-        writer.Write(this.GeometriesPointer);
-        writer.Write(this.GeometriesCount1);
-        writer.Write(this.GeometriesCount2);
-        writer.Write(this.Unknown_14h);
-        writer.Write(this.BoundsPointer);
-        writer.Write(this.ShaderMappingPointer);
-        writer.Write(this.SkeletonBinding);
-        writer.Write(this.RenderMaskFlags);
-        writer.Write(this.GeometriesCount3);
+        writer.Write(VFT);
+        writer.Write(Unknown_4h);
+        writer.Write(GeometriesPointer);
+        writer.Write(GeometriesCount1);
+        writer.Write(GeometriesCount2);
+        writer.Write(Unknown_14h);
+        writer.Write(BoundsPointer);
+        writer.Write(ShaderMappingPointer);
+        writer.Write(SkeletonBinding);
+        writer.Write(RenderMaskFlags);
+        writer.Write(GeometriesCount3);
 
 
         for (int i = 0; i < GeometriesCount1; i++)
@@ -3749,121 +3704,55 @@ enum EPedBoneId : ushort
     }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
-        this.VFT = reader.ReadUInt32();
-        this.Unknown_4h = reader.ReadUInt32();
-        this.Unknown_8h = reader.ReadUInt64();
-        this.Unknown_10h = reader.ReadUInt64();
-        this.VertexBufferPointer = reader.ReadUInt64();
-        this.Unknown_20h = reader.ReadUInt64();
-        this.Unknown_28h = reader.ReadUInt64();
-        this.Unknown_30h = reader.ReadUInt64();
-        this.IndexBufferPointer = reader.ReadUInt64();
-        this.Unknown_40h = reader.ReadUInt64();
-        this.Unknown_48h = reader.ReadUInt64();
-        this.Unknown_50h = reader.ReadUInt64();
-        this.IndicesCount = reader.ReadUInt32();
-        this.TrianglesCount = reader.ReadUInt32();
-        this.VerticesCount = reader.ReadUInt16();
-        this.Unknown_62h = reader.ReadUInt16();
-        this.Unknown_64h = reader.ReadUInt32();
-        this.BoneIdsPointer = reader.ReadUInt64();
-        this.VertexStride = reader.ReadUInt16();
-        this.BoneIdsCount = reader.ReadUInt16();
-        this.Unknown_74h = reader.ReadUInt32();
-        this.VertexDataPointer = reader.ReadUInt64();
-        this.Unknown_80h = reader.ReadUInt64();
-        this.Unknown_88h = reader.ReadUInt64();
-        this.Unknown_90h = reader.ReadUInt64();
+        VFT = reader.ReadUInt32();
+        Unknown_4h = reader.ReadUInt32();
+        Unknown_8h = reader.ReadUInt64();
+        Unknown_10h = reader.ReadUInt64();
+        VertexBufferPointer = reader.ReadUInt64();
+        Unknown_20h = reader.ReadUInt64();
+        Unknown_28h = reader.ReadUInt64();
+        Unknown_30h = reader.ReadUInt64();
+        IndexBufferPointer = reader.ReadUInt64();
+        Unknown_40h = reader.ReadUInt64();
+        Unknown_48h = reader.ReadUInt64();
+        Unknown_50h = reader.ReadUInt64();
+        IndicesCount = reader.ReadUInt32();
+        TrianglesCount = reader.ReadUInt32();
+        VerticesCount = reader.ReadUInt16();
+        Unknown_62h = reader.ReadUInt16();
+        Unknown_64h = reader.ReadUInt32();
+        BoneIdsPointer = reader.ReadUInt64();
+        VertexStride = reader.ReadUInt16();
+        BoneIdsCount = reader.ReadUInt16();
+        Unknown_74h = reader.ReadUInt32();
+        VertexDataPointer = reader.ReadUInt64();
+        Unknown_80h = reader.ReadUInt64();
+        Unknown_88h = reader.ReadUInt64();
+        Unknown_90h = reader.ReadUInt64();
 
         // read reference data
-        this.VertexBuffer = reader.ReadBlockAt<VertexBuffer>(
-            this.VertexBufferPointer // offset
+        VertexBuffer = reader.ReadBlockAt<VertexBuffer>(
+            VertexBufferPointer // offset
         );
-        this.IndexBuffer = reader.ReadBlockAt<IndexBuffer>(
-            this.IndexBufferPointer // offset
+        IndexBuffer = reader.ReadBlockAt<IndexBuffer>(
+            IndexBufferPointer // offset
         );
-        this.BoneIds = reader.ReadUshortsAt(this.BoneIdsPointer, this.BoneIdsCount, false);
-        if (this.BoneIds != null) //skinned mesh bones to use? peds, also yft props...
-        {
-        }
-        //if (BoneIdsPointer != 0)
-        //{
-        //    var pos = (ulong)reader.Position;
-        //    if (BoneIdsCount > 4) pos += 8;
-        //    if (BoneIdsPointer != pos)
-        //    { }//no hit - interesting alignment, boneids array always packed after this struct
-        //}
+        BoneIds = reader.ReadUshortsAt(BoneIdsPointer, BoneIdsCount, false);
 
-        if (this.VertexBuffer != null)
+        if (VertexBuffer is not null)
         {
-            this.VertexData = this.VertexBuffer.Data1 ?? this.VertexBuffer.Data2;
+            VertexData = VertexBuffer.Data1 ?? VertexBuffer.Data2;
 
-            if (this.VerticesCount == 0)
+            if (VerticesCount == 0)
             {
-                this.VerticesCount = (ushort)(this.VertexData?.VertexCount ?? 0);
+                VerticesCount = (ushort)(VertexData?.VertexCount ?? 0);
             }
-
-            //if (VertexBuffer.Data1 != VertexBuffer.Data2)
-            //{ }//no hit
-            //if (VertexDataPointer == 0)
-            //{ }//no hit
-            //else if (VertexDataPointer != VertexBuffer.DataPointer1)
-            //{
-            //    ////some mods hit here!
-            //    //try
-            //    //{
-            //    //    this.VertexData = reader.ReadBlockAt<VertexData>(
-            //    //        this.VertexDataPointer, // offset
-            //    //        this.VertexStride,
-            //    //        this.VerticesCount,
-            //    //        this.VertexBuffer.Info
-            //    //    );
-            //    //}
-            //    //catch
-            //    //{ }
-            //}
-            //if (VertexStride != VertexBuffer.VertexStride)
-            //{ }//no hit
-            //if (VertexStride != (VertexBuffer.Info?.Stride ?? 0))
-            //{ }//no hit
         }
-        //else
-        //{ }//no hit
-
-
-        //if (Unknown_4h != 1)
-        //{ }
-        //if (Unknown_8h != 0)
-        //{ }
-        //if (Unknown_10h != 0)
-        //{ }
-        //if (Unknown_20h != 0)
-        //{ }
-        //if (Unknown_28h != 0)
-        //{ }
-        //if (Unknown_30h != 0)
-        //{ }
-        //if (Unknown_40h != 0)
-        //{ }
-        //if (Unknown_48h != 0)
-        //{ }
-        //if (Unknown_50h != 0)
-        //{ }
-        //if (Unknown_64h != 0)
-        //{ }
-        //if (Unknown_74h != 0)
-        //{ }
-        //if (Unknown_80h != 0)
-        //{ }
-        //if (Unknown_88h != 0)
-        //{ }
-        //if (Unknown_90h != 0)
-        //{ }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.VertexBufferPointer = (ulong)(this.VertexBuffer != null ? this.VertexBuffer.FilePosition : 0);
@@ -3919,30 +3808,30 @@ enum EPedBoneId : ushort
     }
     public void WriteXml(StringBuilder sb, int indent)
     {
-        YdrXml.ValueTag(sb, indent, "ShaderIndex", ShaderID.ToString());
-        YdrXml.SelfClosingTag(sb, indent, "BoundingBoxMin " + FloatUtil.GetVector4XmlString(AABB.Min));
-        YdrXml.SelfClosingTag(sb, indent, "BoundingBoxMax " + FloatUtil.GetVector4XmlString(AABB.Max));
+        MetaXmlBase.ValueTag(sb, indent, "ShaderIndex", ShaderID.ToString());
+        MetaXmlBase.SelfClosingTag(sb, indent, $"BoundingBoxMin {FloatUtil.GetVector4XmlString(AABB.Min)}");
+        MetaXmlBase.SelfClosingTag(sb, indent, $"BoundingBoxMax {FloatUtil.GetVector4XmlString(AABB.Max)}");
         if (BoneIds != null)
         {
             var ids = new StringBuilder();
             foreach (var id in BoneIds)
             {
                 if (ids.Length > 0) ids.Append(", ");
-                ids.Append(id.ToString());
+                ids.Append(id);
             }
-            YdrXml.StringTag(sb, indent, "BoneIDs", ids.ToString());
+            MetaXmlBase.StringTag(sb, indent, "BoneIDs", ids.ToString());
         }
         if (VertexBuffer != null)
         {
-            YdrXml.OpenTag(sb, indent, "VertexBuffer");
+            MetaXmlBase.OpenTag(sb, indent, "VertexBuffer");
             VertexBuffer.WriteXml(sb, indent + 1);
-            YdrXml.CloseTag(sb, indent, "VertexBuffer");
+            MetaXmlBase.CloseTag(sb, indent, "VertexBuffer");
         }
         if (IndexBuffer != null)
         {
-            YdrXml.OpenTag(sb, indent, "IndexBuffer");
+            MetaXmlBase.OpenTag(sb, indent, "IndexBuffer");
             IndexBuffer.WriteXml(sb, indent + 1);
-            YdrXml.CloseTag(sb, indent, "IndexBuffer");
+            MetaXmlBase.CloseTag(sb, indent, "IndexBuffer");
         }
     }
     public void ReadXml(XmlNode node)
@@ -4043,7 +3932,7 @@ enum EPedBoneId : ushort
 
     public long MemoryUsage => (Data1?.MemoryUsage ?? 0) + (Data2?.MemoryUsage ?? 0);
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -4112,17 +4001,13 @@ enum EPedBoneId : ushort
             this.Info = reader.ReadBlockAt<VertexDeclaration>(
                 this.InfoPointer // offset
             );
-            this.Data1 = reader.ReadBlockAt<VertexData>(
+            this.Data1 = reader.ReadBlockAt<VertexData, (int, int, VertexDeclaration)>(
                 this.DataPointer1, // offset
-                this.VertexStride,
-                this.VertexCount,
-                this.Info
+                (this.VertexStride, (int)this.VertexCount, this.Info)
             );
-            this.Data2 = reader.ReadBlockAt<VertexData>(
+            this.Data2 = reader.ReadBlockAt<VertexData, (int, int, VertexDeclaration)>(
                 this.DataPointer2, // offset
-                this.VertexStride,
-                this.VertexCount,
-                this.Info
+                (this.VertexStride, (int)this.VertexCount, this.Info)
             );
 
 
@@ -4166,7 +4051,7 @@ enum EPedBoneId : ushort
         }
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.VertexCount = (uint)(this.Data1 != null ? this.Data1.VertexCount : this.Data2 != null ? this.Data2.VertexCount : 0);
@@ -4223,23 +4108,20 @@ enum EPedBoneId : ushort
     }
     public void WriteXml(StringBuilder sb, int indent)
     {
-        YdrXml.ValueTag(sb, indent, "Flags", Flags.ToString());
+        MetaXmlBase.ValueTag(sb, indent, "Flags", Flags.ToString());
 
-        if (Info != null)
+        Info?.WriteXml(sb, indent, "Layout");
+        if (Data1 is not null)
         {
-            Info.WriteXml(sb, indent, "Layout");
-        }
-        if (Data1 != null)
-        {
-            YdrXml.OpenTag(sb, indent, "Data");
+            MetaXmlBase.OpenTag(sb, indent, "Data");
             Data1.WriteXml(sb, indent + 1);
-            YdrXml.CloseTag(sb, indent, "Data");
+            MetaXmlBase.CloseTag(sb, indent, "Data");
         }
-        if ((Data2 != null) && (Data2 != Data1))
+        if (Data2 is not null && Data2 != Data1)
         {
-            YdrXml.OpenTag(sb, indent, "Data2");
+            MetaXmlBase.OpenTag(sb, indent, "Data2");
             Data2.WriteXml(sb, indent + 1);
-            YdrXml.CloseTag(sb, indent, "Data2");
+            MetaXmlBase.CloseTag(sb, indent, "Data2");
         }
     }
     public void ReadXml(XmlNode node)
@@ -4308,12 +4190,14 @@ enum EPedBoneId : ushort
             }
         }
 
-        var data = new VertexData();
-        data.VertexStride = VertexStride;
-        data.VertexCount = (int)VertexCount;
-        data.Info = vd;
-        data.VertexType = vtype;
-        data.VertexBytes = buf;
+        var data = new VertexData
+        {
+            VertexStride = VertexStride,
+            VertexCount = (int)VertexCount,
+            Info = vd,
+            VertexType = vtype,
+            VertexBytes = buf
+        };
 
         Data1 = data;
         Data2 = data;
@@ -4335,24 +4219,6 @@ enum EPedBoneId : ushort
         var g9sizes = info.Sizes;//these seem to just contain the vertex stride - not sizes but offsets to next item
         var g9types = info.Types;
 
-        if (G9_Info != null)//sanity check with existing layout
-        {
-            if (info.VertexSize != G9_Info.VertexSize)
-            { }
-            if (info.VertexCount != G9_Info.VertexCount)
-            { }
-            if (info.ElementCount != G9_Info.ElementCount)
-            { }
-            for (int i = 0; i < 52; i++)
-            {
-                if (info.Offsets[i] != G9_Info.Offsets[i])
-                { }
-                if (info.Sizes[i] != G9_Info.Sizes[i])
-                { }
-                if (info.Types[i] != G9_Info.Types[i])
-                { }
-            }
-        }
         G9_Info = info;
 
         var legabytes = Data1.VertexBytes;
@@ -4421,7 +4287,7 @@ enum EPedBoneId : ushort
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class VertexData : ResourceSystemBlock
+[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class VertexData : ResourceSystemBlock, IResourceBlock<(int Stride, int Count, VertexDeclaration Info)>
 {
     //private int length = 0;
     public override long BlockLength => VertexBytes?.Length ?? 0;
@@ -4432,19 +4298,19 @@ enum EPedBoneId : ushort
     public VertexDeclaration Info { get; set; }
     public VertexType VertexType { get; set; }
 
-    public byte[] VertexBytes { get; set; }
-    public byte[] G9_VertexBytes { get; set; }//only use when saving
+    public byte[]? VertexBytes { get; set; }
+    public byte[]? G9_VertexBytes { get; set; }//only use when saving
 
 
     public long MemoryUsage => (long)VertexCount * (long)VertexStride;
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader) => throw new NotSupportedException($"{nameof(VertexData)} is read with a stride, count and declaration.");
+
+    public void Read(ResourceDataReader reader, (int Stride, int Count, VertexDeclaration Info) args)
     {
         //not used by gen9 reader
 
-        VertexStride = Convert.ToInt32(parameters[0]);
-        VertexCount = Convert.ToInt32(parameters[1]);
-        Info = (VertexDeclaration)parameters[2];
+        (VertexStride, VertexCount, Info) = args;
         VertexType = (VertexType)Info.Flags;
 
         VertexBytes = reader.ReadBytes(VertexCount * VertexStride);
@@ -4472,18 +4338,18 @@ enum EPedBoneId : ushort
         }
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         if (writer.IsGen9)
         {
-            if (G9_VertexBytes != null)
+            if (G9_VertexBytes is not null)
             {
                 writer.Write(G9_VertexBytes);
             }
         }
         else
         {
-            if (VertexBytes != null)
+            if (VertexBytes is not null)
             {
                 writer.Write(VertexBytes); //not dealing with individual vertex data here any more!
             }
@@ -4648,7 +4514,7 @@ enum EPedBoneId : ushort
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WritePrimitive<T>(int offset, in T val) where T : struct
     {
-        MemoryMarshal.Write(VertexBytes.AsSpan(offset, Marshal.SizeOf<T>()), in val);
+        MemoryMarshal.Write(VertexBytes.AsSpan(offset, Unsafe.SizeOf<T>()), in val);
     }
 
     public void SetFloat(int v, int c, float val)
@@ -4966,7 +4832,7 @@ public sealed class VertexDeclaration : ResourceSystemBlock
     public byte Count { get; set; }
     public VertexDeclarationTypes Types { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Flags = reader.ReadUInt32();
@@ -4983,7 +4849,7 @@ public sealed class VertexDeclaration : ResourceSystemBlock
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.Flags);
@@ -5159,7 +5025,7 @@ public sealed class VertexDeclaration : ResourceSystemBlock
         }
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         Offsets = reader.ReadStructs<uint>(52);
         Sizes = reader.ReadBytes(52);
@@ -5193,7 +5059,7 @@ public sealed class VertexDeclaration : ResourceSystemBlock
         //if ((Data >> 32) != 0)
         //{ }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         writer.WriteStructs<uint>(Offsets);
         writer.Write(Sizes);
@@ -5519,7 +5385,7 @@ public enum VertexDeclarationG9ElementFormat : byte
     private ResourceSystemStructBlock<ushort> IndicesBlock = null; //only used when saving
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -5611,7 +5477,7 @@ public enum VertexDeclarationG9ElementFormat : byte
         }
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.IndicesCount = (uint)(this.IndicesBlock != null ? this.IndicesBlock.ItemCount : 0);
@@ -5798,7 +5664,7 @@ public enum LightType : byte
     }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         //read structure data
         Unknown_0h = reader.ReadUInt32();
@@ -5847,7 +5713,7 @@ public enum LightType : byte
         ProjectedTextureHash = new MetaHash(reader.ReadUInt32());
         Unknown_A4h = reader.ReadUInt32();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         //write structure data
         writer.Write(this.Unknown_0h);
@@ -6063,11 +5929,10 @@ public class DrawableBase : ResourceFileBase
     public Joints? Joints { get; set; }
     public DrawableModelsBlock? DrawableModels { get; set; }
 
-
-    public DrawableModel[]? AllModels { get; set; }
+    public DrawableModel[] AllModels { get => field ??= BuildAllModels(); set; }
 
     [TypeConverter(typeof(DictionaryConverter<ulong, VertexDeclaration>))]
-    public Dictionary<ulong, VertexDeclaration>? VertexDecls { get; set; }
+    public Dictionary<ulong, VertexDeclaration> VertexDecls { get => field ??= BuildVertexDecls(); set; }
 
     public object? Owner { get; set; }
 
@@ -6076,14 +5941,11 @@ public class DrawableBase : ResourceFileBase
         get
         {
             long val = 0;
-            if (AllModels != null)
+            foreach(DrawableModel m in AllModels)
             {
-                foreach(DrawableModel m in AllModels)
+                if (m is not null)
                 {
-                    if (m is not null)
-                    {
-                        val += m.MemoryUsage;
-                    }
+                    val += m.MemoryUsage;
                 }
             }
             if ((ShaderGroup != null) && (ShaderGroup.TextureDictionary != null))
@@ -6095,9 +5957,9 @@ public class DrawableBase : ResourceFileBase
     }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.ShaderGroupPointer = reader.ReadUInt64();
@@ -6130,191 +5992,16 @@ public class DrawableBase : ResourceFileBase
         this.ShaderGroup = reader.ReadBlockAt<ShaderGroup>(this.ShaderGroupPointer);
         this.Skeleton = reader.ReadBlockAt<Skeleton>(this.SkeletonPointer);
         this.Joints = reader.ReadBlockAt<Joints>(this.JointsPointer);
-        this.DrawableModels = reader.ReadBlockAt<DrawableModelsBlock>((DrawableModelsPointer == 0) ? DrawableModelsHighPointer : DrawableModelsPointer, this);
+        this.DrawableModels = reader.ReadBlockAt<DrawableModelsBlock, DrawableBase>((DrawableModelsPointer == 0) ? DrawableModelsHighPointer : DrawableModelsPointer, this);
 
-
-        BuildAllModels();
-        BuildVertexDecls();
+        AllModels = null!;
+        VertexDecls = null!;
         AssignGeometryShaders(ShaderGroup);
-
-
-        ////just testing!!!
-
-        //long pad(long o) => ((16 - (o % 16)) % 16);
-        //long listlength(DrawableModel[] list)
-        //{
-        //    long l = 16;
-        //    l += (list.Length) * 8;
-        //    foreach (var m in list) l += pad(l) + m.BlockLength;
-        //    return l;
-        //}
-        //var ptr = (long)DrawableModelsPointer;
-        //if (DrawableModels?.High != null)
-        //{
-        //    if (ptr != (long)DrawableModelsHighPointer)
-        //    { }//no hit
-        //    ptr += listlength(DrawableModels?.High);
-        //}
-        //if (DrawableModels?.Med != null)
-        //{
-        //    ptr += pad(ptr);
-        //    if (ptr != (long)DrawableModelsMediumPointer)
-        //    { }//no hit
-        //    ptr += listlength(DrawableModels?.Med);
-        //}
-        //if (DrawableModels?.Low != null)
-        //{
-        //    ptr += pad(ptr);
-        //    if (ptr != (long)DrawableModelsLowPointer)
-        //    { }//no hit
-        //    ptr += listlength(DrawableModels?.Low);
-        //}
-        //if (DrawableModels?.VLow != null)
-        //{
-        //    ptr += pad(ptr);
-        //    if (ptr != (long)DrawableModelsVeryLowPointer)
-        //    { }//no hit
-        //    ptr += listlength(DrawableModels?.VLow);
-        //}
-
-
-        //switch (Unknown_3Ch)
-        //{
-        //    case 0x7f800001:
-        //    case 0: //only in yft's!
-        //        break;
-        //    default:
-        //        break;
-        //}
-        //switch (Unknown_4Ch)
-        //{
-        //    case 0x7f800001:
-        //    case 0: //only in yft's!
-        //        break;
-        //    default:
-        //        break;
-        //}
-        //if ((DrawableModelsHigh?.data_items != null) != (Unknown_80h != 0))
-        //{ }//no hit
-        //if ((DrawableModelsMedium?.data_items != null) != (Unknown_84h != 0))
-        //{ }//no hit
-        //if ((DrawableModelsLow?.data_items != null) != (Unknown_88h != 0))
-        //{ }//no hit
-        //if ((DrawableModelsVeryLow?.data_items != null) != (Unknown_8Ch != 0))
-        //{ }//no hit
-        //if ((Unknown_80h & 0xFFFF0000) > 0)
-        //{ }//no hit
-        //if ((Unknown_84h & 0xFFFF0000) > 0)
-        //{ }//no hit
-        //if ((Unknown_88h & 0xFFFF0000) > 0)
-        //{ }//no hit
-        //if ((Unknown_8Ch & 0xFFFF0000) > 0)
-        //{ }//no hit
-        //BuildRenderMasks();
-
-        //switch (FlagsHigh)
-        //{
-        //    case 2:
-        //    case 1:
-        //    case 13:
-        //    case 4:
-        //    case 12:
-        //    case 5:
-        //    case 3:
-        //    case 8:
-        //    case 9:
-        //    case 15:
-        //    case 130:
-        //    case 11:
-        //    case 10:
-        //    case 7:
-        //    case 131:
-        //    case 129:
-        //    case 75:
-        //    case 69:
-        //    case 6:
-        //    case 64:
-        //    case 14:
-        //    case 77:
-        //    case 73:
-        //    case 76:
-        //    case 71:
-        //    case 79:
-        //    case 65:
-        //    case 0://some yft's have null HD models
-        //    case 19:
-        //    case 51:
-        //        break;
-        //    default:
-        //        break;
-        //}
-        //switch (FlagsMed)
-        //{
-        //    case 0:
-        //    case 1:
-        //    case 9:
-        //    case 8:
-        //    case 13:
-        //    case 3:
-        //    case 2:
-        //    case 5:
-        //    case 11:
-        //    case 15:
-        //    case 10:
-        //    case 12:
-        //    case 4:
-        //    case 7:
-        //    case 51:
-        //        break;
-        //    default:
-        //        break;
-        //}
-        //switch (FlagsLow)
-        //{
-        //    case 0:
-        //    case 9:
-        //    case 1:
-        //    case 8:
-        //    case 5:
-        //    case 3:
-        //    case 13:
-        //    case 2:
-        //    case 11:
-        //    case 15:
-        //    case 4:
-        //    case 7:
-        //    case 51:
-        //        break;
-        //    default:
-        //        break;
-        //}
-        //switch (FlagsVlow)
-        //{
-        //    case 0:
-        //    case 1:
-        //    case 9:
-        //    case 3:
-        //    case 7:
-        //    case 5:
-        //    case 49:
-        //    case 51:
-        //    case 11:
-        //        break;
-        //    default:
-        //        break;
-        //}
-        //switch (Unknown_98h)
-        //{
-        //    case 0:
-        //        break;
-        //    default:
-        //        break;//no hit
-        //}
-
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.ShaderGroupPointer = (ulong)(this.ShaderGroup != null ? this.ShaderGroup.FilePosition : 0);
@@ -6450,9 +6137,9 @@ public class DrawableBase : ResourceFileBase
             DrawableModels = null;
         }
 
+        VertexDecls = null!;
+        AllModels = null!;
         BuildRenderMasks();
-        BuildAllModels();
-        BuildVertexDecls();
 
         FileVFT = 1079456120;
     }
@@ -6500,18 +6187,18 @@ public class DrawableBase : ResourceFileBase
 
 
 
-    public void BuildAllModels()
+    public DrawableModel[] BuildAllModels()
     {
         var allModels = new List<DrawableModel>();
-        if (DrawableModels?.High != null) allModels.AddRange(DrawableModels.High);
-        if (DrawableModels?.Med != null) allModels.AddRange(DrawableModels.Med);
-        if (DrawableModels?.Low != null) allModels.AddRange(DrawableModels.Low);
-        if (DrawableModels?.VLow != null) allModels.AddRange(DrawableModels.VLow);
-        if (DrawableModels?.Extra != null) allModels.AddRange(DrawableModels.Extra);
-        AllModels = allModels.ToArray();
+        if (DrawableModels?.High is not null) allModels.AddRange(DrawableModels.High);
+        if (DrawableModels?.Med is not null) allModels.AddRange(DrawableModels.Med);
+        if (DrawableModels?.Low is not null) allModels.AddRange(DrawableModels.Low);
+        if (DrawableModels?.VLow is not null) allModels.AddRange(DrawableModels.VLow);
+        if (DrawableModels?.Extra is not null) allModels.AddRange(DrawableModels.Extra);
+        return [.. allModels];
     }
 
-    public void BuildVertexDecls()
+    public Dictionary<ulong, VertexDeclaration> BuildVertexDecls()
     {
         var vds = new Dictionary<ulong, VertexDeclaration>();
         foreach (DrawableModel model in AllModels)
@@ -6527,6 +6214,7 @@ public class DrawableBase : ResourceFileBase
             }
         }
         VertexDecls = vds;
+        return vds;
     }
 
 
@@ -6537,26 +6225,16 @@ public class DrawableBase : ResourceFileBase
         var lmask = BuildRenderMask(DrawableModels?.Low);
         var vmask = BuildRenderMask(DrawableModels?.VLow);
 
-        ////just testing
-        //if (hmask != RenderMaskHigh)
-        //{ }//no hit
-        //if (mmask != RenderMaskMed)
-        //{ }//no hit
-        //if (lmask != RenderMaskLow)
-        //{ }//no hit
-        //if (vmask != RenderMaskVlow)
-        //{ }//no hit
-
         RenderMaskHigh = hmask;
         RenderMaskMed = mmask;
         RenderMaskLow = lmask;
         RenderMaskVlow = vmask;
-
     }
-    private byte BuildRenderMask(DrawableModel[] models)
+
+    private byte BuildRenderMask(DrawableModel[]? models)
     {
         byte mask = 0;
-        if (models != null)
+        if (models is not null)
         {
             foreach (var model in models)
             {
@@ -6680,7 +6358,8 @@ public class DrawableBase : ResourceFileBase
                 model.VFT = 1080101528;
                 model.Unknown_4h = 1;
                 var geoms = model.Geometries;
-                if (geoms == null) continue;
+                if (geoms == null)
+                    continue;
                 foreach (var geom in geoms)
                 {
                     if (geom == null) continue;
@@ -6692,9 +6371,9 @@ public class DrawableBase : ResourceFileBase
             }
         }
 
-        if ((this is Drawable dwbl) && (dwbl.LightAttributes?.data_items != null))
+        if ((this is Drawable dwbl) && (dwbl.LightAttributes?.DataItems != null))
         {
-            foreach (var light in dwbl.LightAttributes.data_items)
+            foreach (var light in dwbl.LightAttributes.DataItems)
             {
                 light.Unknown_0h = 0;
                 light.Unknown_4h = 0;
@@ -6730,9 +6409,9 @@ public class DrawableBase : ResourceFileBase
 #endif
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.NamePointer = reader.ReadUInt64();
@@ -6766,9 +6445,9 @@ public class DrawableBase : ResourceFileBase
 #endif
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.NamePointer = (ulong)(this.NameBlock != null ? this.NameBlock.FilePosition : 0);
@@ -6788,9 +6467,9 @@ public class DrawableBase : ResourceFileBase
         {
             Bounds.WriteXmlNode(Bound, sb, indent);
         }
-        if (LightAttributes?.data_items != null)
+        if (LightAttributes?.DataItems != null)
         {
-            YdrXml.WriteItemArray(sb, LightAttributes.data_items, indent, "Lights");
+            YdrXml.WriteItemArray(sb, LightAttributes.DataItems, indent, "Lights");
         }
     }
     public override void ReadXml(XmlNode node, string ddsfolder)
@@ -6804,7 +6483,7 @@ public class DrawableBase : ResourceFileBase
         }
 
         LightAttributes = new ResourceSimpleList64<LightAttributes>();
-        LightAttributes.data_items = XmlMeta.ReadItemArray<LightAttributes>(node, "Lights");
+        LightAttributes.DataItems = XmlMeta.ReadItemArray<LightAttributes>(node, "Lights");
 
     }
     public static void WriteXmlNode(Drawable d, StringBuilder sb, int indent, string ddsfolder, string name = "Drawable")
@@ -6859,9 +6538,9 @@ public class DrawableBase : ResourceFileBase
     public ulong UnkPointer { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.UnkPointer = reader.ReadUInt64();
@@ -6869,9 +6548,9 @@ public class DrawableBase : ResourceFileBase
         if (UnkPointer != 0)
         { }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.UnkPointer);
@@ -6929,9 +6608,9 @@ public class DrawableBase : ResourceFileBase
     private ResourceSystemStructBlock<uint> HashesBlock = null;//only used for saving
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_10h = reader.ReadUInt64();
@@ -6958,9 +6637,9 @@ public class DrawableBase : ResourceFileBase
         //if (Unknown_3Ch != 0)
         //{ }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.HashesPointer = (ulong)(this.HashesBlock != null ? this.HashesBlock.FilePosition : 0);
@@ -7093,9 +6772,9 @@ public class DrawableBase : ResourceFileBase
         }
     }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_10h = reader.ReadUInt64();
@@ -7126,9 +6805,9 @@ public class DrawableBase : ResourceFileBase
         //if (Unknown_3Ch != 0)
         //{ }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.HashesPointer = (ulong)(this.HashesBlock != null ? this.HashesBlock.FilePosition : 0);

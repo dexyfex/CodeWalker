@@ -21,8 +21,9 @@ public class PooledExtractionTests
         foreach (var entry in data.Sample(format, settings.SampleSize, settings.MaxFileMB).OfType<RpfResourceFileEntry>())
         {
             var size = entry.SystemSize + entry.GraphicsSize;
-            var pooled = entry.File.ExtractFileResourcePooled(entry);
-            var expected = entry.File.ExtractFile(entry);
+            var rpf = entry.File!;
+            var pooled = rpf.ExtractFileResourcePooled(entry);
+            var expected = rpf.ExtractFile(entry);
             if (pooled is null)
             {
                 // Only when the data doesn't decompress to the resource's size, which ExtractFile has to deal with.

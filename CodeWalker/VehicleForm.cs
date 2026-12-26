@@ -1,6 +1,7 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.Rendering;
+using CodeWalker.Utils;
 using CodeWalker.World;
 using CodeWalker.Mathematics;
 using System.Numerics;
@@ -90,7 +91,8 @@ namespace CodeWalker
         {
             InitializeComponent();
 
-            GameFileCache = GameFileCacheFactory.Create(UpdateStatus, LogError);
+            GameFileCache = GameFileCacheFactory.Create(UpdateStatus);
+            LogConsole.AppendErrorsTo(ConsoleTextBox);
             renderer = new Renderer(this, GameFileCache);
             camera = renderer.camera;
             timecycle = renderer.timecycle;
@@ -382,18 +384,18 @@ namespace CodeWalker
         private void LoadWorld()
         {
             UpdateStatus("Loading timecycles...");
-            timecycle.Init(GameFileCache, UpdateStatus);
+            timecycle.Init(GameFileCache);
             timecycle.SetTime(renderer.timeofday);
 
             UpdateStatus("Loading materials...");
             BoundsMaterialTypes.Init(GameFileCache);
 
             UpdateStatus("Loading weather...");
-            weather.Init(GameFileCache, UpdateStatus, timecycle);
+            weather.Init(GameFileCache, timecycle);
             //UpdateWeatherTypesComboBox(weather);
 
             UpdateStatus("Loading clouds...");
-            clouds.Init(GameFileCache, UpdateStatus, weather);
+            clouds.Init(GameFileCache, weather);
             //UpdateCloudTypesComboBox(clouds);
 
         }
@@ -414,22 +416,6 @@ namespace CodeWalker
                 else
                 {
                     StatusLabel.Text = text;
-                }
-            }
-            catch { }
-        }
-        private void LogError(string text)
-        {
-            Trace.TraceError(text); // for the console this only queues the line; its logging thread does the rest
-            try
-            {
-                if (InvokeRequired)
-                {
-                    BeginInvoke(new Action(() => ConsoleTextBox.AppendText(text + "\r\n")));
-                }
-                else
-                {
-                    ConsoleTextBox.AppendText(text + "\r\n");
                 }
             }
             catch { }

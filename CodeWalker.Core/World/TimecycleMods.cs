@@ -16,7 +16,7 @@ public sealed class TimecycleMods
 
 
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus)
+    public void Init(GameFileCache gameFileCache)
     {
         Dict.Clear();
 

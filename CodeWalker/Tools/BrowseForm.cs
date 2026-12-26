@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.Utils;
 using System;
@@ -139,7 +139,7 @@ namespace CodeWalker.Tools
 
                     UpdateStatus("Scanning " + rf.Name + "...");
 
-                    rf.ScanStructure(UpdateStatus, UpdateStatus);
+                    rf.ScanStructure();
 
                     totrpfs += rf.GrandTotalRpfCount;
                     totfiles += rf.GrandTotalFileCount;

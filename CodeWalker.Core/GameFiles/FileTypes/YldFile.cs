@@ -57,12 +57,12 @@ public sealed class YldFile : GameFile, PackedFile
         if (ClothDictionary != null)
         {
             Dict = new Dictionary<uint, CharacterCloth>();
-            int n = ClothDictionary.ClothNameHashes?.data_items?.Length ?? 0;
+            int n = ClothDictionary.ClothNameHashes?.DataItems?.Length ?? 0;
             for (int i = 0; i < n; i++)
             {
                 if (i >= (ClothDictionary.Clothes?.DataItems?.Length ?? 0)) break;
 
-                var hash = ClothDictionary.ClothNameHashes.data_items[i];
+                var hash = ClothDictionary.ClothNameHashes.DataItems[i];
                 var cloth = ClothDictionary.Clothes.DataItems[i];
 
                 Dict[hash] = cloth;

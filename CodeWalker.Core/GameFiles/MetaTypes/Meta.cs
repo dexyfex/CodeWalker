@@ -8,18 +8,17 @@ using System.Text;
 using System.Threading.Tasks;
 using CodeWalker.Mathematics;
 using System.Numerics;
-
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 using TC = System.ComponentModel.TypeConverterAttribute;
 using EXP = System.ComponentModel.ExpandableObjectConverter;
 
 namespace CodeWalker.GameFiles;
 
-[TC(typeof(EXP))] public sealed class Meta : ResourceFileBase
+[TC(typeof(EXP))]
+public sealed class Meta : ResourceFileBase
 {
-    public override long BlockLength
-    {
-        get { return 112; }
-    }
+    public override long BlockLength => 112;
 
     // structure data
     public int Unknown_10h { get; set; } = 0x50524430;
@@ -54,7 +53,7 @@ namespace CodeWalker.GameFiles;
     //public string[] Strings { get; set; }
     public MetaEncryptedStringsBlock? EncryptedStrings { get; set; }
 
-    private string_r? NameBlock;
+    private string_r? _nameBlock;
 
 
 #if RESOURCE_ANALYZER
@@ -65,53 +64,53 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
-        this.Unknown_10h = reader.ReadInt32();
-        this.Unknown_14h = reader.ReadInt16();
-        this.HasEncryptedStrings = reader.ReadByte();
-        this.Unknown_17h = reader.ReadByte();
-        this.Unknown_18h = reader.ReadInt32();
-        this.RootBlockIndex = reader.ReadInt32();
-        this.StructureInfosPointer = reader.ReadInt64();
-        this.EnumInfosPointer = reader.ReadInt64();
-        this.DataBlocksPointer = reader.ReadInt64();
-        this.NamePointer = reader.ReadInt64();
-        this.EncryptedStringsPointer = reader.ReadInt64();
-        this.StructureInfosCount = reader.ReadInt16();
-        this.EnumInfosCount = reader.ReadInt16();
-        this.DataBlocksCount = reader.ReadInt16();
-        this.Unknown_4Eh = reader.ReadInt16();
-        this.Unknown_50h = reader.ReadUInt32();
-        this.Unknown_54h = reader.ReadUInt32();
-        this.Unknown_58h = reader.ReadUInt32();
-        this.Unknown_5Ch = reader.ReadUInt32();
-        this.Unknown_60h = reader.ReadUInt32();
-        this.Unknown_64h = reader.ReadUInt32();
-        this.Unknown_68h = reader.ReadUInt32();
-        this.Unknown_6Ch = reader.ReadUInt32();
+        Unknown_10h = reader.ReadInt32();
+        Unknown_14h = reader.ReadInt16();
+        HasEncryptedStrings = reader.ReadByte();
+        Unknown_17h = reader.ReadByte();
+        Unknown_18h = reader.ReadInt32();
+        RootBlockIndex = reader.ReadInt32();
+        StructureInfosPointer = reader.ReadInt64();
+        EnumInfosPointer = reader.ReadInt64();
+        DataBlocksPointer = reader.ReadInt64();
+        NamePointer = reader.ReadInt64();
+        EncryptedStringsPointer = reader.ReadInt64();
+        StructureInfosCount = reader.ReadInt16();
+        EnumInfosCount = reader.ReadInt16();
+        DataBlocksCount = reader.ReadInt16();
+        Unknown_4Eh = reader.ReadInt16();
+        Unknown_50h = reader.ReadUInt32();
+        Unknown_54h = reader.ReadUInt32();
+        Unknown_58h = reader.ReadUInt32();
+        Unknown_5Ch = reader.ReadUInt32();
+        Unknown_60h = reader.ReadUInt32();
+        Unknown_64h = reader.ReadUInt32();
+        Unknown_68h = reader.ReadUInt32();
+        Unknown_6Ch = reader.ReadUInt32();
 
         // read reference data
-        this.StructureInfos = reader.ReadBlockAt<ResourceSimpleArray<MetaStructureInfo>>(
-            (ulong)this.StructureInfosPointer, // offset
-            this.StructureInfosCount
+        StructureInfos = reader.ReadBlockAt<ResourceSimpleArray<MetaStructureInfo>>(
+            (ulong)StructureInfosPointer, // offset
+            StructureInfosCount
         );
 
-        this.EnumInfos = reader.ReadBlockAt<ResourceSimpleArray<MetaEnumInfo>>(
-            (ulong)this.EnumInfosPointer, // offset
-            this.EnumInfosCount
+        EnumInfos = reader.ReadBlockAt<ResourceSimpleArray<MetaEnumInfo>>(
+            (ulong)EnumInfosPointer, // offset
+            EnumInfosCount
         );
 
-        this.DataBlocks = reader.ReadBlockAt<ResourceSimpleArray<MetaDataBlock>>(
-            (ulong)this.DataBlocksPointer, // offset
-            this.DataBlocksCount
+        DataBlocks = reader.ReadBlockAt<ResourceSimpleArray<MetaDataBlock>>(
+            (ulong)DataBlocksPointer, // offset
+            DataBlocksCount
         );
 
-        this.Name = reader.ReadStringAt(//BlockAt<string_r>(
-            (ulong)this.NamePointer // offset
+        Name = reader.ReadStringAt(//BlockAt<string_r>(
+            (ulong)NamePointer // offset
         );
 
         //Strings = MetaTypes.GetStrings(this);
@@ -127,44 +126,44 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
-        this.StructureInfosPointer = this.StructureInfos?.FilePosition ?? 0;
-        this.EnumInfosPointer = this.EnumInfos?.FilePosition ?? 0;
-        this.DataBlocksPointer = this.DataBlocks?.FilePosition ?? 0;
-        this.NamePointer = this.NameBlock?.FilePosition ?? 0;
-        this.EncryptedStringsPointer = 0;
-        this.StructureInfosCount = (short)(this.StructureInfos?.Count ?? 0);
-        this.EnumInfosCount = (short)(this.EnumInfos?.Count ?? 0);
-        this.DataBlocksCount = (short)(this.DataBlocks?.Count ?? 0);
+        StructureInfosPointer = StructureInfos?.FilePosition ?? 0;
+        EnumInfosPointer = EnumInfos?.FilePosition ?? 0;
+        DataBlocksPointer = DataBlocks?.FilePosition ?? 0;
+        NamePointer = _nameBlock?.FilePosition ?? 0;
+        EncryptedStringsPointer = 0;
+        StructureInfosCount = (short)(StructureInfos?.Count ?? 0);
+        EnumInfosCount = (short)(EnumInfos?.Count ?? 0);
+        DataBlocksCount = (short)(DataBlocks?.Count ?? 0);
 
         // write structure data
-        writer.Write(this.Unknown_10h);
-        writer.Write(this.Unknown_14h);
-        writer.Write(this.HasEncryptedStrings);
-        writer.Write(this.Unknown_17h);
-        writer.Write(this.Unknown_18h);
-        writer.Write(this.RootBlockIndex);
-        writer.Write(this.StructureInfosPointer);
-        writer.Write(this.EnumInfosPointer);
-        writer.Write(this.DataBlocksPointer);
-        writer.Write(this.NamePointer);
-        writer.Write(this.EncryptedStringsPointer);
-        writer.Write(this.StructureInfosCount);
-        writer.Write(this.EnumInfosCount);
-        writer.Write(this.DataBlocksCount);
-        writer.Write(this.Unknown_4Eh);
-        writer.Write(this.Unknown_50h);
-        writer.Write(this.Unknown_54h);
-        writer.Write(this.Unknown_58h);
-        writer.Write(this.Unknown_5Ch);
-        writer.Write(this.Unknown_60h);
-        writer.Write(this.Unknown_64h);
-        writer.Write(this.Unknown_68h);
-        writer.Write(this.Unknown_6Ch);
+        writer.Write(Unknown_10h);
+        writer.Write(Unknown_14h);
+        writer.Write(HasEncryptedStrings);
+        writer.Write(Unknown_17h);
+        writer.Write(Unknown_18h);
+        writer.Write(RootBlockIndex);
+        writer.Write(StructureInfosPointer);
+        writer.Write(EnumInfosPointer);
+        writer.Write(DataBlocksPointer);
+        writer.Write(NamePointer);
+        writer.Write(EncryptedStringsPointer);
+        writer.Write(StructureInfosCount);
+        writer.Write(EnumInfosCount);
+        writer.Write(DataBlocksCount);
+        writer.Write(Unknown_4Eh);
+        writer.Write(Unknown_50h);
+        writer.Write(Unknown_54h);
+        writer.Write(Unknown_58h);
+        writer.Write(Unknown_5Ch);
+        writer.Write(Unknown_60h);
+        writer.Write(Unknown_64h);
+        writer.Write(Unknown_68h);
+        writer.Write(Unknown_6Ch);
     }
 
     /// <summary>
@@ -172,47 +171,51 @@ namespace CodeWalker.GameFiles;
     /// </summary>
     public override IResourceBlock[] GetReferences()
     {
-        var list = new List<IResourceBlock>(4);
-        list.AddRange(base.GetReferences());
-        if ((StructureInfos != null) && (StructureInfos.Count > 0)) list.Add(StructureInfos);
-        if ((EnumInfos != null) && (EnumInfos.Count > 0)) list.Add(EnumInfos);
-        if ((DataBlocks != null) && (DataBlocks.Count > 0)) list.Add(DataBlocks);
+        List<IResourceBlock> list =
+        [
+            with(4),
+            .. base.GetReferences()
+        ];
+        if (StructureInfos is { Count: > 0 })
+            list.Add(StructureInfos);
+        if (EnumInfos is { Count: > 0 })
+            list.Add(EnumInfos);
+        if (DataBlocks is { Count: > 0 })
+            list.Add(DataBlocks);
         if (!string.IsNullOrEmpty(Name))
         {
-            NameBlock = (string_r)Name;
-            list.Add(NameBlock);
+            _nameBlock = (string_r)Name;
+            list.Add(_nameBlock);
         }
-        return list.ToArray();
+        return [.. list];
     }
 
     public MetaDataBlock? GetRootBlock()
     {
         MetaDataBlock? block = null;
         var rootind = RootBlockIndex - 1;
-        if ((rootind >= 0) && (rootind < DataBlocks.Count) && (DataBlocks.Data != null))
+        if (rootind >= 0 && rootind < DataBlocks.Count)
         {
             block = DataBlocks[rootind];
         }
         return block;
     }
+    
     public MetaDataBlock? GetBlock(int id)
     {
         var ind = id - 1;
-        if (ind >= 0 && ind < DataBlocks.Count && DataBlocks.Data is not null)
+        if (ind >= 0 && ind < DataBlocks.Count)
         {
             return DataBlocks[ind];
         }
         return null;
     }
-
 }
 
-[TC(typeof(EXP))] public sealed class MetaStructureInfo : ResourceSystemBlock
+[TC(typeof(EXP))]
+public sealed class MetaStructureInfo : ResourceSystemBlock
 {
-    public override long BlockLength
-    {
-        get { return 32; }
-    }
+    public override long BlockLength => 32;
 
     // structure data
     public MetaName StructureNameHash { get; set; }
@@ -225,9 +228,9 @@ namespace CodeWalker.GameFiles;
     public short EntriesCount { get; private set; }
 
     // reference data
-    public MetaStructureEntryInfo_s[] Entries { get; private set; }
+    public MetaStructureEntryInfo_s[]? Entries { get; private set; }
 
-    private ResourceSystemStructBlock<MetaStructureEntryInfo_s> EntriesBlock = null;
+    private ResourceSystemStructBlock<MetaStructureEntryInfo_s>? EntriesBlock = null;
 
 
     public MetaStructureInfo()
@@ -246,43 +249,42 @@ namespace CodeWalker.GameFiles;
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
-        this.StructureNameHash = (MetaName)reader.ReadInt32();
-        this.StructureKey = reader.ReadUInt32();
-        this.Unknown_8h = reader.ReadUInt32();
-        this.Unknown_Ch = reader.ReadUInt32();
-        this.EntriesPointer = reader.ReadInt64();
-        this.StructureSize = reader.ReadInt32();
-        this.Unknown_1Ch = reader.ReadInt16();
-        this.EntriesCount = reader.ReadInt16();
+        StructureNameHash = (MetaName)reader.ReadInt32();
+        StructureKey = reader.ReadUInt32();
+        Unknown_8h = reader.ReadUInt32();
+        Unknown_Ch = reader.ReadUInt32();
+        EntriesPointer = reader.ReadInt64();
+        StructureSize = reader.ReadInt32();
+        Unknown_1Ch = reader.ReadInt16();
+        EntriesCount = reader.ReadInt16();
 
         // read reference data
-        this.Entries = reader.ReadStructsAt<MetaStructureEntryInfo_s>((ulong)this.EntriesPointer, (uint)this.EntriesCount);
-
+        Entries = reader.ReadStructsAt<MetaStructureEntryInfo_s>((ulong)EntriesPointer, (uint)EntriesCount);
     }
 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         //this.EntriesPointer = this.Entries?.Position ?? 0; //TODO: fix
         //this.EntriesCount = (short)(this.Entries?.Count ?? 0);
-        this.EntriesPointer = this.EntriesBlock?.FilePosition ?? 0; //TODO: fix
-        this.EntriesCount = (short)(this.EntriesBlock?.ItemCount ?? 0);
+        EntriesPointer = EntriesBlock?.FilePosition ?? 0; //TODO: fix
+        EntriesCount = (short)(EntriesBlock?.ItemCount ?? 0);
 
         // write structure data
-        writer.Write((int)this.StructureNameHash);
-        writer.Write(this.StructureKey);
-        writer.Write(this.Unknown_8h);
-        writer.Write(this.Unknown_Ch);
-        writer.Write(this.EntriesPointer);
-        writer.Write(this.StructureSize);
-        writer.Write(this.Unknown_1Ch);
-        writer.Write(this.EntriesCount);
+        writer.Write((int)StructureNameHash);
+        writer.Write(StructureKey);
+        writer.Write(Unknown_8h);
+        writer.Write(Unknown_Ch);
+        writer.Write(EntriesPointer);
+        writer.Write(StructureSize);
+        writer.Write(Unknown_1Ch);
+        writer.Write(EntriesCount);
     }
 
     /// <summary>
@@ -290,15 +292,7 @@ namespace CodeWalker.GameFiles;
     /// </summary>
     public override IResourceBlock[] GetReferences()
     {
-        var list = new List<IResourceBlock>();
-        if (EntriesBlock == null)
-        {
-            EntriesBlock = new ResourceSystemStructBlock<MetaStructureEntryInfo_s>(Entries);
-        }
-        if (EntriesBlock != null) list.Add(EntriesBlock);
-
-        //if (Entries != null) list.Add(Entries); //TODO: fix
-        return list.ToArray();
+        return [EntriesBlock ??= new ResourceSystemStructBlock<MetaStructureEntryInfo_s>(Entries)];
     }
 
     public override string ToString()
@@ -333,6 +327,7 @@ public enum MetaStructureEntryDataType : byte
     StructurePointer = 0x07, // OCCURS IN ARRAY
     Structure = 0x05 // has structure name hash in info, OCCURS IN ARRAY
 }
+
 public static class MetaStructureEntryDataTypes
 {
     public static string GetCSharpTypeName(MetaStructureEntryDataType t)
@@ -370,7 +365,8 @@ public static class MetaStructureEntryDataTypes
     }
 }
 
-[TC(typeof(EXP))] public struct MetaStructureEntryInfo_s
+[TC(typeof(EXP))]
+public struct MetaStructureEntryInfo_s
 {
     // structure data
     public MetaName EntryNameHash { get; set; }
@@ -391,9 +387,7 @@ public static class MetaStructureEntryDataTypes
     }
 
     public override string ToString()
-    {
-        return DataOffset.ToString() + ": " + DataType.ToString() + ": " + ReferenceKey.ToString() + ": " + EntryNameHash.ToString();
-    }
+        => $"{DataOffset}: {DataType}: {ReferenceKey}: {EntryNameHash}";
 }
 
 [TC(typeof(EXP))]
@@ -428,41 +422,41 @@ public sealed class MetaEnumInfo : ResourceSystemBlock
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
-        this.EnumNameHash = (MetaName)reader.ReadInt32();
-        this.EnumKey = reader.ReadUInt32();
-        this.EntriesPointer = reader.ReadInt64();
-        this.EntriesCount = reader.ReadInt32();
-        this.Unknown_14h = reader.ReadInt32();
+        EnumNameHash = (MetaName)reader.ReadInt32();
+        EnumKey = reader.ReadUInt32();
+        EntriesPointer = reader.ReadInt64();
+        EntriesCount = reader.ReadInt32();
+        Unknown_14h = reader.ReadInt32();
 
         // read reference data
         //this.Entries = reader.ReadBlockAt<ResourceSimpleArray<MetaEnumEntryInfo>>(
         //    (ulong)this.EntriesPointer, // offset
         //    this.EntriesCount
         //);
-        this.Entries = reader.ReadStructsAt<MetaEnumEntryInfo_s>((ulong)this.EntriesPointer, (uint)this.EntriesCount);
+        Entries = reader.ReadStructsAt<MetaEnumEntryInfo_s>((ulong)EntriesPointer, (uint)EntriesCount);
 
     }
 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         //this.EntriesPointer = this.Entries?.Position ?? 0; //TODO: fix
         //this.EntriesCount = this.Entries?.Count ?? 0;
-        this.EntriesPointer = this.EntriesBlock?.FilePosition ?? 0; //TODO: fix
-        this.EntriesCount = (short)(this.EntriesBlock?.ItemCount ?? 0);
+        EntriesPointer = EntriesBlock?.FilePosition ?? 0; //TODO: fix
+        EntriesCount = (short)(EntriesBlock?.ItemCount ?? 0);
 
         // write structure data
-        writer.Write((int)this.EnumNameHash);
-        writer.Write(this.EnumKey);
-        writer.Write(this.EntriesPointer);
-        writer.Write(this.EntriesCount);
-        writer.Write(this.Unknown_14h);
+        writer.Write((int)EnumNameHash);
+        writer.Write(EnumKey);
+        writer.Write(EntriesPointer);
+        writer.Write(EntriesCount);
+        writer.Write(Unknown_14h);
     }
 
     /// <summary>
@@ -509,71 +503,58 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     /// <summary>
     /// Reads the data-block from a stream.
     /// </summary>
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
-        this.StructureNameHash = (MetaName)reader.ReadInt32();
-        this.DataLength = reader.ReadInt32();
-        this.DataPointer = reader.ReadInt64();
+        StructureNameHash = (MetaName)reader.ReadInt32();
+        DataLength = reader.ReadInt32();
+        DataPointer = reader.ReadInt64();
 
 
-        this.Data = reader.ReadBytesAt((ulong)this.DataPointer, (uint)DataLength);
+        Data = reader.ReadBytesAt((ulong)DataPointer, (uint)DataLength);
 
     }
 
     /// <summary>
     /// Writes the data-block to a stream.
     /// </summary>
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
-        this.DataLength = this.Data?.Length ?? 0;
+        DataLength = Data?.Length ?? 0;
         //this.DataPointer = (this.Data!=null)? DataPos : 0; //TODO:fix...
-        this.DataPointer = this.DataBlock?.FilePosition ?? 0;
+        DataPointer = DataBlock?.FilePosition ?? 0;
 
         // write structure data
-        writer.Write((int)this.StructureNameHash);
-        writer.Write(this.DataLength);
-        writer.Write(this.DataPointer);
+        writer.Write((int)StructureNameHash);
+        writer.Write(DataLength);
+        writer.Write(DataPointer);
     }
 
     /// <summary>
     /// Returns a list of data blocks which are referenced by this block.
     /// </summary>
     public override IResourceBlock[] GetReferences()
-    {
-        var list = new List<IResourceBlock>();
-        if (DataBlock == null)
-        {
-            DataBlock = new ResourceSystemDataBlock(Data);
-        }
-        if (DataBlock != null) list.Add(DataBlock);
-        //if (Data != null) list.Add(Data);
-        return list.ToArray();
-    }
+        => [DataBlock ??= new ResourceSystemDataBlock(Data)];
 
-    public override string ToString() => $"{StructureNameHash}: {DataPointer} ({DataLength})";
+    public override string ToString()
+        => $"{StructureNameHash}: {DataPointer} ({DataLength})";
 }
 
 
-[TC(typeof(EXP))] public sealed class MetaEncryptedStringsBlock : ResourceSystemBlock
+[TC(typeof(EXP))]
+public sealed class MetaEncryptedStringsBlock : ResourceSystemBlock
 {
-    public override long BlockLength
-    {
-        get
-        {
-            return 4 + Count;// + PadCount;
-        }
-    }
+    public override long BlockLength => 4 + Count; // + PadCount;
 
     public uint Count { get; set; }
-    public byte[] EncryptedData { get; set; }
+    public byte[]? EncryptedData { get; set; }
     //public uint PadCount { get; set; }
     //public byte[] PadData { get; set; }
     //public string[] TestStrings { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         Count = MetaTypes.SwapBytes(reader.ReadUInt32()); //okay. so this is big endian
         EncryptedData = reader.ReadBytes((int)Count);
@@ -593,7 +574,7 @@ public sealed class MetaDataBlock : ResourceSystemBlock
 
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         throw new NotImplementedException();
     }
@@ -611,17 +592,18 @@ public sealed class MetaDataBlock : ResourceSystemBlock
 
 //derived types - manually created (array & pointer structs)
 
-[TC(typeof(EXP))] public struct Array_StructurePointer //16 bytes - pointer for a structure pointer array
+[TC(typeof(EXP))]
+public struct Array_StructurePointer //16 bytes - pointer for a structure pointer array
 {
     public ulong Pointer { get; set; }
     public ushort Count1 { get; set; }
     public ushort Count2 { get; set; }
     public uint Unk1 { get; set; }
 
-    public uint Unk0 { get { return (uint)(Pointer >> 32); } }
-    public uint PointerDataId { get { return (uint)(Pointer & 0xFFF); } }
-    public uint PointerDataIndex { get { return (uint)(Pointer & 0xFFF) - 1; } }
-    public uint PointerDataOffset { get { return (uint)((Pointer >> 12) & 0xFFFFF); } }
+    public uint Unk0 => (uint)(Pointer >> 32);
+    public uint PointerDataId => (uint)(Pointer & 0xFFF);
+    public uint PointerDataIndex => (uint)(Pointer & 0xFFF) - 1;
+    public uint PointerDataOffset => (uint)((Pointer >> 12) & 0xFFFFF);
 
     public void SwapEnd()
     {
@@ -632,17 +614,33 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"Array_StructurePointer: {PointerDataIndex} ({Count1}/{Count2})";
 }
-[TC(typeof(EXP))] public struct Array_Structure //16 bytes - pointer for a structure array
+[TC(typeof(EXP))]
+public struct Array_Structure //16 bytes - pointer for a structure array
 {
     public ulong Pointer { get; set; }
     public ushort Count1 { get; set; }
     public ushort Count2 { get; set; }
     public uint Unk1 { get; set; }
 
-    public uint Unk0 { get { return (uint)(Pointer >> 32); } }
-    public uint PointerDataId { get { return (uint)(Pointer & 0xFFF); } set { Pointer = (Pointer & 0xFFFFFFFFFFFFF000) + (value & 0xFFF); } }
-    public uint PointerDataIndex { get { return (uint)(Pointer & 0xFFF) - 1; } set { PointerDataId = value + 1; } }
-    public uint PointerDataOffset { get { return (uint)((Pointer >> 12) & 0xFFFFF); } set { Pointer = (Pointer & 0xFFFFFFFF00000FFF) + ((value << 12) & 0xFFFFF000); } }
+    public uint Unk0 => (uint)(Pointer >> 32);
+
+    public uint PointerDataId
+    {
+        get => (uint)(Pointer & 0xFFF);
+        set => Pointer = (Pointer & 0xFFFFFFFFFFFFF000) + (value & 0xFFF);
+    }
+
+    public uint PointerDataIndex
+    {
+        get => (uint)(Pointer & 0xFFF) - 1;
+        set => PointerDataId = value + 1;
+    }
+
+    public uint PointerDataOffset
+    {
+        get => (uint)((Pointer >> 12) & 0xFFFFF);
+        set => Pointer = (Pointer & 0xFFFFFFFF00000FFF) + ((value << 12) & 0xFFFFF000);
+    }
 
 
 
@@ -653,6 +651,7 @@ public sealed class MetaDataBlock : ResourceSystemBlock
         Count2 = Count1;
         Unk1 = 0;
     }
+    
     public Array_Structure(MetaBuilderPointer ptr)
     {
         Pointer = ptr.Pointer;
@@ -671,17 +670,19 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{nameof(Array_Structure)}: {PointerDataIndex} ({Count1}/{Count2})";
 }
-[TC(typeof(EXP))] public struct Array_uint //16 bytes - pointer for a uint array
+
+[TC(typeof(EXP))]
+public struct Array_uint //16 bytes - pointer for a uint array
 {
     public ulong Pointer { get; set; }
     public ushort Count1 { get; set; }
     public ushort Count2 { get; set; }
     public uint Unk1 { get; set; }
 
-    public uint Unk0 { get { return (uint)(Pointer >> 32); } }
-    public uint PointerDataId { get { return (uint)(Pointer & 0xFFF); } }
-    public uint PointerDataIndex { get { return (uint)(Pointer & 0xFFF) - 1; } }
-    public uint PointerDataOffset { get { return (uint)((Pointer >> 12) & 0xFFFFF); } }
+    public uint Unk0 => (uint)(Pointer >> 32);
+    public uint PointerDataId => (uint)(Pointer & 0xFFF);
+    public uint PointerDataIndex => (uint)(Pointer & 0xFFF) - 1;
+    public uint PointerDataOffset => (uint)((Pointer >> 12) & 0xFFFFF);
 
 
     public Array_uint(ulong ptr, int cnt)
@@ -691,6 +692,7 @@ public sealed class MetaDataBlock : ResourceSystemBlock
         Count2 = Count1;
         Unk1 = 0;
     }
+    
     public Array_uint(MetaBuilderPointer ptr)
     {
         Pointer = ptr.Pointer;
@@ -708,17 +710,19 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{nameof(Array_uint)}: {PointerDataIndex} ({Count1}/{Count2})";
 }
-[TC(typeof(EXP))] public struct Array_ushort //16 bytes - pointer for a ushort array
+
+[TC(typeof(EXP))]
+public struct Array_ushort //16 bytes - pointer for a ushort array
 {
     public ulong Pointer { get; set; }
     public ushort Count1 { get; set; }
     public ushort Count2 { get; set; }
     public uint Unk1 { get; set; }
 
-    public uint Unk0 { get { return (uint)(Pointer >> 32); } }
-    public uint PointerDataId { get { return (uint)(Pointer & 0xFFF); } }
-    public uint PointerDataIndex { get { return (uint)(Pointer & 0xFFF) - 1; } }
-    public uint PointerDataOffset { get { return (uint)((Pointer >> 12) & 0xFFFFF); } }
+    public uint Unk0 => (uint)(Pointer >> 32);
+    public uint PointerDataId => (uint)(Pointer & 0xFFF);
+    public uint PointerDataIndex => (uint)(Pointer & 0xFFF) - 1;
+    public uint PointerDataOffset => (uint)((Pointer >> 12) & 0xFFFFF);
 
 
     public Array_ushort(ulong ptr, int cnt)
@@ -745,17 +749,19 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{nameof(Array_ushort)}: {PointerDataIndex} ({Count1}/{Count2})";
 }
-[TC(typeof(EXP))] public struct Array_byte //16 bytes - pointer for a byte array
+
+[TC(typeof(EXP))]
+public struct Array_byte //16 bytes - pointer for a byte array
 {
     public ulong Pointer { get; set; }
     public ushort Count1 { get; set; }
     public ushort Count2 { get; set; }
     public uint Unk1 { get; set; }
 
-    public uint Unk0 { get { return (uint)(Pointer >> 32); } }
-    public uint PointerDataId { get { return (uint)(Pointer & 0xFFF); } }
-    public uint PointerDataIndex { get { return (uint)(Pointer & 0xFFF) - 1; } }
-    public uint PointerDataOffset { get { return (uint)((Pointer >> 12) & 0xFFFFF); } }
+    public uint Unk0 => (uint)(Pointer >> 32);
+    public uint PointerDataId => (uint)(Pointer & 0xFFF);
+    public uint PointerDataIndex => (uint)(Pointer & 0xFFF) - 1;
+    public uint PointerDataOffset => (uint)((Pointer >> 12) & 0xFFFFF);
 
     public Array_byte(ulong ptr, int cnt)
     {
@@ -764,6 +770,7 @@ public sealed class MetaDataBlock : ResourceSystemBlock
         Count2 = Count1;
         Unk1 = 0;
     }
+    
     public Array_byte(MetaBuilderPointer ptr)
     {
         Pointer = ptr.Pointer;
@@ -781,17 +788,19 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{nameof(Array_byte)}: {PointerDataIndex} ({Count1}/{Count2})";
 }
-[TC(typeof(EXP))] public struct Array_float //16 bytes - pointer for a float array
+
+[TC(typeof(EXP))]
+public struct Array_float //16 bytes - pointer for a float array
 {
     public ulong Pointer { get; set; }
     public ushort Count1 { get; set; }
     public ushort Count2 { get; set; }
     public uint Unk1 { get; set; }
 
-    public uint Unk0 { get { return (uint)(Pointer >> 32); } }
-    public uint PointerDataId { get { return (uint)(Pointer & 0xFFF); } }
-    public uint PointerDataIndex { get { return (uint)(Pointer & 0xFFF) - 1; } }
-    public uint PointerDataOffset { get { return (uint)((Pointer >> 12) & 0xFFFFF); } }
+    public uint Unk0 => (uint)(Pointer >> 32);
+    public uint PointerDataId => (uint)(Pointer & 0xFFF);
+    public uint PointerDataIndex => (uint)(Pointer & 0xFFF) - 1;
+    public uint PointerDataOffset => (uint)((Pointer >> 12) & 0xFFFFF);
 
     public Array_float(ulong ptr, int cnt)
     {
@@ -817,17 +826,19 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{nameof(Array_float)}: {PointerDataIndex} ({Count1}/{Count2})";
 }
-[TC(typeof(EXP))] public struct Array_Vector3 //16 bytes - pointer for a Vector3 array
+
+[TC(typeof(EXP))]
+public struct Array_Vector3 //16 bytes - pointer for a Vector3 array
 {
     public ulong Pointer { get; set; }
     public ushort Count1 { get; set; }
     public ushort Count2 { get; set; }
     public uint Unk1 { get; set; }
 
-    public uint Unk0 { get { return (uint)(Pointer >> 32); } }
-    public uint PointerDataId { get { return (uint)(Pointer & 0xFFF); } }
-    public uint PointerDataIndex { get { return (uint)(Pointer & 0xFFF) - 1; } }
-    public uint PointerDataOffset { get { return (uint)((Pointer >> 12) & 0xFFFFF); } }
+    public uint Unk0 => (uint)(Pointer >> 32);
+    public uint PointerDataId => (uint)(Pointer & 0xFFF);
+    public uint PointerDataIndex => (uint)(Pointer & 0xFFF) - 1;
+    public uint PointerDataOffset => (uint)((Pointer >> 12) & 0xFFFFF);
 
     public Array_Vector3(ulong ptr, int cnt)
     {
@@ -853,17 +864,19 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{nameof(Array_Vector3)}: {PointerDataIndex} ({Count1}/{Count2})";
 }
-[TC(typeof(EXP))] public struct CharPointer //16 bytes - pointer for a char array
+
+[TC(typeof(EXP))]
+public struct CharPointer //16 bytes - pointer for a char array
 {
     public ulong Pointer { get; set; }
     public ushort Count1 { get; set; }
     public ushort Count2 { get; set; }
     public uint Unk1 { get; set; }
 
-    public uint Unk0 { get { return (uint)(Pointer >> 32); } }
-    public uint PointerDataId { get { return (uint)(Pointer & 0xFFF); } }
-    public uint PointerDataIndex { get { return (uint)(Pointer & 0xFFF) - 1; } }
-    public uint PointerDataOffset { get { return (uint)((Pointer >> 12) & 0xFFFFF); } }
+    public uint Unk0 => (uint)(Pointer >> 32);
+    public uint PointerDataId => (uint)(Pointer & 0xFFF);
+    public uint PointerDataIndex => (uint)(Pointer & 0xFFF) - 1;
+    public uint PointerDataOffset => (uint)((Pointer >> 12) & 0xFFFFF);
 
     public CharPointer(ulong ptr, int len)
     {
@@ -889,14 +902,16 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{nameof(CharPointer)}: {Pointer} ({Count1}/{Count2})";
 }
-[TC(typeof(EXP))] public struct DataBlockPointer //8 bytes - pointer to data block
+
+[TC(typeof(EXP))]
+public struct DataBlockPointer //8 bytes - pointer to data block
 {
     public ulong Pointer { get; set; }
 
-    public uint Unk0 { get { return (uint)(Pointer >> 32); } }
-    public uint PointerDataId { get { return (uint)(Pointer & 0xFFF); } }
-    public uint PointerDataIndex { get { return (uint)(Pointer & 0xFFF) - 1; } }
-    public uint PointerDataOffset { get { return (uint)((Pointer >> 12) & 0xFFFFF); } }
+    public uint Unk0 => (uint)(Pointer >> 32);
+    public uint PointerDataId => (uint)(Pointer & 0xFFF);
+    public uint PointerDataIndex => (uint)(Pointer & 0xFFF) - 1;
+    public uint PointerDataOffset => (uint)((Pointer >> 12) & 0xFFFFF);
 
 
     public DataBlockPointer(int blockId, int offset)
@@ -915,7 +930,8 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
 }
 
-[TC(typeof(EXP))] public struct ArrayOfUshorts3 //array of 3 ushorts
+[TC(typeof(EXP))]
+public struct ArrayOfUshorts3 //array of 3 ushorts
 {
     public ushort u0, u1, u2;
     public Vector3 XYZ()
@@ -924,7 +940,9 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{u0}, {u1}, {u2}";
 }
-[TC(typeof(EXP))] public struct ArrayOfBytes3 //array of 3 bytes
+
+[TC(typeof(EXP))]
+public struct ArrayOfBytes3 //array of 3 bytes
 {
     public byte b0, b1, b2;
     public byte[] GetArray()
@@ -933,7 +951,9 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{b0}, {b1}, {b2}";
 }
-[TC(typeof(EXP))] public struct ArrayOfBytes4 //array of 4 bytes
+
+[TC(typeof(EXP))]
+public struct ArrayOfBytes4 //array of 4 bytes
 {
     public byte b0, b1, b2, b3;
     public byte[] GetArray()
@@ -942,7 +962,9 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
     public override string ToString() => $"{b0}, {b1}, {b2}, {b3}";
 }
-[TC(typeof(EXP))] public struct ArrayOfBytes5 //array of 5 bytes
+
+[TC(typeof(EXP))]
+public struct ArrayOfBytes5 //array of 5 bytes
 {
     public byte b0, b1, b2, b3, b4;
     public byte[] GetArray()
@@ -950,7 +972,9 @@ public sealed class MetaDataBlock : ResourceSystemBlock
         return [b0, b1, b2, b3, b4];
     }
 }
-[TC(typeof(EXP))] public struct ArrayOfFloats5
+
+[TC(typeof(EXP))]
+public struct ArrayOfFloats5
 {
     public float f0, f1, f2, f3, f4;
     public float[] GetArray()
@@ -958,7 +982,9 @@ public sealed class MetaDataBlock : ResourceSystemBlock
         return [f0, f1, f2, f3, f4];
     }
 }
-[TC(typeof(EXP))] public struct ArrayOfBytes6 //array of 6 bytes
+
+[TC(typeof(EXP))]
+public struct ArrayOfBytes6 //array of 6 bytes
 {
     public byte b0, b1, b2, b3, b4, b5;
     public byte[] GetArray()
@@ -966,7 +992,9 @@ public sealed class MetaDataBlock : ResourceSystemBlock
         return [b0, b1, b2, b3, b4, b5];
     }
 }
-[TC(typeof(EXP))] public struct ArrayOfBytes12 //array of 12 bytes
+
+[TC(typeof(EXP))]
+public struct ArrayOfBytes12 //array of 12 bytes
 {
     public byte b00, b01, b02, b03, b04, b05, b06, b07, b08, b09, b10, b11;
     public byte[] GetArray()
@@ -974,7 +1002,9 @@ public sealed class MetaDataBlock : ResourceSystemBlock
         return [b00, b01, b02, b03, b04, b05, b06, b07, b08, b09, b10, b11];
     }
 }
-[TC(typeof(EXP))] public struct ArrayOfChars64 //array of 64 chars (bytes)
+
+[TC(typeof(EXP))]
+public struct ArrayOfChars64 //array of 64 chars (bytes)
 {
     public byte
         b00, b01, b02, b03, b04, b05, b06, b07, b08, b09, b10, b11, b12, b13, b14, b15, b16, b17, b18, b19,
@@ -991,41 +1021,46 @@ public sealed class MetaDataBlock : ResourceSystemBlock
     }
 }
 
-[TC(typeof(EXP))] public struct MetaVECTOR3 //12 bytes, Key:2751397072
+[TC(typeof(EXP))]
+public readonly struct MetaVECTOR3 //12 bytes, Key:2751397072
 {
-    public float x { get; set; } //0   0: Float: 0: x
-    public float y { get; set; } //4   4: Float: 0: y
-    public float z { get; set; } //8   8: Float: 0: z
+    public float x { get; init; } //0   0: Float: 0: x
+    public float y { get; init; } //4   4: Float: 0: y
+    public float z { get; init; } //8   8: Float: 0: z
 
     public override string ToString() => $"{x}, {y}, {z}";
 
-    public MetaVECTOR3(Vector3 v)
+    public MetaVECTOR3(in Vector3 v)
     {
         x = v.X;
         y = v.Y;
         z = v.Z;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Vector3 ToVector3()
     {
         return new Vector3(x, y, z);
     }
 }
 
-[TC(typeof(EXP))] public struct MetaPOINTER //8 bytes - pointer to data item //was: SectionUNKNOWN10
+[TC(typeof(EXP))]
+public readonly struct MetaPointer //8 bytes - pointer to data item //was: SectionUNKNOWN10
 {
-    public ulong Pointer { get; set; }
+    public ulong Pointer { get; init; }
 
-    public readonly int BlockIndex => BlockID - 1;
-    public int BlockID { readonly get { return (int)(Pointer & 0xFFF); } set { Pointer = (Pointer & 0xFFFFF000) + ((uint)value & 0xFFF); } }
-    public int Offset { readonly get { return (int)((Pointer >> 12) & 0xFFFFF); } set { Pointer = (Pointer & 0xFFF) + (((uint)value << 12) & 0xFFFFF000); } }
+    public readonly int BlockIndex => BlockId - 1;
 
-    public MetaPOINTER(int blockID, int itemOffset)
+    public readonly int BlockId => (int)(Pointer & 0xFFF);
+
+    public readonly int Offset => (int)((Pointer >> 12) & 0xFFFFF);
+
+    public MetaPointer(int blockId, int itemOffset)
     {
-        Pointer = (((uint)itemOffset << 12) & 0xFFFFF000) + ((uint)blockID & 0xFFF);
+        Pointer = (((uint)itemOffset << 12) & 0xFFFFF000) + ((uint)blockId & 0xFFF);
     }
 
-    public readonly override string ToString() => $"{BlockID}, {Offset}";
+    public readonly override string ToString() => $"{BlockId}, {Offset}";
 }
 
 
@@ -1044,7 +1079,7 @@ public record struct MetaHash
 
     public string Hex => Hash.ToString("X").PadLeft(8, '0');
 
-    public float Float => MetaTypes.ConvertData<float>(MetaTypes.ConvertToBytes(Hash));
+    public float Float => Unsafe.BitCast<uint, float>(Hash);
 
     public short Short1 => (short)(Hash & 0xFFFF);
 

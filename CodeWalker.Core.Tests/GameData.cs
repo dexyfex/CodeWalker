@@ -15,11 +15,12 @@ public sealed class GameData
 
     private GameData(TestSettings settings)
     {
+        var gtaPath = settings.GtaPath ?? throw new InvalidOperationException("GtaPath is not set.");
         var gen9 = settings.IsEnhanced;
-        GTA5Keys.LoadFromPath(settings.GtaPath, gen9, gen9 ? null : settings.GtaKey);
+        GTA5Keys.LoadFromPath(gtaPath, gen9, gen9 ? null : settings.GtaKey);
 
         Rpf = new RpfManager { ExcludePaths = ["mods"] };
-        Rpf.Init(settings.GtaPath, gen9, _ => { }, _ => { });
+        Rpf.Init(gtaPath, gen9, _ => { });
 
         entries = Rpf.AllRpfs
             .SelectMany(rpf => rpf.AllEntries ?? [])

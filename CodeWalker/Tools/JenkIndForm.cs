@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using System;
 using System.Collections.Concurrent;
@@ -40,7 +40,7 @@ namespace CodeWalker.Tools
                     Task.Run(() =>
                     {
                         GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
-                        GameFileCache gfc = GameFileCacheFactory.Create(UpdateStatus, UpdateStatus);
+                        GameFileCache gfc = GameFileCacheFactory.Create(UpdateStatus);
                         gfc.DoFullStringIndex = true;
                         gfc.Init();
                         IndexBuildComplete();

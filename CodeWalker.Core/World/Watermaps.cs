@@ -32,7 +32,7 @@ public sealed class Watermaps : BasePathData
     public EditorVertex[] TriangleVerts;
 
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus)
+    public void Init(GameFileCache gameFileCache)
     {
         Inited = false;
 

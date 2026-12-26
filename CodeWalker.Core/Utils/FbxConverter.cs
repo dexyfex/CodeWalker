@@ -969,8 +969,7 @@ public sealed class FbxVertex : IEquatable<FbxVertex>
     }
     private int GetColourInt(Vector4 c)
     {
-        Color v = new Color(c);
-        return v.ToRgba();
+        return new Color(c).ToRgba();
     }
 
 
@@ -978,11 +977,13 @@ public sealed class FbxVertex : IEquatable<FbxVertex>
     {
         return Equals(obj as FbxVertex);
     }
-    public bool Equals(FbxVertex other)
+    
+    public bool Equals(FbxVertex? other)
     {
         return (other != null)
                && ((Bytes == null) ? (other.Bytes == null) : Bytes.SequenceEqual(other.Bytes));
     }
+    
     public override int GetHashCode()
     {
         var hashCode = -907793594;

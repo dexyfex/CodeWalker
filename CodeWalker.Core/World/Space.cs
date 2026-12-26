@@ -52,43 +52,43 @@ public sealed class Space
     private MetaHash CurrentWeather;
 
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus)
+    public void Init(GameFileCache gameFileCache)
     {
         GameFileCache = gameFileCache;
 
 
-        updateStatus("Scanning manifests...");
+        gameFileCache.UpdateStatus("Scanning manifests...");
 
         using (StartupTrace.Phase("Space.InitManifestData")) InitManifestData();
 
 
-        updateStatus("Scanning caches...");
+        gameFileCache.UpdateStatus("Scanning caches...");
 
         using (StartupTrace.Phase("Space.InitCacheData")) InitCacheData();
 
 
-        updateStatus("Building map data store...");
+        gameFileCache.UpdateStatus("Building map data store...");
 
         using (StartupTrace.Phase("Space.InitMapDataStore")) InitMapDataStore();
 
 
-        updateStatus("Building bounds store...");
+        gameFileCache.UpdateStatus("Building bounds store...");
 
         using (StartupTrace.Phase("Space.InitBoundsStore")) InitBoundsStore();
 
 
-        updateStatus("Loading paths...");
+        gameFileCache.UpdateStatus("Loading paths...");
 
         using (StartupTrace.Phase("Space.InitNodeGrid")) InitNodeGrid();
 
 
-        updateStatus("Loading nav meshes...");
+        gameFileCache.UpdateStatus("Loading nav meshes...");
 
         using (StartupTrace.Phase("Space.InitNavGrid")) InitNavGrid();
 
 
         Inited = true;
-        updateStatus("World initialised.");
+        gameFileCache.UpdateStatus("World initialised.");
     }
 
 

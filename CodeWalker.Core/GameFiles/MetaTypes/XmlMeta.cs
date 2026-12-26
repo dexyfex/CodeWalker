@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Xml;
 using CodeWalker.Mathematics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace CodeWalker.GameFiles;
 
@@ -72,7 +73,7 @@ public sealed partial class XmlMeta
     public static byte[] GetRSCData(XmlDocument doc)
     {
         var meta = GetMeta(doc);
-        if ((meta.DataBlocks?.Data == null) || (meta.DataBlocks.Count == 0)) return null;
+        if ((meta.DataBlocks == null) || (meta.DataBlocks.Count == 0)) return null;
         return ResourceBuilder.Build(meta, 2); //meta is RSC V:2
     }
     public static byte[] GetPSOData(XmlDocument doc)
@@ -380,16 +381,17 @@ public sealed partial class XmlMeta
         if (infos != null)
         {
             byte[] data = new byte[infos.StructureSize];
-            var arrayResults = new ArrayResults();
-
-            arrayResults.Structures = new Dictionary<int, Array_Structure>();
-            arrayResults.StructurePointers = new Dictionary<int, Array_StructurePointer>();
-            arrayResults.UInts = new Dictionary<int, Array_uint>();
-            arrayResults.UShorts = new Dictionary<int, Array_ushort>();
-            arrayResults.UBytes = new Dictionary<int, Array_byte>();
-            arrayResults.Floats = new Dictionary<int, Array_float>();
-            arrayResults.Float_XYZs = new Dictionary<int, Array_Vector3>();
-            arrayResults.Hashes = new Dictionary<int, Array_uint>();
+            var arrayResults = new ArrayResults
+            {
+                Structures = new Dictionary<int, Array_Structure>(),
+                StructurePointers = new Dictionary<int, Array_StructurePointer>(),
+                UInts = new Dictionary<int, Array_uint>(),
+                UShorts = new Dictionary<int, Array_ushort>(),
+                UBytes = new Dictionary<int, Array_byte>(),
+                Floats = new Dictionary<int, Array_float>(),
+                Float_XYZs = new Dictionary<int, Array_Vector3>(),
+                Hashes = new Dictionary<int, Array_uint>()
+            };
 
             Array.Clear(data, 0, infos.StructureSize);
 
@@ -421,7 +423,7 @@ public sealed partial class XmlMeta
                 {
                     case MetaStructureEntryDataType.Array:
                     {
-                        TraverseArray(cnode, mb, arrEntry, entry.DataOffset, arrayResults);
+                        TraverseArray(cnode, mb, arrEntry, entry.DataOffset, ref arrayResults);
                         break;
                     }
 
@@ -762,7 +764,7 @@ public sealed partial class XmlMeta
         }
     }
 
-    private static void TraverseArray(XmlNode node, MetaBuilder mb, MetaStructureEntryInfo_s arrEntry, int offset, ArrayResults results)
+    private static void TraverseArray(XmlNode node, MetaBuilder mb, MetaStructureEntryInfo_s arrEntry, int offset, ref ArrayResults results)
     {
         switch (arrEntry.DataType)
         {
@@ -845,7 +847,7 @@ public sealed partial class XmlMeta
 
     private static Array_StructurePointer TraverseArrayStructurePointer(XmlNode node, MetaBuilder mb)
     {
-        var ptrs = new List<MetaPOINTER>(node.ChildNodes.Count);
+        var ptrs = new List<MetaPointer>(node.ChildNodes.Count);
 
         foreach (XmlNode cnode in node.ChildNodes)
         {
@@ -1040,27 +1042,27 @@ public sealed partial class XmlMeta
 
     private static void Write(int val, byte[] data, int offset)
     {
-        MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<int>()), in val);
+        MemoryMarshal.Write(data.AsSpan(offset, sizeof(int)), in val);
     }
 
     private static void Write(uint val, byte[] data, int offset)
     {
-        MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<uint>()), in val);
+        MemoryMarshal.Write(data.AsSpan(offset, sizeof(uint)), in val);
     }
 
     private static void Write(short val, byte[] data, int offset)
     {
-        MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<short>()), in val);
+        MemoryMarshal.Write(data.AsSpan(offset, sizeof(short)), in val);
     }
 
     private static void Write(ushort val, byte[] data, int offset)
     {
-        MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<ushort>()), in val);
+        MemoryMarshal.Write(data.AsSpan(offset, sizeof(ushort)), in val);
     }
 
     private static void Write(float val, byte[] data, int offset)
     {
-        MemoryMarshal.Write(data.AsSpan(offset, Marshal.SizeOf<float>()), in val);
+        MemoryMarshal.Write(data.AsSpan(offset, sizeof(float)), in val);
     }
 
     public static MetaHash GetHash(string str)
@@ -1170,7 +1172,7 @@ public sealed partial class XmlMeta
 
 
 
-    public static T[] ReadItemArray<T>(XmlNode node, string name) where T : IMetaXmlItem, new()
+    public static T[]? ReadItemArray<T>(XmlNode node, string name) where T : IMetaXmlItem, new()
     {
         var vnode2 = node.SelectSingleNodeFast(name);
         if (vnode2 != null)
@@ -1192,7 +1194,7 @@ public sealed partial class XmlMeta
         return null;
     }
 
-    public static T[] ReadItemArrayNullable<T>(XmlNode node, string name) where T : IMetaXmlItem, new()
+    public static T[]? ReadItemArrayNullable<T>(XmlNode node, string name) where T : IMetaXmlItem, new()
     {
         var vnode2 = node.SelectSingleNodeFast(name);
         if (vnode2 != null)
@@ -1280,52 +1282,59 @@ struct ArrayResults
 
     public void WriteArrays(byte[] data)
     {
-        foreach (KeyValuePair<int, Array_Structure> ptr in Structures)
+        Span<byte> structureBytes = stackalloc byte[Unsafe.SizeOf<Array_Structure>()];
+        foreach (var ptr in Structures)
         {
-            var _data = MetaTypes.ConvertToBytes(ptr.Value);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(ptr.Value, structureBytes);
+            structureBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
-        foreach (KeyValuePair<int, Array_StructurePointer> ptr in StructurePointers)
+        Span<byte> ptrBytes = stackalloc byte[Unsafe.SizeOf<Array_StructurePointer>()];
+        foreach (var ptr in StructurePointers)
         {
-            var _data = MetaTypes.ConvertToBytes(ptr.Value);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(ptr.Value, ptrBytes);
+            ptrBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
-        foreach (KeyValuePair<int, Array_uint> ptr in UInts)
+        Span<byte> uintBytes = stackalloc byte[Unsafe.SizeOf<Array_uint>()];
+        foreach (var ptr in UInts)
         {
-            var _data = MetaTypes.ConvertToBytes(ptr.Value);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(ptr.Value, uintBytes);
+            uintBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
-        foreach (KeyValuePair<int, Array_ushort> ptr in UShorts)
+        Span<byte> ushortBytes = stackalloc byte[Unsafe.SizeOf<Array_ushort>()];
+        foreach (var ptr in UShorts)
         {
-            var _data = MetaTypes.ConvertToBytes(ptr.Value);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(ptr.Value, ushortBytes);
+            ushortBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
-        foreach (KeyValuePair<int, Array_byte> ptr in UBytes)
+        Span<byte> byteBytes = stackalloc byte[Unsafe.SizeOf<Array_byte>()];
+        foreach (var ptr in UBytes)
         {
-            var _data = MetaTypes.ConvertToBytes(ptr.Value);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(ptr.Value, byteBytes);
+            byteBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
-        foreach (KeyValuePair<int, Array_float> ptr in Floats)
+        Span<byte> floatBytes = stackalloc byte[Unsafe.SizeOf<Array_float>()];
+        foreach (var ptr in Floats)
         {
-            var _data = MetaTypes.ConvertToBytes(ptr.Value);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(ptr.Value, floatBytes);
+            floatBytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
-        foreach (KeyValuePair<int, Array_Vector3> ptr in Float_XYZs)
+        Span<byte> vector3Bytes = stackalloc byte[Unsafe.SizeOf<Array_Vector3>()];
+        foreach (var ptr in Float_XYZs)
         {
-            var _data = MetaTypes.ConvertToBytes(ptr.Value);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(ptr.Value, vector3Bytes);
+            vector3Bytes.CopyTo(data.AsSpan(ptr.Key));
         }
 
-        foreach (KeyValuePair<int, Array_uint> ptr in Hashes)
+        foreach (var ptr in Hashes)
         {
-            var _data = MetaTypes.ConvertToBytes(ptr.Value);
-            Buffer.BlockCopy(_data, 0, data, ptr.Key, _data.Length);
+            MetaTypes.ConvertToBytes(ptr.Value, uintBytes);
+            uintBytes.CopyTo(data.AsSpan(ptr.Key));
         }
     }
 }

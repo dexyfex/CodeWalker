@@ -9,16 +9,17 @@ using System.Xml;
 
 namespace CodeWalker.GameFiles;
 
-[TC(typeof(EXP))] public sealed class MrfFile : GameFile, PackedFile
+[TC(typeof(EXP))]
+public sealed class MrfFile : GameFile, PackedFile
 {
     public byte[] RawFileData { get; set; }
     public uint Magic { get; set; } = 0x45566F4D; // 'MoVE'
     public uint Version { get; set; } = 2;
-    public uint HeaderUnk1 { get; set; } = 0;
-    public uint HeaderUnk2 { get; set; } = 0;
-    public uint HeaderUnk3 { get; set; } = 0;
+    public uint VersionMinor { get; set; } = 0;
+    public uint VersionPatch { get; set; } = 0;
+    public uint VersionIsDev { get; set; } = 0;
     public uint DataLength { get; set; } // doesn't include the header (Magic to Unk1_Items) nor UnkBytes
-    public uint UnkBytesCount { get; set; }
+    public uint StringSize { get; set; }
     public uint Unk1_Count { get; set; }
     public uint MoveNetworkTriggerCount { get; set; }
     public uint MoveNetworkFlagCount { get; set; }
@@ -26,7 +27,7 @@ namespace CodeWalker.GameFiles;
     public MrfHeaderUnk1[] Unk1_Items { get; set; }
     public MrfMoveNetworkBit[] MoveNetworkTriggers { get; set; }
     public MrfMoveNetworkBit[] MoveNetworkFlags { get; set; }
-    public byte[] UnkBytes { get; set; }
+    public byte[] ReferenceStringData { get; set; }
 
     public MrfNode[] AllNodes { get; set; }
     public MrfNodeStateBase RootState { get; set; }
@@ -43,8 +44,8 @@ namespace CodeWalker.GameFiles;
     {
         RpfFileEntry = entry;
     }
-
-    public void Load(byte[] data, RpfFileEntry entry)
+    
+    public void Load(byte[] data, RpfFileEntry? entry)
     {
         RawFileData = data;
         if (entry != null)
@@ -52,13 +53,11 @@ namespace CodeWalker.GameFiles;
             RpfFileEntry = entry;
             Name = entry.Name;
         }
+        
+        using var ms = new MemoryStream(data);
+        var r = new DataReader(ms, Endianess.LittleEndian);
 
-        using (MemoryStream ms = new MemoryStream(data))
-        {
-            DataReader r = new DataReader(ms, Endianess.LittleEndian);
-
-            Read(r);
-        };
+        Read(r);
     }
 
     public byte[] Save()
@@ -68,7 +67,7 @@ namespace CodeWalker.GameFiles;
         NoOpDataWriter nw = new NoOpDataWriter();
 
         Write(nw, updateOffsets: true); // first pass to calculate relative offsets
-        DataLength = (uint)(nw.Length - 32 - (Unk1_Items?.Sum(i => i.Size) ?? 0) - UnkBytesCount);
+        DataLength = (uint)(nw.Length - 32 - (Unk1_Items?.Sum(i => i.Size) ?? 0) - StringSize);
         Write(w, updateOffsets: false); // now write the MRF
 
         var buf = new byte[s.Length];
@@ -79,16 +78,16 @@ namespace CodeWalker.GameFiles;
 
     private void Write(DataWriter w, bool updateOffsets)
     {
-        if (Magic != 0x45566F4D || Version != 2 || HeaderUnk1 != 0 || HeaderUnk2 != 0)
+        if (Magic != 0x45566F4D || Version != 2 || VersionMinor != 0 || VersionPatch != 0)
             throw new Exception("Failed to write MRF, header is invalid!");
 
         w.Write(Magic);
         w.Write(Version);
-        w.Write(HeaderUnk1);
-        w.Write(HeaderUnk2);
-        w.Write(HeaderUnk3);
+        w.Write(VersionMinor);
+        w.Write(VersionPatch);
+        w.Write(VersionIsDev);
         w.Write(DataLength);
-        w.Write(UnkBytesCount);
+        w.Write(StringSize);
 
         // Unused in final game
         w.Write(Unk1_Count);
@@ -139,21 +138,21 @@ namespace CodeWalker.GameFiles;
             }
         }
 
-        for (int i = 0; i < UnkBytesCount; i++)
-            w.Write(UnkBytes[i]);
+        for (int i = 0; i < StringSize; i++)
+            w.Write(ReferenceStringData[i]);
     }
 
     private void Read(DataReader r)
     {
         Magic = r.ReadUInt32(); // Should be 'MoVE'
         Version = r.ReadUInt32(); // GTA5 = 2, RDR3 = 11
-        HeaderUnk1 = r.ReadUInt32(); // Should be 0
-        HeaderUnk2 = r.ReadUInt32();
-        HeaderUnk3 = r.ReadUInt32(); // Should be 0
+        VersionMinor = r.ReadUInt32(); // Should be 0
+        VersionPatch = r.ReadUInt32();
+        VersionIsDev = r.ReadUInt32(); // Should be 0
         DataLength = r.ReadUInt32();
-        UnkBytesCount = r.ReadUInt32();
+        StringSize = r.ReadUInt32();
 
-        if (Magic != 0x45566F4D || Version != 2 || HeaderUnk1 != 0 || HeaderUnk2 != 0)
+        if (Magic != 0x45566F4D || Version != 2 || VersionMinor != 0 || VersionPatch != 0)
             throw new Exception("Failed to read MRF, header is invalid!");
 
         // Unused in final game
@@ -198,14 +197,14 @@ namespace CodeWalker.GameFiles;
             nodes.Add(node);
         }
 
-        AllNodes = nodes.ToArray();
+        AllNodes = [.. nodes];
 
-        if (UnkBytesCount != 0)
+        if (StringSize != 0)
         {
-            UnkBytes = new byte[UnkBytesCount];
+            ReferenceStringData = new byte[StringSize];
 
-            for (int i = 0; i < UnkBytesCount; i++)
-                UnkBytes[i] = r.ReadByte();
+            for (int i = 0; i < StringSize; i++)
+                ReferenceStringData[i] = r.ReadByte();
         }
 
         RootState = AllNodes.Length > 0 ? (MrfNodeStateBase)AllNodes[0] : null; // the first node is always a state or state machine node (not inlined state machine)
@@ -214,25 +213,21 @@ namespace CodeWalker.GameFiles;
         DebugTreeGraph = DumpTreeGraph();
         DebugStateGraph = DumpStateGraph();
 
-        if (r.Length != (DataLength + 32 + (Unk1_Items?.Sum(i => i.Size) ?? 0) + UnkBytesCount))
-        { } // no hits
-
         if (r.Position != r.Length)
             throw new Exception($"Failed to read MRF ({r.Position} / {r.Length})");
     }
 
-    private MrfNode ReadNode(DataReader r)
+    private MrfNode? ReadNode(DataReader r)
     {
         var startPos = r.Position;
-        if (r.Length - startPos < 2) return null; //EOF, no room for another node type (the Position check after the loop catches leftovers)
+        if (r.Length - startPos < 2)
+            return null; //EOF, no room for another node type (the Position check after the loop catches leftovers)
 
         var nodeType = (MrfNodeType)r.ReadUInt16();
         r.Position = startPos;
 
-        if (nodeType <= MrfNodeType.None || nodeType >= MrfNodeType.Max)
+        if (nodeType is <= MrfNodeType.None or >= MrfNodeType.Max)
         {
-            if (r.Position != r.Length)//should only be at EOF
-            { }
             return null;
         }
 
@@ -321,7 +316,7 @@ namespace CodeWalker.GameFiles;
         MrfXml.WriteItemArray(sb, MoveNetworkFlags?.Where(t => !t.IsEndMarker).ToArray(), indent, "MoveNetworkFlags");
         MrfXml.WriteNode(sb, indent, "RootState", RootState);
         MrfXml.WriteItemArray(sb, Unk1_Items, indent, "Unk1");
-        MrfXml.WriteRawArray(sb, UnkBytes, indent, "UnkBytes", "", MrfXml.FormatHexByte, 16);
+        MrfXml.WriteRawArray(sb, ReferenceStringData, indent, "UnkBytes", "", MrfXml.FormatHexByte, 16);
     }
     public void ReadXml(XmlNode node)
     {
@@ -331,11 +326,11 @@ namespace CodeWalker.GameFiles;
         MoveNetworkFlags = SortMoveNetworkBitsArray(flags);
         RootState = (MrfNodeStateBase)XmlMrf.ReadChildNode(node, "RootState");
         Unk1_Items = XmlMeta.ReadItemArrayNullable<MrfHeaderUnk1>(node, "Unk1");
-        UnkBytes = Xml.GetChildRawByteArrayNullable(node, "UnkBytes");
+        ReferenceStringData = Xml.GetChildRawByteArrayNullable(node, "UnkBytes");
         MoveNetworkTriggerCount = (uint)(MoveNetworkTriggers?.Length ?? 0);
         MoveNetworkFlagCount = (uint)(MoveNetworkFlags?.Length ?? 0);
         Unk1_Count = (uint)(Unk1_Items?.Length ?? 0);
-        UnkBytesCount = (uint)(UnkBytes?.Length ?? 0);
+        StringSize = (uint)(ReferenceStringData?.Length ?? 0);
 
         AllNodes = BuildNodesArray(RootState);
 
@@ -5374,7 +5369,7 @@ public sealed class MrfXml : MetaXmlBase
 
     public static void WriteNode(StringBuilder sb, int indent, string name, MrfNode node)
     {
-        OpenTag(sb, indent, name + " type=\"" + node.NodeType + "\"");
+        OpenTag(sb, indent, $"{name} type=\"{node.NodeType}\"");
         node.WriteXml(sb, indent + 1);
         CloseTag(sb, indent, name);
     }
@@ -5382,22 +5377,17 @@ public sealed class MrfXml : MetaXmlBase
     public static void WriteNodeRef(StringBuilder sb, int indent, string name, MrfNode node)
     {
         Indent(sb, indent);
-        sb.Append("<");
-        sb.Append(name);
-        sb.Append(" ref=\"");
-        sb.Append(HashString(node.Name));
-        sb.Append("\" />");
-        sb.AppendLine();
+        sb.AppendLine($"<{name} ref=\"{HashString(node.Name)}\" />");
     }
     public static void WriteCondition(StringBuilder sb, int indent, string name, MrfCondition condition)
     {
-        OpenTag(sb, indent, name + " type=\"" + condition.Type + "\"");
+        OpenTag(sb, indent, $"{name} type=\"{condition.Type}\"");
         condition.WriteXml(sb, indent + 1);
         CloseTag(sb, indent, name);
     }
     public static void WriteOperator(StringBuilder sb, int indent, string name, MrfStateOperator op)
     {
-        OpenTag(sb, indent, name + " type=\"" + op.Type + "\"");
+        OpenTag(sb, indent, $"{name} type=\"{op.Type}\"");
         op.WriteXml(sb, indent + 1);
         CloseTag(sb, indent, name);
     }

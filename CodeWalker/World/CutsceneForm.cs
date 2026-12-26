@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Rendering;
 using CodeWalker.Utils;
 using CodeWalker.Mathematics;
@@ -628,7 +628,7 @@ namespace CodeWalker.World
                     }
                     else if (cme.Clip is ClipAnimationList alist)
                     {
-                        if (alist.Animations?.Data != null)
+                        if (alist.Animations != null)
                         {
                             foreach (var anim in alist.Animations.Data)
                             {

@@ -15848,7 +15848,7 @@ public static class PsoTypes
     public static T[] ConvertDataArrayRaw<T>(byte[] data, int offset, int count) where T : struct
     {
         T[] items = new T[count];
-        int itemsize = Marshal.SizeOf<T>();
+        int itemsize = Unsafe.SizeOf<T>();
         //for (int i = 0; i < count; i++)
         //{
         //    int off = offset + i * itemsize;
@@ -16043,8 +16043,6 @@ public static class PsoTypes
         uint count = array.Count1;
         if (count == 0) return null;
 
-        int ptrsize = Marshal.SizeOf(typeof(MetaPOINTER));
-        int itemsleft = (int)count; //large arrays get split into chunks...
         uint ptrindex = array.PointerDataIndex;
         uint ptroffset = array.PointerDataOffset;
         var ptrblock = (ptrindex < pso.DataMapSection.EntriesCount) ? pso.DataMapSection.Entries[ptrindex] : null;
@@ -16077,7 +16075,6 @@ public static class PsoTypes
         { return null; }
 
         T[] items = new T[count];
-        int itemsize = Marshal.SizeOf(typeof(T));
 
         for (int i = 0; i < count; i++)
         {

@@ -93,6 +93,34 @@ public static class LogConsole
         }
     }
 
+    /// <summary>
+    /// Raised on the logging thread for every error that's logged, with its text.
+    /// </summary>
+    public static event Action<string>? ErrorLogged;
+
+    /// <summary>
+    /// Appends every error logged from now on to <paramref name="box"/>, until it's disposed.
+    /// </summary>
+    public static void AppendErrorsTo(TextBoxBase box)
+    {
+        void OnError(string text)
+        {
+            try
+            {
+                if (box.IsHandleCreated && !box.IsDisposed)
+                {
+                    box.BeginInvoke(() => box.AppendText(text + Environment.NewLine));
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+            {
+                //the window closed in the meantime
+            }
+        }
+        ErrorLogged += OnError;
+        box.Disposed += (_, _) => ErrorLogged -= OnError;
+    }
+
     public static void Log(LogLevel level, string text)
     {
         Enqueue(level, text, null, null, null);
@@ -135,6 +163,10 @@ public static class LogConsole
             {
                 batch.Add(Format(entry, sb));
                 entry.Echo?.WriteLine(entry.Text);
+                if (entry.Level == LogLevel.Error && entry.Text != null)
+                {
+                    ErrorLogged?.Invoke(entry.Args is { Length: > 0 } ? string.Format(entry.Text, entry.Args) : entry.Text);
+                }
             }
             catch (Exception ex)
             {

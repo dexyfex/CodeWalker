@@ -17,146 +17,145 @@ public sealed class MetaXml : MetaXmlBase
     public static string GetXml(RpfFileEntry e, byte[] data, out string filename, string outputfolder = "")
     {
         var fn = e.Name;
-        var fnl = fn.ToLowerInvariant();
 
         if (!string.IsNullOrEmpty(outputfolder))
         {
             outputfolder = Path.Combine(outputfolder, e.GetShortName());
         }
 
-        if (fnl.EndsWith(".ymt"))
+        if (fn.EndsWith(".ymt", StringComparison.OrdinalIgnoreCase))
         {
-            YmtFile ymt = RpfFile.GetFile<YmtFile>(e, data);
+            var ymt = RpfFile.GetFile<YmtFile>(e, data);
             return GetXml(ymt, out filename);
         }
-        else if (fnl.EndsWith(".ymf"))
+        else if (fn.EndsWith(".ymf", StringComparison.OrdinalIgnoreCase))
         {
-            YmfFile ymf = RpfFile.GetFile<YmfFile>(e, data);
+            var ymf = RpfFile.GetFile<YmfFile>(e, data);
             return GetXml(ymf, out filename);
         }
-        else if (fnl.EndsWith(".ymap"))
+        else if (fn.EndsWith(".ymap", StringComparison.OrdinalIgnoreCase))
         {
-            YmapFile ymap = RpfFile.GetFile<YmapFile>(e, data);
+            var ymap = RpfFile.GetFile<YmapFile>(e, data);
             return GetXml(ymap, out filename);
         }
-        else if (fnl.EndsWith(".ytyp"))
+        else if (fn.EndsWith(".ytyp", StringComparison.OrdinalIgnoreCase))
         {
-            YtypFile ytyp = RpfFile.GetFile<YtypFile>(e, data);
+            var ytyp = RpfFile.GetFile<YtypFile>(e, data);
             return GetXml(ytyp, out filename);
         }
-        else if (fnl.EndsWith(".pso"))
+        else if (fn.EndsWith(".pso", StringComparison.OrdinalIgnoreCase))
         {
-            JPsoFile pso = RpfFile.GetFile<JPsoFile>(e, data);
+            var pso = RpfFile.GetFile<JPsoFile>(e, data);
             return GetXml(pso, out filename);
         }
-        else if (fnl.EndsWith(".cut"))
+        else if (fn.EndsWith(".cut", StringComparison.OrdinalIgnoreCase))
         {
-            CutFile cut = RpfFile.GetFile<CutFile>(e, data);
+            var cut = RpfFile.GetFile<CutFile>(e, data);
             return GetXml(cut, out filename);
         }
-        else if (fnl.EndsWith(".rel"))
+        else if (fn.EndsWith(".rel", StringComparison.OrdinalIgnoreCase))
         {
-            RelFile rel = RpfFile.GetFile<RelFile>(e, data);
+            var rel = RpfFile.GetFile<RelFile>(e, data);
             return GetXml(rel, out filename);
         }
-        else if (fnl.EndsWith(".ynd"))
+        else if (fn.EndsWith(".ynd", StringComparison.OrdinalIgnoreCase))
         {
-            YndFile ynd = RpfFile.GetFile<YndFile>(e, data);
+            var ynd = RpfFile.GetFile<YndFile>(e, data);
             return GetXml(ynd, out filename);
         }
-        else if (fnl.EndsWith(".ynv"))
+        else if (fn.EndsWith(".ynv", StringComparison.OrdinalIgnoreCase))
         {
-            YnvFile ynv = RpfFile.GetFile<YnvFile>(e, data);
+            var ynv = RpfFile.GetFile<YnvFile>(e, data);
             return GetXml(ynv, out filename);
         }
-        else if (fnl.EndsWith(".ycd"))
+        else if (fn.EndsWith(".ycd", StringComparison.OrdinalIgnoreCase))
         {
-            YcdFile ycd = RpfFile.GetFile<YcdFile>(e, data);
+            var ycd = RpfFile.GetFile<YcdFile>(e, data);
             return GetXml(ycd, out filename);
         }
-        else if (fnl.EndsWith(".ybn"))
+        else if (fn.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase))
         {
-            YbnFile ybn = RpfFile.GetFile<YbnFile>(e, data);
+            var ybn = RpfFile.GetFile<YbnFile>(e, data);
             return GetXml(ybn, out filename);
         }
-        else if (fnl.EndsWith(".ytd"))
+        else if (fn.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase))
         {
-            YtdFile ytd = RpfFile.GetFile<YtdFile>(e, data);
+            var ytd = RpfFile.GetFile<YtdFile>(e, data);
             return GetXml(ytd, out filename, outputfolder);
         }
-        else if (fnl.EndsWith(".ydr"))
+        else if (fn.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
         {
-            YdrFile ydr = RpfFile.GetFile<YdrFile>(e, data);
+            var ydr = RpfFile.GetFile<YdrFile>(e, data);
             return GetXml(ydr, out filename, outputfolder);
         }
-        else if (fnl.EndsWith(".ydd"))
+        else if (fn.EndsWith(".ydd", StringComparison.OrdinalIgnoreCase))
         {
-            YddFile ydd = RpfFile.GetFile<YddFile>(e, data);
+            var ydd = RpfFile.GetFile<YddFile>(e, data);
             return GetXml(ydd, out filename, outputfolder);
         }
-        else if (fnl.EndsWith(".yft"))
+        else if (fn.EndsWith(".yft", StringComparison.OrdinalIgnoreCase))
         {
-            YftFile yft = RpfFile.GetFile<YftFile>(e, data);
+            var yft = RpfFile.GetFile<YftFile>(e, data);
             return GetXml(yft, out filename, outputfolder);
         }
-        else if (fnl.EndsWith(".ypt"))
+        else if (fn.EndsWith(".ypt", StringComparison.OrdinalIgnoreCase))
         {
-            YptFile ypt = RpfFile.GetFile<YptFile>(e, data);
+            var ypt = RpfFile.GetFile<YptFile>(e, data);
             return GetXml(ypt, out filename, outputfolder);
         }
-        else if (fnl.EndsWith(".yld"))
+        else if (fn.EndsWith(".yld", StringComparison.OrdinalIgnoreCase))
         {
-            YldFile yld = RpfFile.GetFile<YldFile>(e, data);
+            var yld = RpfFile.GetFile<YldFile>(e, data);
             return GetXml(yld, out filename);
         }
-        else if (fnl.EndsWith(".yed"))
+        else if (fn.EndsWith(".yed", StringComparison.OrdinalIgnoreCase))
         {
-            YedFile yed = RpfFile.GetFile<YedFile>(e, data);
+            var yed = RpfFile.GetFile<YedFile>(e, data);
             return GetXml(yed, out filename);
         }
-        else if (fnl.EndsWith(".ywr"))
+        else if (fn.EndsWith(".ywr", StringComparison.OrdinalIgnoreCase))
         {
-            YwrFile ywr = RpfFile.GetFile<YwrFile>(e, data);
+            var ywr = RpfFile.GetFile<YwrFile>(e, data);
             return GetXml(ywr, out filename);
         }
-        else if (fnl.EndsWith(".yvr"))
+        else if (fn.EndsWith(".yvr", StringComparison.OrdinalIgnoreCase))
         {
-            YvrFile yvr = RpfFile.GetFile<YvrFile>(e, data);
+            var yvr = RpfFile.GetFile<YvrFile>(e, data);
             return GetXml(yvr, out filename);
         }
-        else if (fnl.EndsWith(".ypdb"))
+        else if (fn.EndsWith(".ypdb", StringComparison.OrdinalIgnoreCase))
         {
-            YpdbFile ypdb = RpfFile.GetFile<YpdbFile>(e, data);
+            var ypdb = RpfFile.GetFile<YpdbFile>(e, data);
             return GetXml(ypdb, out filename);
         }
-        else if (fnl.EndsWith(".yfd"))
+        else if (fn.EndsWith(".yfd", StringComparison.OrdinalIgnoreCase))
         {
-            YfdFile yfd = RpfFile.GetFile<YfdFile>(e, data);
+            var yfd = RpfFile.GetFile<YfdFile>(e, data);
             return GetXml(yfd, out filename);
         }
-        else if (fnl.EndsWith(".awc"))
+        else if (fn.EndsWith(".awc", StringComparison.OrdinalIgnoreCase))
         {
-            AwcFile awc = RpfFile.GetFile<AwcFile>(e, data);
+            var awc = RpfFile.GetFile<AwcFile>(e, data);
             return GetXml(awc, out filename, outputfolder);
         }
-        else if (fnl.EndsWith(".fxc"))
+        else if (fn.EndsWith(".fxc", StringComparison.OrdinalIgnoreCase))
         {
-            FxcFile fxc = RpfFile.GetFile<FxcFile>(e, data);
+            var fxc = RpfFile.GetFile<FxcFile>(e, data);
             return GetXml(fxc, out filename, outputfolder);
         }
-        else if (fnl.EndsWith("cache_y.dat"))
+        else if (fn.EndsWith("cache_y.dat", StringComparison.OrdinalIgnoreCase))
         {
-            CacheDatFile cdf = RpfFile.GetFile<CacheDatFile>(e, data);
+            var cdf = RpfFile.GetFile<CacheDatFile>(e, data);
             return GetXml(cdf, out filename, outputfolder);
         }
-        else if (fnl.EndsWith(".dat") && fnl.StartsWith("heightmap"))
+        else if (fn.EndsWith(".dat", StringComparison.OrdinalIgnoreCase) && fn.StartsWith("heightmap", StringComparison.OrdinalIgnoreCase))
         {
-            HeightmapFile hmf = RpfFile.GetFile<HeightmapFile>(e, data);
+            var hmf = RpfFile.GetFile<HeightmapFile>(e, data);
             return GetXml(hmf, out filename, outputfolder);
         }
-        else if (fnl.EndsWith(".mrf"))
+        else if (fn.EndsWith(".mrf", StringComparison.OrdinalIgnoreCase))
         {
-            MrfFile mrf = RpfFile.GetFile<MrfFile>(e, data);
+            var mrf = RpfFile.GetFile<MrfFile>(e, data);
             return GetXml(mrf, out filename, outputfolder);
         }
         filename = fn;
@@ -174,34 +173,69 @@ public sealed class MetaXml : MetaXmlBase
     public static string GetXml(YmfFile ymf, out string filename)
     {
         var fn = (ymf?.FileEntry?.Name) ?? "";
-        if (ymf.Meta != null) { filename = fn + ".xml"; return GetXml(ymf.Meta); }
-        else if (ymf.Pso != null) { filename = fn + ".pso.xml"; return PsoXml.GetXml(ymf.Pso); }
-        else if (ymf.Rbf != null) { filename = fn + ".rbf.xml"; return RbfXml.GetXml(ymf.Rbf); }
+        if (ymf.Meta != null)
+        {
+            filename = fn + ".xml"; return GetXml(ymf.Meta);
+        }
+        else if (ymf.Pso != null)
+        {
+            filename = fn + ".pso.xml"; return PsoXml.GetXml(ymf.Pso);
+        }
+        else if (ymf.Rbf != null)
+        {
+            filename = fn + ".rbf.xml"; return RbfXml.GetXml(ymf.Rbf);
+        }
         filename = string.Empty;
         return string.Empty;
     }
     public static string GetXml(YmapFile ymap, out string filename)
     {
         var fn = (ymap?.RpfFileEntry?.Name) ?? "";
-        if (ymap.Meta != null) { filename = fn + ".xml"; return GetXml(ymap.Meta); }
-        else if (ymap.Pso != null) { filename = fn + ".pso.xml"; return PsoXml.GetXml(ymap.Pso); }
-        else if (ymap.Rbf != null) { filename = fn + ".rbf.xml"; return RbfXml.GetXml(ymap.Rbf); }
+        if (ymap.Meta != null)
+        {
+            filename = fn + ".xml";
+            return GetXml(ymap.Meta);
+        }
+        else if (ymap.Pso != null)
+        {
+            filename = fn + ".pso.xml";
+            return PsoXml.GetXml(ymap.Pso);
+        }
+        else if (ymap.Rbf != null)
+        {
+            filename = fn + ".rbf.xml";
+            return RbfXml.GetXml(ymap.Rbf);
+        }
+
         filename = string.Empty;
         return string.Empty;
     }
     public static string GetXml(YtypFile ytyp, out string filename)
     {
         var fn = (ytyp?.RpfFileEntry?.Name) ?? "";
-        if (ytyp.Meta != null) { filename = fn + ".xml"; return GetXml(ytyp.Meta); }
-        else if (ytyp.Pso != null) { filename = fn + ".pso.xml"; return PsoXml.GetXml(ytyp.Pso); }
-        else if (ytyp.Rbf != null) { filename = fn + ".rbf.xml"; return RbfXml.GetXml(ytyp.Rbf); }
+        if (ytyp.Meta is { } ytypMeta)
+        {
+            filename = fn + ".xml";
+            return GetXml(ytypMeta);
+        }
+        else if (ytyp.Pso is { } ytypPso)
+        {
+            filename = fn + ".pso.xml";
+            return PsoXml.GetXml(ytypPso);
+        }
+        else if (ytyp.Rbf is { } ytypRbf)
+        {
+            filename = fn + ".rbf.xml";
+            return RbfXml.GetXml(ytypRbf);
+        }
+
         filename = string.Empty;
         return string.Empty;
     }
     public static string GetXml(JPsoFile pso, out string filename)
     {
         var fn = (pso?.FileEntry?.Name) ?? "";
-        if (pso.Pso != null) { filename = fn + ".pso.xml"; return PsoXml.GetXml(pso.Pso); }
+        if (pso.Pso is { } psoPso) { filename = fn + ".pso.xml"; return PsoXml.GetXml(psoPso); }
         filename = string.Empty;
         return string.Empty;
     }
@@ -338,26 +372,17 @@ public sealed class MetaXml : MetaXmlBase
         filename = fn + ".xml";
         return MrfXml.GetXml(mrf);
     }
-
-
-
-
-
-
-
+    
 
 
     public static string GetXml(Meta meta)
     {
         StringBuilder sb = new StringBuilder();
         sb.AppendLine(XmlHeader);
+        
+        var cont = new MetaCont(meta);
 
-        if (meta != null)
-        {
-            var cont = new MetaCont(meta);
-
-            WriteNode(sb, 0, cont, meta.RootBlockIndex, 0, XmlTagMode.Structure, 0, (string)meta.Name);
-        }
+        WriteNode(sb, 0, cont, meta.RootBlockIndex, 0, XmlTagMode.Structure, 0, (string)meta.Name);
 
         return sb.ToString();
     }
@@ -368,7 +393,7 @@ public sealed class MetaXml : MetaXmlBase
         var block = cont.Meta.GetBlock(blockId);
         if (block == null)
         {
-            ErrorXml(sb, indent, "Couldn't find block " + blockId + "!");
+            ErrorXml(sb, indent, $"Couldn't find block {blockId}!");
             return;
         }
 
@@ -616,7 +641,7 @@ public sealed class MetaXml : MetaXmlBase
                     {
                         var ptr = ptrArr[n];
                         var offset = ptr.Offset;
-                        WriteNode(sb, aind, cont, ptr.BlockID, offset, XmlTagMode.ItemAndType);
+                        WriteNode(sb, aind, cont, ptr.BlockId, offset, XmlTagMode.ItemAndType);
                     }
                     CloseTag(sb, indent, ename);
                 }
@@ -806,14 +831,14 @@ public sealed class MetaXml : MetaXmlBase
         {
             Meta = meta;
 
-            if (meta.StructureInfos?.Data != null)
+            if (meta.StructureInfos is not null)
             {
                 foreach (var si in meta.StructureInfos)
                 {
                     structInfos[si.StructureNameHash] = si;
                 }
             }
-            if (meta.EnumInfos?.Data != null)
+            if (meta.EnumInfos is not null)
             {
                 foreach (var ei in meta.EnumInfos)
                 {
@@ -822,16 +847,15 @@ public sealed class MetaXml : MetaXmlBase
             }
         }
 
-        public MetaStructureInfo GetStructureInfo(MetaName name)
+        public MetaStructureInfo? GetStructureInfo(MetaName name)
         {
-            MetaStructureInfo i = null;
-            structInfos.TryGetValue(name, out i);
+            structInfos.TryGetValue(name, out var i);
             return i;
         }
-        public MetaEnumInfo GetEnumInfo(MetaName name)
+        
+        public MetaEnumInfo? GetEnumInfo(MetaName name)
         {
-            MetaEnumInfo i = null;
-            enumInfos.TryGetValue(name, out i);
+            enumInfos.TryGetValue(name, out var i);
             return i;
         }
 

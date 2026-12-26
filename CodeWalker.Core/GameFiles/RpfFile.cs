@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.IO.Compression;
@@ -9,6 +10,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
+using CommunityToolkit.HighPerformance;
 
 namespace CodeWalker.GameFiles;
 
@@ -318,21 +320,21 @@ public sealed class RpfFile
 
 
 
-    public void ScanStructure(Action<string> updateStatus, Action<string> errorLog)
+    public void ScanStructure()
     {
         using var br = new BinaryReader(File.OpenRead(FilePath));
         try
         {
-            ScanStructure(br, updateStatus, errorLog);
+            ScanStructure(br);
         }
         catch (Exception ex)
         {
             LastError = ex.ToString();
             LastException = ex;
-            errorLog($"{FilePath}: {LastError}");
+            Trace.TraceError($"{FilePath}: {LastError}");
         }
     }
-    private void ScanStructure(BinaryReader br, Action<string> updateStatus, Action<string> errorLog)
+    private void ScanStructure(BinaryReader br)
     {
         ReadHeader(br);
 
@@ -343,9 +345,6 @@ public sealed class RpfFile
         GrandTotalBinaryFileCount = 0;
 
         Children = new List<RpfFile>();
-
-        //updateStatus?.Invoke($"Scanning {Path}...");
-
         foreach (RpfEntry entry in AllEntries)
         {
             try
@@ -364,7 +363,7 @@ public sealed class RpfFile
                         subfile.Parent = this;
                         subfile.ParentFileEntry = binentry;
 
-                        subfile.ScanStructure(br, updateStatus, errorLog);
+                        subfile.ScanStructure(br);
 
                         GrandTotalRpfCount += subfile.GrandTotalRpfCount;
                         GrandTotalFileCount += subfile.GrandTotalFileCount;
@@ -393,7 +392,7 @@ public sealed class RpfFile
             }
             catch (Exception ex)
             {
-                errorLog?.Invoke($"{entry.Path}: {ex}");
+                Trace.TraceError($"{entry.Path}: {ex}");
             }
         }
 
@@ -523,14 +522,14 @@ public sealed class RpfFile
     {
         try
         {
-            using BinaryReader br = new BinaryReader(File.OpenRead(GetPhysicalFilePath()));
-            if (entry is RpfBinaryFileEntry)
+            using var br = new BinaryReader(File.OpenRead(GetPhysicalFilePath()));
+            if (entry is RpfBinaryFileEntry binaryFileEntry)
             {
-                return ExtractFileBinary(entry as RpfBinaryFileEntry, br);
+                return ExtractFileBinary(binaryFileEntry, br);
             }
-            else if (entry is RpfResourceFileEntry)
+            else if (entry is RpfResourceFileEntry resourceFileEntry)
             {
-                return ExtractFileResource(entry as RpfResourceFileEntry, br);
+                return ExtractFileResource(resourceFileEntry, br);
             }
             else
             {
@@ -544,89 +543,86 @@ public sealed class RpfFile
             return null;
         }
     }
+    
     public byte[]? ExtractFileBinary(RpfBinaryFileEntry entry, BinaryReader br)
     {
         br.BaseStream.Position = StartPos + ((long)entry.FileOffset * 512);
 
-        long l = entry.GetFileSize();
+        var l = entry.GetFileSize();
 
-        if (l > 0)
+        if (l <= 0)
+            return null;
+        
+        int totlen = (int)l;
+
+        if (entry.FileSize == 0) //not compressed, so the data is returned as it's stored
         {
-            int totlen = (int)l;
-
-            if (entry.FileSize == 0) //not compressed, so the data is returned as it's stored
+            var data = new byte[totlen];
+            ReadEntryData(br, data);
+            if (entry.IsEncrypted)
             {
-                var data = new byte[totlen];
-                ReadEntryData(br, data);
-                if (entry.IsEncrypted)
-                {
-                    DecryptEntryData(data, totlen, entry.Name, entry.FileUncompressedSize);
-                }
-                return data;
+                DecryptEntryData(data, totlen, entry.Name, entry.FileUncompressedSize);
             }
-
-            // the compressed data is garbage once it's inflated, so it goes through a pooled buffer
-            var buffer = ArrayPool<byte>.Shared.Rent(totlen);
-            try
-            {
-                ReadEntryData(br, buffer.AsSpan(0, totlen));
-                if (entry.IsEncrypted)
-                {
-                    DecryptEntryData(buffer, totlen, entry.Name, entry.FileUncompressedSize);
-                }
-                return DecompressBytes(buffer.AsSpan(0, totlen), (int)entry.FileUncompressedSize);
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
-            }
+            return data;
         }
 
-        return null;
+        // the compressed data is garbage once it's inflated, so it goes through a pooled buffer
+        var buffer = ArrayPool<byte>.Shared.Rent(totlen);
+        try
+        {
+            ReadEntryData(br, buffer.AsSpan(0, totlen));
+            if (entry.IsEncrypted)
+            {
+                DecryptEntryData(buffer, totlen, entry.Name, entry.FileUncompressedSize);
+            }
+            return DecompressBytes(buffer.AsSpan(0, totlen), (int)entry.FileUncompressedSize);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
+    
     public byte[]? ExtractFileResource(RpfResourceFileEntry entry, BinaryReader br)
     {
         br.BaseStream.Position = StartPos + ((long)entry.FileOffset * 512);
 
+        if (entry.FileSize <= 0)
+            return null;
+        
+        const uint offset = 0x10;
+        int totlen = (int)(entry.FileSize - offset);
 
-        if (entry.FileSize > 0)
+        br.BaseStream.Position += offset;
+        //byte[] hbytes = br.ReadBytes(16); //what are these 16 bytes actually used for?
+        //if (entry.FileSize > 0xFFFFFF)
+        //{ //(for huge files, the full file size is packed in 4 of these bytes... seriously wtf)
+        //    var filesize = (hbytes[7] << 0) | (hbytes[14] << 8) | (hbytes[5] << 16) | (hbytes[2] << 24);
+        //}
+
+        // the compressed data is garbage once it's inflated, so it goes through a pooled buffer
+        var buffer = ArrayPool<byte>.Shared.Rent(totlen);
+        try
         {
-            uint offset = 0x10;
-            int totlen = (int)(entry.FileSize - offset);
-
-            br.BaseStream.Position += offset;
-            //byte[] hbytes = br.ReadBytes(16); //what are these 16 bytes actually used for?
-            //if (entry.FileSize > 0xFFFFFF)
-            //{ //(for huge files, the full file size is packed in 4 of these bytes... seriously wtf)
-            //    var filesize = (hbytes[7] << 0) | (hbytes[14] << 8) | (hbytes[5] << 16) | (hbytes[2] << 24);
-            //}
-
-            // the compressed data is garbage once it's inflated, so it goes through a pooled buffer
-            var buffer = ArrayPool<byte>.Shared.Rent(totlen);
-            try
+            var decr = buffer.AsSpan(0, totlen);
+            ReadEntryData(br, decr);
+            if (entry.IsEncrypted)
             {
-                var decr = buffer.AsSpan(0, totlen);
-                ReadEntryData(br, decr);
-                if (entry.IsEncrypted)
-                {
-                    DecryptEntryData(buffer, totlen, entry.Name, entry.FileSize);
-                }
+                DecryptEntryData(buffer, totlen, entry.Name, entry.FileSize);
+            }
 
-                var deflated = DecompressBytes(decr, entry.SystemSize + entry.GraphicsSize);
-                if (deflated != null)
-                {
-                    return deflated;
-                }
-                entry.FileSize -= offset;
-                return decr.ToArray();
-            }
-            finally
+            var deflated = DecompressBytes(decr, entry.SystemSize + entry.GraphicsSize);
+            if (deflated != null)
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                return deflated;
             }
+            entry.FileSize -= offset;
+            return decr.ToArray();
         }
-
-        return null;
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     // Reads an entry's stored data. Past the end of the file it's left zeroed, as a single Read into a new array did.
@@ -704,7 +700,7 @@ public sealed class RpfFile
         }
         if (data is not null)
         {
-            file = new T();
+            file = Activator.CreateInstance<T>();
             file.Load(data, entry);
         }
         return file;
@@ -1416,38 +1412,36 @@ public sealed class RpfFile
         var stream = bw.BaseStream;
         Encryption = encryption;
         Version = 0x52504637; //'RPF7'
-        IsAESEncrypted = (encryption == RpfEncryption.AES);
-        IsNGEncrypted = (encryption == RpfEncryption.NG);
+        IsAESEncrypted = encryption == RpfEncryption.AES;
+        IsNGEncrypted = encryption == RpfEncryption.NG;
         StartPos = stream.Position;
         EnsureAllEntries();
         WriteHeader(bw);
         FileSize = stream.Position - StartPos;
     }
 
-    private void UpdatePaths(RpfDirectoryEntry dir = null)
+    private void UpdatePaths(RpfDirectoryEntry? dir = null)
     {
         //recursively update paths, including in child RPFs.
-        if (dir == null)
+        if (dir is null)
         {
             Root.Path = Path.ToLowerInvariant();
             dir = Root;
         }
         foreach (var file in dir.Files)
         {
-            file.Path = dir.Path + "\\" + file.NameLower;
+            file.Path = $"{dir.Path}\\{file.NameLower}";
 
             RpfBinaryFileEntry binf = file as RpfBinaryFileEntry;
-            if ((binf != null) && file.NameLower.EndsWith(".rpf"))
+            if (binf != null && file.Name.EndsWith(".rpf", StringComparison.InvariantCultureIgnoreCase))
             {
                 RpfFile childrpf = FindChildArchive(binf);
-                if (childrpf != null)
+                if (childrpf is not null)
                 {
                     childrpf.Path = binf.Path;
                     childrpf.FilePath = binf.Path;
                     childrpf.UpdatePaths();
                 }
-                else
-                { }//couldn't find child RPF! problem..!
             }
 
         }
@@ -1458,21 +1452,19 @@ public sealed class RpfFile
         }
     }
 
-    public RpfFile FindChildArchive(RpfFileEntry f)
+    public RpfFile? FindChildArchive(RpfFileEntry f)
     {
-        RpfFile c = null;
-        if (Children != null)
+        if (Children == null)
+            return null;
+        
+        foreach (var child in Children.AsSpan())//kinda messy, but no other option really...
         {
-            foreach (var child in Children)//kinda messy, but no other option really...
+            if (child.ParentFileEntry == f)
             {
-                if (child.ParentFileEntry == f)
-                {
-                    c = child;
-                    break;
-                }
+                return child;
             }
         }
-        return c;
+        return null;
     }
 
 
@@ -1548,25 +1540,21 @@ public sealed class RpfFile
         //this will assume that the folder the file is going into already exists!
 
         string fpath = gtafolder;
-        fpath = fpath.EndsWith("\\") ? fpath : fpath + "\\";
-        fpath = relpath.Contains(":") ? relpath : fpath + relpath;
+        fpath = fpath.EndsWith('\\') ? fpath : fpath + "\\";
+        fpath = relpath.Contains(':') ? relpath : fpath + relpath;
 
         if (File.Exists(fpath))
         {
-            throw new Exception("File " + fpath + " already exists!");
+            throw new Exception($"File {fpath} already exists!");
         }
 
         File.Create(fpath).Dispose(); //just write a placeholder, will fill it out later
 
         RpfFile file = new RpfFile(fpath, relpath);
 
-        using (var fstream = File.Open(fpath, FileMode.Open, FileAccess.ReadWrite))
-        {
-            using (var bw = new BinaryWriter(fstream))
-            {
-                file.WriteNewArchive(bw, encryption);
-            }
-        }
+        using var fstream = File.Open(fpath, FileMode.Open, FileAccess.ReadWrite);
+        using var bw = new BinaryWriter(fstream);
+        file.WriteNewArchive(bw, encryption);
 
         return file;
     }
@@ -1807,7 +1795,7 @@ public sealed class RpfFile
                 using (var br = new BinaryReader(fstream))
                 {
                     fstream.Position = file.StartPos;
-                    file.ScanStructure(br, null, null);
+                    file.ScanStructure(br);
                 }
             }
         }
@@ -1930,31 +1918,32 @@ public sealed class RpfFile
 
     public static bool IsValidEncryption(RpfFile file, bool recursive = false)
     {
-        if (file == null) return false;
-
-        if (file.Encryption != RpfEncryption.OPEN) return false;
+        if (file.Encryption != RpfEncryption.OPEN)
+            return false;
 
         var parent = file.Parent;
-        while (parent != null)
+        while (parent is not null)
         {
-            if (parent.Encryption != RpfEncryption.OPEN) return false;
+            if (parent.Encryption != RpfEncryption.OPEN)
+                return false;
             parent = parent.Parent;
         }
 
-        if (recursive && (file.Children != null))
+        if (recursive && file.Children is not null)
         {
             var stack = new Stack<RpfFile>(file.Children);
             while (stack.Count > 0)
             {
                 var child = stack.Pop();
-                if (child == null) continue;
+                if (child == null)
+                    continue;
                 if (child.Encryption != RpfEncryption.OPEN)
                 {
                     return false;
                 }
-                if (child.Children != null)
+                if (child.Children is not null)
                 {
-                    foreach (var cchild in child.Children)
+                    foreach (var cchild in child.Children.AsSpan())
                     {
                         stack.Push(cchild);
                     }
@@ -1965,7 +1954,7 @@ public sealed class RpfFile
         return true;
     }
 
-    public static bool EnsureValidEncryption(RpfFile file, Func<RpfFile, bool> confirm, bool recursive = false)
+    public static bool EnsureValidEncryption(RpfFile file, Func<RpfFile, bool>? confirm, bool recursive = false)
     {
         if (file == null) return false;
 
@@ -1973,20 +1962,21 @@ public sealed class RpfFile
         //TODO: support other encryption types!
 
         var files = new List<RpfFile>();
-        if (recursive && (file.Children != null))
+        if (recursive && file.Children is not null)
         {
             var stack = new Stack<RpfFile>(file.Children);
             while (stack.Count > 0)
             {
                 var child = stack.Pop();
-                if (child == null) continue;
+                if (child == null)
+                    continue;
                 if (child.Encryption != RpfEncryption.OPEN)
                 {
                     files.Add(child);
                 }
-                if (child.Children != null)
+                if (child.Children is not null)
                 {
-                    foreach (var cchild in child.Children)
+                    foreach (var cchild in child.Children.AsSpan())
                     {
                         stack.Push(cchild);
                     }
@@ -2000,7 +1990,7 @@ public sealed class RpfFile
         {
             if (f.Encryption != RpfEncryption.OPEN)
             {
-                if ((confirm != null) && !confirm(f))
+                if (confirm is not null && !confirm(f))
                 {
                     return false;
                 }
@@ -2191,8 +2181,8 @@ public enum RpfEncryption : uint
 [TypeConverter(typeof(ExpandableObjectConverter))]
 public abstract class RpfEntry
 {
-    public RpfFile File { get; set; }
-    public RpfDirectoryEntry Parent { get; set; }
+    public RpfFile? File { get; set; }
+    public RpfDirectoryEntry? Parent { get; set; }
 
     public uint NameHash { get; set; }
     private uint? shortNameHash;
@@ -2216,7 +2206,7 @@ public abstract class RpfEntry
     [field: AllowNull]
     public string NameLower
     {
-        get => field ??= Name?.ToLowerInvariant();
+        get => field ??= Name.ToLowerInvariant();
         private set;
     }
 
@@ -2254,13 +2244,14 @@ public abstract class RpfEntry
         int ind = NameLower.LastIndexOf('.');
         if (ind > 0)
         {
-            return NameLower.Substring(0, ind);
+            return NameLower[..ind];
         }
         return NameLower;
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RpfDirectoryEntry : RpfEntry
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class RpfDirectoryEntry : RpfEntry
 {
     public uint EntriesIndex { get; set; }
     public uint EntriesCount { get; set; }
@@ -2288,7 +2279,7 @@ public abstract class RpfEntry
     }
     public override string ToString()
     {
-        return "Directory: " + Path;
+        return $"Directory: {Path}";
     }
 }
 
@@ -2303,7 +2294,8 @@ public abstract class RpfFileEntry : RpfEntry
     public abstract void SetFileSize(uint s);
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RpfBinaryFileEntry : RpfFileEntry
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class RpfBinaryFileEntry : RpfFileEntry
 {
     public uint FileUncompressedSize { get; set; }
     public uint EncryptionType { get; set; }
@@ -2369,7 +2361,8 @@ public abstract class RpfFileEntry : RpfEntry
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class RpfResourceFileEntry : RpfFileEntry
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class RpfResourceFileEntry : RpfFileEntry
 {
     public RpfResourcePageFlags SystemFlags { get; set; }
     public RpfResourcePageFlags GraphicsFlags { get; set; }
@@ -2759,16 +2752,18 @@ public abstract class RpfFileEntry : RpfEntry
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public struct RpfResourcePageFlags
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public struct RpfResourcePageFlags
 {
     public uint Value { get; set; }
         
-    public RpfResourcePage[] Pages
+    public RpfResourcePage[]? Pages
     {
         get
         {
             var count = Count;
-            if (count == 0) return null;
+            if (count == 0)
+                return null;
             var pages = new RpfResourcePage[count];
             var counts = PageCounts;
             var sizes = BaseSizes;
@@ -2789,16 +2784,17 @@ public abstract class RpfFileEntry : RpfEntry
         }
     }
 
-    public uint TypeVal { get { return (Value >> 28) & 0xF; } }
-    public uint BaseShift { get { return (Value & 0xF); } }
-    public uint BaseSize { get { return (0x200u << (int)BaseShift); } }
+    public uint TypeVal => (Value >> 28) & 0xF;
+    public uint BaseShift => (Value & 0xF);
+    public uint BaseSize => (0x200u << (int)BaseShift);
+
     public uint[] BaseSizes
     {
         get
         {
             var baseSize = BaseSize;
-            return new uint[]
-            {
+            return
+            [
                 baseSize << 8,
                 baseSize << 7,
                 baseSize << 6,
@@ -2807,36 +2803,31 @@ public abstract class RpfFileEntry : RpfEntry
                 baseSize << 3,
                 baseSize << 2,
                 baseSize << 1,
-                baseSize << 0,
-            };
+                baseSize << 0
+            ];
         }
     }
-    public uint[] PageCounts
-    {
-        get
-        {
-            return new uint[]
-            {
-                ((Value >> 4)  & 0x1),
-                ((Value >> 5)  & 0x3),
-                ((Value >> 7)  & 0xF),
-                ((Value >> 11) & 0x3F),
-                ((Value >> 17) & 0x7F),
-                ((Value >> 24) & 0x1),
-                ((Value >> 25) & 0x1),
-                ((Value >> 26) & 0x1),
-                ((Value >> 27) & 0x1),
-            };
-        }
-    }
+    public uint[] PageCounts =>
+    [
+        ((Value >> 4)  & 0x1),
+        ((Value >> 5)  & 0x3),
+        ((Value >> 7)  & 0xF),
+        ((Value >> 11) & 0x3F),
+        ((Value >> 17) & 0x7F),
+        ((Value >> 24) & 0x1),
+        ((Value >> 25) & 0x1),
+        ((Value >> 26) & 0x1),
+        ((Value >> 27) & 0x1)
+    ];
+
     public uint[] PageSizes
     {
         get
         {
             var counts = PageCounts;
             var baseSizes = BaseSizes;
-            return new uint[]
-            {
+            return
+            [
                 baseSizes[0] * counts[0],
                 baseSizes[1] * counts[1],
                 baseSizes[2] * counts[2],
@@ -2845,8 +2836,8 @@ public abstract class RpfFileEntry : RpfEntry
                 baseSizes[5] * counts[5],
                 baseSizes[6] * counts[6],
                 baseSizes[7] * counts[7],
-                baseSizes[8] * counts[8],
-            };
+                baseSizes[8] * counts[8]
+            ];
         }
     }
     public uint Count
@@ -2911,18 +2902,19 @@ public abstract class RpfFileEntry : RpfEntry
 
     public override string ToString()
     {
-        return "Size: " + Size.ToString() + ", Pages: " + Count.ToString();
+        return $"Size: {Size}, Pages: {Count}";
     }
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public struct RpfResourcePage
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public struct RpfResourcePage
 {
     public uint Size { get; set; }
     public uint Offset { get; set; }
 
     public override string ToString()
     {
-        return Size.ToString() + ": " + Offset.ToString();
+        return $"{Size}: {Offset}";
     }
 }
 

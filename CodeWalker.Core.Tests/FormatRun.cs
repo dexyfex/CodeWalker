@@ -108,7 +108,7 @@ public sealed class FormatRun
             string exported, xmlName;
             try
             {
-                data = entry.File.ExtractFile(entry) ?? throw new InvalidOperationException("Could not extract file from RPF.");
+                data = entry.File?.ExtractFile(entry) ?? throw new InvalidOperationException("Could not extract file from RPF.");
                 exported = RoundTrip.Export(entry, (byte[])data.Clone(), System.IO.Path.Combine(work, "export"), out xmlName);
             }
             catch (Exception ex)

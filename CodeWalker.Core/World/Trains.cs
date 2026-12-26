@@ -18,7 +18,7 @@ public sealed class Trains
     public List<TrainTrack> TrainTracks { get; set; } = new List<TrainTrack>();
 
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus)
+    public void Init(GameFileCache gameFileCache)
     {
         GameFileCache = gameFileCache;
 

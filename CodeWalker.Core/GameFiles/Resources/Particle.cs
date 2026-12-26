@@ -67,9 +67,9 @@ namespace CodeWalker.GameFiles;
     public ParticleEmitterRuleDictionary EmitterRuleDictionary { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         NamePointer = reader.ReadUInt64();
@@ -103,9 +103,9 @@ namespace CodeWalker.GameFiles;
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -316,9 +316,9 @@ namespace CodeWalker.GameFiles;
                     else if (efrhash != 0)
                     { }
                 }
-                if (ptr.Drawables?.data_items != null)
+                if (ptr.Drawables?.DataItems != null)
                 {
-                    foreach (var pdrw in ptr.Drawables.data_items)
+                    foreach (var pdrw in ptr.Drawables.DataItems)
                     {
                         if (drwdict.TryGetValue(pdrw.NameHash, out DrawablePtfx drw))
                         {
@@ -381,7 +381,7 @@ namespace CodeWalker.GameFiles;
     public ResourcePointerList64<ParticleRule> ParticleRules { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -401,7 +401,7 @@ namespace CodeWalker.GameFiles;
         //if (Unknown_18h != 1)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
 
         // write structure data
@@ -449,7 +449,7 @@ namespace CodeWalker.GameFiles;
         }
 
         ParticleRuleNameHashes = new ResourceSimpleList64_s<MetaHash>();
-        ParticleRuleNameHashes.data_items = hashes.ToArray();
+        ParticleRuleNameHashes.DataItems = hashes.ToArray();
         ParticleRules = new ResourcePointerList64<ParticleRule>();
         ParticleRules.DataItems = rules.ToArray();
     }
@@ -480,7 +480,7 @@ namespace CodeWalker.GameFiles;
     public ResourceSimpleList64_s<MetaHash> EffectRuleNameHashes { get; set; }
     public ResourcePointerList64<ParticleEffectRule> EffectRules { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -500,7 +500,7 @@ namespace CodeWalker.GameFiles;
         //if (Unknown_18h != 1)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(VFT);
@@ -547,7 +547,7 @@ namespace CodeWalker.GameFiles;
         }
 
         EffectRuleNameHashes = new ResourceSimpleList64_s<MetaHash>();
-        EffectRuleNameHashes.data_items = hashes.ToArray();
+        EffectRuleNameHashes.DataItems = hashes.ToArray();
         EffectRules = new ResourcePointerList64<ParticleEffectRule>();
         EffectRules.DataItems = rules.ToArray();
     }
@@ -579,7 +579,7 @@ namespace CodeWalker.GameFiles;
     public ResourcePointerList64<ParticleEmitterRule> EmitterRules { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -600,7 +600,7 @@ namespace CodeWalker.GameFiles;
         //if (Unknown_18h != 1)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
 
         // write structure data
@@ -648,7 +648,7 @@ namespace CodeWalker.GameFiles;
         }
 
         EmitterRuleNameHashes = new ResourceSimpleList64_s<MetaHash>();
-        EmitterRuleNameHashes.data_items = hashes.ToArray();
+        EmitterRuleNameHashes.DataItems = hashes.ToArray();
         EmitterRules = new ResourcePointerList64<ParticleEmitterRule>();
         EmitterRules.DataItems = rules.ToArray();
     }
@@ -762,7 +762,7 @@ namespace CodeWalker.GameFiles;
     public string_r ShaderFile { get; set; }
     public string_r ShaderTechnique { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
 
         // read structure data
@@ -856,7 +856,7 @@ namespace CodeWalker.GameFiles;
             JenkIndex.Ensure(Name.Value);
         }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -986,17 +986,17 @@ namespace CodeWalker.GameFiles;
         {
             YptXml.WriteItemArray(sb, AllBehaviours.DataItems, indent, "AllBehaviours");
         }
-        if (BiasLinks?.data_items?.Length > 0)
+        if (BiasLinks?.DataItems?.Length > 0)
         {
-            YptXml.WriteItemArray(sb, BiasLinks.data_items, indent, "BiasLinks");
+            YptXml.WriteItemArray(sb, BiasLinks.DataItems, indent, "BiasLinks");
         }
         if (ShaderVars?.DataItems?.Length > 0)
         {
             YptXml.WriteItemArray(sb, ShaderVars.DataItems, indent, "ShaderVars");
         }
-        if (Drawables?.data_items?.Length > 0)
+        if (Drawables?.DataItems?.Length > 0)
         {
-            YptXml.WriteItemArray(sb, Drawables.data_items, indent, "Drawables");
+            YptXml.WriteItemArray(sb, Drawables.DataItems, indent, "Drawables");
         }
     }
     public void ReadXml(XmlNode node, string ddsfolder)
@@ -1053,7 +1053,7 @@ namespace CodeWalker.GameFiles;
 
 
         BiasLinks = new ResourceSimpleList64<ParticleRuleBiasLink>();
-        BiasLinks.data_items = XmlMeta.ReadItemArrayNullable<ParticleRuleBiasLink>(node, "BiasLinks");
+        BiasLinks.DataItems = XmlMeta.ReadItemArrayNullable<ParticleRuleBiasLink>(node, "BiasLinks");
 
 
         ResourcePointerList64<ParticleShaderVar> readShaderVars(string name)
@@ -1080,7 +1080,7 @@ namespace CodeWalker.GameFiles;
 
 
         Drawables = new ResourceSimpleList64<ParticleDrawable>();
-        Drawables.data_items = XmlMeta.ReadItemArrayNullable<ParticleDrawable>(node, "Drawables");
+        Drawables.DataItems = XmlMeta.ReadItemArrayNullable<ParticleDrawable>(node, "Drawables");
     }
 
 
@@ -1209,7 +1209,7 @@ namespace CodeWalker.GameFiles;
     public short padding06 { get; set; }
     public uint padding07 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         Name = reader.ReadStruct<PsoChar32>();
@@ -1223,7 +1223,7 @@ namespace CodeWalker.GameFiles;
         padding06 = reader.ReadInt16();
         padding07 = reader.ReadUInt32();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.WriteStruct(Name);
@@ -1241,14 +1241,14 @@ namespace CodeWalker.GameFiles;
     {
         YptXml.StringTag(sb, indent, "Name", YptXml.XmlEscape(Name.ToString()));
         YptXml.ValueTag(sb, indent, "RandomIndex", RandomIndex.ToString());
-        YptXml.WriteHashItemArray(sb, KeyframePropIDs?.data_items, indent, "KeyframePropIDs");
+        YptXml.WriteHashItemArray(sb, KeyframePropIDs?.DataItems, indent, "KeyframePropIDs");
     }
     public void ReadXml(XmlNode node)
     {
         Name = new PsoChar32(Xml.GetChildInnerText(node, "Name"));
         RandomIndex = (byte)Xml.GetChildUIntAttribute(node, "RandomIndex");
         KeyframePropIDs = new ResourceSimpleList64_s<MetaHash>();
-        KeyframePropIDs.data_items = XmlMeta.ReadHashItemArray(node, "KeyframePropIDs");
+        KeyframePropIDs.DataItems = XmlMeta.ReadHashItemArray(node, "KeyframePropIDs");
     }
 
     public override ValueTuple<long, IResourceBlock>[] GetParts()
@@ -1308,7 +1308,7 @@ namespace CodeWalker.GameFiles;
     public ParticleEffectRule EffectRule { get; set; }
     public string_r EffectRuleName { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -1341,7 +1341,7 @@ namespace CodeWalker.GameFiles;
         EffectRule = reader.ReadBlockAt<ParticleEffectRule>(EffectRulePointer);
         EffectRuleName = reader.ReadBlockAt<string_r>(EffectRuleNamePointer);
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         EffectRulePointer = (ulong)(EffectRule != null ? EffectRule.FilePosition : 0);
@@ -1450,7 +1450,7 @@ namespace CodeWalker.GameFiles;
     public string_r Name { get; set; }
     public DrawablePtfx Drawable { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         BoundBoxWidth = reader.ReadSingle();
@@ -1472,7 +1472,7 @@ namespace CodeWalker.GameFiles;
             JenkIndex.Ensure(Name.Value);
         }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -1624,7 +1624,7 @@ namespace CodeWalker.GameFiles;
     public ResourcePointerArray64<ParticleKeyframeProp> KeyframeProps { get; set; } // these just point to the 5x embedded KeyframeProps, padded to 16 items
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         #region read
 
@@ -1712,7 +1712,7 @@ namespace CodeWalker.GameFiles;
 
         #endregion
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -1997,7 +1997,7 @@ namespace CodeWalker.GameFiles;
     public ParticleRule ParticleRule { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -2038,7 +2038,7 @@ namespace CodeWalker.GameFiles;
             JenkIndex.Ensure(ParticleRuleName.Value);
         }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         EvolutionListPointer = (ulong)(EvolutionList != null ? EvolutionList.FilePosition : 0);
@@ -2140,7 +2140,7 @@ namespace CodeWalker.GameFiles;
     public ResourceSimpleList64<ParticleEvolvedKeyframePropMap> EvolvedKeyframePropMap { get; set; }
     public ulong Unknown_38h;
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         Evolutions = reader.ReadBlock<ResourceSimpleList64<ParticleEvolutions>>();
@@ -2149,7 +2149,7 @@ namespace CodeWalker.GameFiles;
         EvolvedKeyframePropMap = reader.ReadBlock<ResourceSimpleList64<ParticleEvolvedKeyframePropMap>>();
         Unknown_38h = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.WriteBlock(Evolutions);
@@ -2160,12 +2160,12 @@ namespace CodeWalker.GameFiles;
     }
     public void WriteXml(StringBuilder sb, int indent)
     {
-        if (Evolutions?.data_items != null)
+        if (Evolutions?.DataItems != null)
         {
-            if (Evolutions.data_items.Length > 0)
+            if (Evolutions.DataItems.Length > 0)
             {
                 YptXml.OpenTag(sb, indent, "Evolutions");
-                foreach (var item in Evolutions.data_items)
+                foreach (var item in Evolutions.DataItems)
                 {
                     YptXml.StringTag(sb, indent + 1, "Item", YptXml.XmlEscape(item?.Name?.Value ?? ""));
                 }
@@ -2176,9 +2176,9 @@ namespace CodeWalker.GameFiles;
                 YptXml.SelfClosingTag(sb, indent, "Evolutions");
             }
         }
-        if (EvolvedKeyframeProps?.data_items != null)
+        if (EvolvedKeyframeProps?.DataItems != null)
         {
-            YptXml.WriteItemArray(sb, EvolvedKeyframeProps.data_items, indent, "EvolvedKeyframeProps");
+            YptXml.WriteItemArray(sb, EvolvedKeyframeProps.DataItems, indent, "EvolvedKeyframeProps");
         }
     }
     public void ReadXml(XmlNode node)
@@ -2196,17 +2196,17 @@ namespace CodeWalker.GameFiles;
                 blk.Name = (string_r)iname;
                 ilist.Add(blk);
             }
-            Evolutions.data_items = ilist.ToArray();
+            Evolutions.DataItems = ilist.ToArray();
         }
 
         EvolvedKeyframeProps = new ResourceSimpleList64<ParticleEvolvedKeyframeProps>();
-        EvolvedKeyframeProps.data_items = XmlMeta.ReadItemArray<ParticleEvolvedKeyframeProps>(node, "EvolvedKeyframeProps");
+        EvolvedKeyframeProps.DataItems = XmlMeta.ReadItemArray<ParticleEvolvedKeyframeProps>(node, "EvolvedKeyframeProps");
 
         EvolvedKeyframePropMap = new ResourceSimpleList64<ParticleEvolvedKeyframePropMap>();
-        if (EvolvedKeyframeProps.data_items != null)
+        if (EvolvedKeyframeProps.DataItems != null)
         {
             var blist = new List<ParticleEvolvedKeyframePropMap>();
-            foreach (var item in EvolvedKeyframeProps.data_items)
+            foreach (var item in EvolvedKeyframeProps.DataItems)
             {
                 var blk = new ParticleEvolvedKeyframePropMap();
                 blk.Item = item;
@@ -2214,7 +2214,7 @@ namespace CodeWalker.GameFiles;
                 blist.Add(blk);
             }
             blist.Sort((a, b) => a.Name.Hash.CompareTo(b.Name.Hash));
-            EvolvedKeyframePropMap.data_items = blist.ToArray();
+            EvolvedKeyframePropMap.DataItems = blist.ToArray();
         }
     }
 
@@ -2246,7 +2246,7 @@ namespace CodeWalker.GameFiles;
     // reference data
     public string_r Name { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         NamePointer = reader.ReadUInt64();
@@ -2256,7 +2256,7 @@ namespace CodeWalker.GameFiles;
         // read reference data
         Name = reader.ReadBlockAt<string_r>(NamePointer);
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -2293,7 +2293,7 @@ namespace CodeWalker.GameFiles;
     // reference data
     public ParticleEvolvedKeyframeProps Item { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         Name = reader.ReadUInt32();
@@ -2304,7 +2304,7 @@ namespace CodeWalker.GameFiles;
         Item = reader.ReadBlockAt<ParticleEvolvedKeyframeProps>(ItemPointer);
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         ItemPointer = (ulong)(Item != null ? Item.FilePosition : 0);
@@ -2332,14 +2332,14 @@ namespace CodeWalker.GameFiles;
     public ParticleKeyframePropName Name { get; set; }
     public uint BlendMode { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         EvolvedKeyframes = reader.ReadBlock<ResourceSimpleList64<ParticleEvolvedKeyframes>>();
         Name = reader.ReadUInt32();
         BlendMode = reader.ReadUInt32();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.WriteBlock(EvolvedKeyframes);
@@ -2350,9 +2350,9 @@ namespace CodeWalker.GameFiles;
     {
         YptXml.StringTag(sb, indent, "Name", Name.ToString());
         YptXml.ValueTag(sb, indent, "BlendMode", BlendMode.ToString());
-        if (EvolvedKeyframes?.data_items != null)
+        if (EvolvedKeyframes?.DataItems != null)
         {
-            YptXml.WriteItemArray(sb, EvolvedKeyframes.data_items, indent, "Items");
+            YptXml.WriteItemArray(sb, EvolvedKeyframes.DataItems, indent, "Items");
         }
     }
     public void ReadXml(XmlNode node)
@@ -2360,7 +2360,7 @@ namespace CodeWalker.GameFiles;
         Name = Xml.GetChildInnerText(node, "Name");
         BlendMode = Xml.GetChildUIntAttribute(node, "BlendMode");
         EvolvedKeyframes = new ResourceSimpleList64<ParticleEvolvedKeyframes>();
-        EvolvedKeyframes.data_items = XmlMeta.ReadItemArray<ParticleEvolvedKeyframes>(node, "Items");
+        EvolvedKeyframes.DataItems = XmlMeta.ReadItemArray<ParticleEvolvedKeyframes>(node, "Items");
     }
 
     public override ValueTuple<long, IResourceBlock>[] GetParts()
@@ -2392,7 +2392,7 @@ namespace CodeWalker.GameFiles;
     public short padding03 { get; set; }
     public ulong padding04 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         Keyframe = reader.ReadBlock<ResourceSimpleList64<ParticleKeyframePropValue>>();
@@ -2404,7 +2404,7 @@ namespace CodeWalker.GameFiles;
         padding03 = reader.ReadInt16();
         padding04 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.WriteBlock(Keyframe);
@@ -2420,9 +2420,9 @@ namespace CodeWalker.GameFiles;
     {
         YptXml.ValueTag(sb, indent, "EvolutionID", EvolutionID.ToString());
         YptXml.ValueTag(sb, indent, "IsLodEvolution", IsLodEvolution.ToString());
-        if (Keyframe?.data_items != null)
+        if (Keyframe?.DataItems != null)
         {
-            YptXml.WriteItemArray(sb, Keyframe.data_items, indent, "Keyframes");
+            YptXml.WriteItemArray(sb, Keyframe.DataItems, indent, "Keyframes");
         }
     }
     public void ReadXml(XmlNode node)
@@ -2430,7 +2430,7 @@ namespace CodeWalker.GameFiles;
         EvolutionID = Xml.GetChildIntAttribute(node, "EvolutionID");
         IsLodEvolution = (byte)Xml.GetChildUIntAttribute(node, "IsLodEvolution");
         Keyframe = new ResourceSimpleList64<ParticleKeyframePropValue>();
-        Keyframe.data_items = XmlMeta.ReadItemArray<ParticleKeyframePropValue>(node, "Keyframes");
+        Keyframe.DataItems = XmlMeta.ReadItemArray<ParticleKeyframePropValue>(node, "Keyframes");
     }
 
     public override ValueTuple<long, IResourceBlock>[] GetParts()
@@ -2493,7 +2493,7 @@ namespace CodeWalker.GameFiles;
     public ParticleDomain AttractorDomainObj { get; set; }
     public ResourcePointerArray64<ParticleKeyframeProp> KeyframePropList { get; set; }//just pointers to KeyframeProps1
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -2540,7 +2540,7 @@ namespace CodeWalker.GameFiles;
             JenkIndex.Ensure(Name.Value);
         }
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         NamePointer = (ulong)(Name != null ? Name.FilePosition : 0);
@@ -2738,7 +2738,7 @@ namespace CodeWalker.GameFiles;
     public ulong padding13 { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -2763,7 +2763,7 @@ namespace CodeWalker.GameFiles;
         padding12 = reader.ReadUInt64();
         padding13 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(VFT);
@@ -2794,9 +2794,9 @@ namespace CodeWalker.GameFiles;
         YptXml.ValueTag(sb, indent, "InvertBiasLink", InvertBiasLink.ToString());
         YptXml.ValueTag(sb, indent, "RandomIndex", RandomIndex.ToString());
 
-        if (Values?.data_items != null)
+        if (Values?.DataItems != null)
         {
-            YptXml.WriteItemArray(sb, Values.data_items, indent, "Keyframes");
+            YptXml.WriteItemArray(sb, Values.DataItems, indent, "Keyframes");
         }
 
     }
@@ -2807,7 +2807,7 @@ namespace CodeWalker.GameFiles;
         RandomIndex = (byte)Xml.GetChildUIntAttribute(node, "RandomIndex");
 
         Values = new ResourceSimpleList64<ParticleKeyframePropValue>();
-        Values.data_items = XmlMeta.ReadItemArray<ParticleKeyframePropValue>(node, "Keyframes");
+        Values.DataItems = XmlMeta.ReadItemArray<ParticleKeyframePropValue>(node, "Keyframes");
 
     }
 
@@ -2820,7 +2820,7 @@ namespace CodeWalker.GameFiles;
 
     public override string ToString()
     {
-        return Name.ToString() + " (" + (Values?.data_items?.Length ?? 0).ToString() + " values)";
+        return Name.ToString() + " (" + (Values?.DataItems?.Length ?? 0).ToString() + " values)";
     }
 
 
@@ -2928,13 +2928,13 @@ namespace CodeWalker.GameFiles;
     public Vector4 KeyframeTime { get; set; }
     public Vector4 KeyframeValue { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         KeyframeTime = new Vector4(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
         KeyframeValue = new Vector4(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(KeyframeTime.X);
@@ -2999,7 +2999,7 @@ public enum ParticleDomainType : byte
     public ulong padding05 { get; set; }
     public ulong oadding06 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -3024,7 +3024,7 @@ public enum ParticleDomainType : byte
         oadding06 = reader.ReadUInt64();
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(VFT);
@@ -3163,7 +3163,7 @@ public enum ParticleDomainType : byte
         };
     }
 
-    public static IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
+    public static IResourceSystemBlock GetType(ResourceDataReader reader)
     {
         reader.Position += 12;
         var type = (ParticleDomainType)reader.ReadByte();
@@ -3263,7 +3263,7 @@ public enum ParticleBehaviourType : uint
     public ulong Unknown_20h; // 0x0000000000000000
     public ulong Unknown_28h; // 0x0000000000000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -3288,7 +3288,7 @@ public enum ParticleBehaviourType : uint
         //if ((KeyframeProps?.EntriesCount > 0) && (KeyframeProps.EntriesCapacity != 16))
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(VFT);
@@ -3334,7 +3334,7 @@ public enum ParticleBehaviourType : uint
         return null;
     }
 
-    public static IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
+    public static IResourceSystemBlock GetType(ResourceDataReader reader)
     {
 
         reader.Position += 8;
@@ -3416,15 +3416,15 @@ public sealed class ParticleBehaviourAge : ParticleBehaviour
     public override long BlockLength => 0x30;
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
     }
 }
 
@@ -3445,9 +3445,9 @@ public sealed class ParticleBehaviourAcceleration : ParticleBehaviour
     public ulong padding01 { get; set; }
     public ulong padding02 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         XYZMinKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -3460,9 +3460,9 @@ public sealed class ParticleBehaviourAcceleration : ParticleBehaviour
         padding01 = reader.ReadUInt64();
         padding02 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(XYZMinKFP);
@@ -3535,15 +3535,15 @@ public sealed class ParticleBehaviourVelocity : ParticleBehaviour
     public override long BlockLength => 0x30;
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
     }
 }
 
@@ -3566,9 +3566,9 @@ public sealed class ParticleBehaviourRotation : ParticleBehaviour
     public byte padding00 { get; set; }
     public float SpeedFadeThreshold { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         InitialAngleMinKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -3583,9 +3583,9 @@ public sealed class ParticleBehaviourRotation : ParticleBehaviour
         padding00 = reader.ReadByte();
         SpeedFadeThreshold = reader.ReadSingle();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(InitialAngleMinKFP);
@@ -3704,9 +3704,9 @@ public sealed class ParticleBehaviourSize : ParticleBehaviour
     public short padding01 { get; set; }
     public ulong padding02 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         WhdMinKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -3719,9 +3719,9 @@ public sealed class ParticleBehaviourSize : ParticleBehaviour
         padding01 = reader.ReadInt16();
         padding02 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(WhdMinKFP);
@@ -3830,9 +3830,9 @@ public sealed class ParticleBehaviourDampening : ParticleBehaviour
     public ulong padding02 { get; set; }
     public ulong padding03 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         XYZMinKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -3845,9 +3845,9 @@ public sealed class ParticleBehaviourDampening : ParticleBehaviour
         padding02 = reader.ReadUInt64();
         padding03 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(XYZMinKFP);
@@ -3922,9 +3922,9 @@ public sealed class ParticleBehaviourMatrixWeight : ParticleBehaviour
     public uint padding00 { get; set; }
     public ulong padding01 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         mtxWeightKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -3932,9 +3932,9 @@ public sealed class ParticleBehaviourMatrixWeight : ParticleBehaviour
         padding00 = reader.ReadUInt32();
         padding01 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(mtxWeightKFP);
@@ -3996,9 +3996,9 @@ public sealed class ParticleBehaviourCollision : ParticleBehaviour
     public float OverrideMinRadius { get; set; }
     public ulong padding02 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         BouncinessKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -4013,9 +4013,9 @@ public sealed class ParticleBehaviourCollision : ParticleBehaviour
         OverrideMinRadius = reader.ReadSingle();
         padding02 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(BouncinessKFP);
@@ -4103,9 +4103,9 @@ public sealed class ParticleBehaviourAnimateTexture : ParticleBehaviour
     public byte IsHeldOnLastFrame { get; set; }
     public byte DoFrameBlending { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         AnimRateKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -4117,9 +4117,9 @@ public sealed class ParticleBehaviourAnimateTexture : ParticleBehaviour
         IsHeldOnLastFrame = reader.ReadByte();
         DoFrameBlending = reader.ReadByte();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(AnimRateKFP);
@@ -4195,9 +4195,9 @@ public sealed class ParticleBehaviourColour : ParticleBehaviour
     public byte padding00 { get; set; }
     public ulong padding01 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         RGBAMinKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -4210,9 +4210,9 @@ public sealed class ParticleBehaviourColour : ParticleBehaviour
         padding00 = reader.ReadByte();
         padding01 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(RGBAMinKFP);
@@ -4320,9 +4320,9 @@ public sealed class ParticleBehaviourSprite : ParticleBehaviour
     public uint padding02 { get; set; }
     public ulong padding03 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         AlignAxis = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
@@ -4344,9 +4344,9 @@ public sealed class ParticleBehaviourSprite : ParticleBehaviour
         padding02 = reader.ReadUInt32();
         padding03 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(AlignAxis.X);
@@ -4428,9 +4428,9 @@ public sealed class ParticleBehaviourWind : ParticleBehaviour
     public uint padding02 { get; set; }
     public ulong padding03 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         InfluenceKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -4446,9 +4446,9 @@ public sealed class ParticleBehaviourWind : ParticleBehaviour
         padding02 = reader.ReadUInt32();
         padding03 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(InfluenceKFP);
@@ -4533,9 +4533,9 @@ public sealed class ParticleBehaviourLight : ParticleBehaviour
     public byte CoronaOnlyInReflection { get; set; }
     public int LightType { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         RGBMinKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -4558,9 +4558,9 @@ public sealed class ParticleBehaviourLight : ParticleBehaviour
         CoronaOnlyInReflection = reader.ReadByte();
         LightType = reader.ReadInt32();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(RGBMinKFP);
@@ -4762,9 +4762,9 @@ public sealed class ParticleBehaviourModel : ParticleBehaviour
     public byte padding00 { get; set; }
     public short padding01 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         ColourControlShaderID = reader.ReadUInt32();
@@ -4774,9 +4774,9 @@ public sealed class ParticleBehaviourModel : ParticleBehaviour
         padding00 = reader.ReadByte();
         padding01 = reader.ReadInt16();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(ColourControlShaderID);
@@ -4829,9 +4829,9 @@ public sealed class ParticleBehaviourDecal : ParticleBehaviour
     public byte padding00 { get; set; }
     public short padding01 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         DimensionsKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -4854,9 +4854,9 @@ public sealed class ParticleBehaviourDecal : ParticleBehaviour
         padding00 = reader.ReadByte();
         padding01 = reader.ReadInt16();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(DimensionsKFP);
@@ -4969,9 +4969,9 @@ public sealed class ParticleBehaviourZCull : ParticleBehaviour
     public ulong padding00 { get; set; }
     public ulong padding01 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         HeightKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -4982,9 +4982,9 @@ public sealed class ParticleBehaviourZCull : ParticleBehaviour
         padding00 = reader.ReadUInt64();
         padding01 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(HeightKFP);
@@ -5063,9 +5063,9 @@ public sealed class ParticleBehaviourNoise : ParticleBehaviour
     public short padding01 { get; set; }
     public ulong padding02 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         PosNoiseMinKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -5078,9 +5078,9 @@ public sealed class ParticleBehaviourNoise : ParticleBehaviour
         padding01 = reader.ReadInt16();
         padding02 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(PosNoiseMinKFP);
@@ -5181,18 +5181,18 @@ public sealed class ParticleBehaviourAttractor : ParticleBehaviour
     // structure data
     public ParticleKeyframeProp StrengthKFP { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         StrengthKFP = reader.ReadBlock<ParticleKeyframeProp>();
 
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(StrengthKFP);
@@ -5252,9 +5252,9 @@ public sealed class ParticleBehaviourTrail : ParticleBehaviour
     public byte WrapTextureOverParticleLife { get; set; }
     public byte DisableDraw { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         TexInfoKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -5272,9 +5272,9 @@ public sealed class ParticleBehaviourTrail : ParticleBehaviour
         WrapTextureOverParticleLife = reader.ReadByte();
         DisableDraw = reader.ReadByte();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(TexInfoKFP);
@@ -5373,9 +5373,9 @@ public sealed class ParticleBehaviourFogVolume : ParticleBehaviour
     public byte UseGroundFogColour { get; set; }
     public byte UseEffectEvoValues { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         RGBTintMinKFP = reader.ReadBlock<ParticleKeyframeProp>();
@@ -5393,9 +5393,9 @@ public sealed class ParticleBehaviourFogVolume : ParticleBehaviour
         UseGroundFogColour = reader.ReadByte();
         UseEffectEvoValues = reader.ReadByte();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.WriteBlock(RGBTintMinKFP);
@@ -5555,18 +5555,18 @@ public sealed class ParticleBehaviourRiver : ParticleBehaviour
     public float Influence { get; set; }
     public ulong padding00 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         VelocityMult = reader.ReadSingle();
         Influence = reader.ReadSingle();
         padding00 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(VelocityMult);
@@ -5602,9 +5602,9 @@ public sealed class ParticleBehaviourDecalPool : ParticleBehaviour
     public float GrowthRate { get; set; }
     public ulong padding00 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         VelocityThreshold = reader.ReadSingle();
@@ -5615,9 +5615,9 @@ public sealed class ParticleBehaviourDecalPool : ParticleBehaviour
         GrowthRate = reader.ReadSingle();
         padding00 = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(VelocityThreshold);
@@ -5666,9 +5666,9 @@ public sealed class ParticleBehaviourLiquid : ParticleBehaviour
     public float TrailWidthMax { get; set; }
     public uint padding00 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         VelocityThreshold = reader.ReadSingle();
@@ -5680,9 +5680,9 @@ public sealed class ParticleBehaviourLiquid : ParticleBehaviour
         TrailWidthMax = reader.ReadSingle();
         padding00 = reader.ReadUInt32();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(VelocityThreshold);
@@ -5752,7 +5752,7 @@ public enum ParticleShaderVarType : byte
     public byte Unknown_15h; // 0x00
     public ushort Unknown_16h; // 0x0000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         VFT = reader.ReadUInt32();
@@ -5799,7 +5799,7 @@ public enum ParticleShaderVarType : byte
         //if (Unknown_16h != 0)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(VFT);
@@ -5845,7 +5845,7 @@ public enum ParticleShaderVarType : byte
         return null;
     }
 
-    public static IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
+    public static IResourceSystemBlock GetType(ResourceDataReader reader)
     {
         reader.Position += 20;
         var type = (ParticleShaderVarType)reader.ReadByte();
@@ -5889,9 +5889,9 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
     public float VectorZ { get; set; }
     public float VectorW { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         ShaderVarID = reader.ReadUInt32();
@@ -5907,9 +5907,9 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
         VectorZ = reader.ReadSingle();
         VectorW = reader.ReadSingle();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(ShaderVarID);
@@ -5973,9 +5973,9 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
     public Texture Texture { get; set; }
     public string_r TextureName { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         ShaderVarID = reader.ReadUInt32();
@@ -5995,9 +5995,9 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
         Texture = reader.ReadBlockAt<Texture>(TexturePointer);
         TextureName = reader.ReadBlockAt<string_r>(TextureNamePointer);
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         TexturePointer = (ulong)(Texture != null ? Texture.FilePosition : 0);
@@ -6060,9 +6060,9 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
     public ulong padding03 { get; set; }
     public ulong padding04 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         ShaderVarID = reader.ReadUInt32();
@@ -6076,9 +6076,9 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
         padding04 = reader.ReadUInt64();
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(ShaderVarID);
@@ -6096,7 +6096,7 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
         base.WriteXml(sb, indent);
         YptXml.ValueTag(sb, indent, "ShaderVarID", ShaderVarID.ToString());
         YptXml.ValueTag(sb, indent, "IsKeyframeable", IsKeyframeable.ToString());
-        YptXml.WriteItemArray(sb, Items?.data_items, indent, "Items");
+        YptXml.WriteItemArray(sb, Items?.DataItems, indent, "Items");
     }
     public override void ReadXml(XmlNode node)
     {
@@ -6104,7 +6104,7 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
         ShaderVarID = Xml.GetChildUIntAttribute(node, "ShaderVarID");
         IsKeyframeable = (byte)Xml.GetChildUIntAttribute(node, "IsKeyframeable");
         Items = new ResourceSimpleList64<ParticleShaderVarKeyframeItem>();
-        Items.data_items = XmlMeta.ReadItemArray<ParticleShaderVarKeyframeItem>(node, "Items");
+        Items.DataItems = XmlMeta.ReadItemArray<ParticleShaderVarKeyframeItem>(node, "Items");
     }
 
     public override ValueTuple<long, IResourceBlock>[] GetParts()
@@ -6127,7 +6127,7 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
     public uint Unknown_14h; // 0x00000000
     public ulong Unknown_18h; // 0x0000000000000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         Unknown_0h = reader.ReadSingle();
@@ -6137,7 +6137,7 @@ public sealed class ParticleShaderVarVector : ParticleShaderVar
         Unknown_14h = reader.ReadUInt32();
         Unknown_18h = reader.ReadUInt64();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(Unknown_0h);

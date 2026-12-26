@@ -72,7 +72,7 @@ public sealed class Clouds
         //AnimOverrides.cloudLayerAnimScale3.Y = AnimSettings["cloudLayerAnimScale3.Y"].CurrentValue;
     }
 
-    public void Init(GameFileCache gameFileCache, Action<string> updateStatus, Weather weather)
+    public void Init(GameFileCache gameFileCache, Weather weather)
     {
         Weather = weather;
         Timecycle = weather.Timecycle;

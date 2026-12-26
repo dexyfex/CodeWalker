@@ -1,4 +1,4 @@
-﻿using Viewport = Vortice.Mathematics.Viewport;
+using Viewport = Vortice.Mathematics.Viewport;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -416,7 +416,7 @@ public class DXManager
                         });
                     }
                 }
-                dxform.Renderer.waitHandles.First().Set();
+                dxform.Renderer.WakeContentThread();
                 GameFileCache.Instance.BeginFrame();
                 dxform.Renderer.EndRender();
                 await Task.Delay(100); //don't hog CPU when minimised

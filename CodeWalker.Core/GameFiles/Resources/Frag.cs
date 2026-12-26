@@ -109,9 +109,9 @@ namespace CodeWalker.GameFiles;
         public ResourceAnalyzer Analyzer { get; set; }
 #endif
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_10h = reader.ReadUInt64();
@@ -160,8 +160,8 @@ namespace CodeWalker.GameFiles;
 
         // read reference data
         Drawable = reader.ReadBlockAt<FragDrawable>(this.DrawablePointer);
-        DrawableArray = reader.ReadBlockAt<ResourcePointerArray64<FragDrawable>>(DrawableArrayPointer, DrawableArrayCount);
-        DrawableArrayNames = reader.ReadBlockAt<ResourcePointerArray64<string_r>>(DrawableArrayNamesPointer, DrawableArrayCount);
+        DrawableArray = reader.ReadBlockAt<ResourcePointerArray64<FragDrawable>>(DrawableArrayPointer, (int)DrawableArrayCount);
+        DrawableArrayNames = reader.ReadBlockAt<ResourcePointerArray64<string_r>>(DrawableArrayNamesPointer, (int)DrawableArrayCount);
         Name = reader.ReadStringAt(NamePointer);
         BoneTransforms = reader.ReadBlockAt<FragBoneTransforms>(BoneTransformsPointer);
         GlassWindows = reader.ReadBlockAt<ResourcePointerArray64<FragGlassWindow>>(GlassWindowsPointer, GlassWindowsCount);
@@ -309,9 +309,9 @@ namespace CodeWalker.GameFiles;
         //        break;//no hit
         //}
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.DrawablePointer = (ulong)(this.Drawable != null ? this.Drawable.FilePosition : 0);
@@ -425,9 +425,9 @@ namespace CodeWalker.GameFiles;
         {
             YftXml.WriteItemArray(sb, GlassWindows.DataItems, indent, "GlassWindows");
         }
-        if (LightAttributes?.data_items != null)
+        if (LightAttributes?.DataItems != null)
         {
-            YftXml.WriteItemArray(sb, LightAttributes.data_items, indent, "Lights");
+            YftXml.WriteItemArray(sb, LightAttributes.DataItems, indent, "Lights");
         }
         if ((Cloths?.DataItems?.Length ?? 0) > 0)
         {
@@ -510,10 +510,10 @@ namespace CodeWalker.GameFiles;
             GlassWindows.DataItems = gwinds;
         }
         LightAttributes = new ResourceSimpleList64<LightAttributes>();
-        LightAttributes.data_items = XmlMeta.ReadItemArray<LightAttributes>(node, "Lights");
-        if (LightAttributes.data_items == null)
+        LightAttributes.DataItems = XmlMeta.ReadItemArray<LightAttributes>(node, "Lights");
+        if (LightAttributes.DataItems == null)
         {
-            LightAttributes.data_items = new LightAttributes[0];
+            LightAttributes.DataItems = new LightAttributes[0];
         }
         Cloths = new ResourcePointerList64<EnvironmentCloth>();
         var cnode = node.SelectSingleNodeFast("Cloths");
@@ -825,9 +825,9 @@ namespace CodeWalker.GameFiles;
     private ResourceSystemStructBlock<Matrix4F_s>? FragMatricesBlock = null;
     private string_r? NameBlock = null;
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_0A8h = reader.ReadUInt64();
@@ -861,9 +861,9 @@ namespace CodeWalker.GameFiles;
         }
     }
     
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // update structure data
         this.BoundPointer = (ulong)(this.Bound != null ? this.Bound.FilePosition : 0);
@@ -1025,7 +1025,7 @@ namespace CodeWalker.GameFiles;
     public ulong Unknown_18h; // 0x0000000000000000
     public Matrix3_s[] Items { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.Unknown_00h = reader.ReadUInt64();
@@ -1051,7 +1051,7 @@ namespace CodeWalker.GameFiles;
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.Unknown_00h);
@@ -1135,7 +1135,7 @@ namespace CodeWalker.GameFiles;
     public FragPhysTypeGroup Group { get; set; }
     public FragPhysicsLOD GroupLOD { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.ProjectionRow1 = reader.ReadVector3();
@@ -1180,7 +1180,7 @@ namespace CodeWalker.GameFiles;
         //if (UnkFloat17 > 1.0f)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.ProjectionRow1);
@@ -1832,7 +1832,7 @@ namespace CodeWalker.GameFiles;
     public Window[] Windows { get; set; }
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         Unknown_0h = reader.ReadUInt32(); // "VGWH"   ...vehicle glass window H..?
@@ -1877,7 +1877,7 @@ namespace CodeWalker.GameFiles;
         //// just testing
         //BuildOffsets();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         BuildOffsets();
 
@@ -2011,7 +2011,7 @@ namespace CodeWalker.GameFiles;
     public FragPhysicsLOD PhysicsLOD2 { get; set; }
     public FragPhysicsLOD PhysicsLOD3 { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -2034,7 +2034,7 @@ namespace CodeWalker.GameFiles;
         //if (Unknown_28h != 0)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.PhysicsLOD1Pointer = (ulong)(this.PhysicsLOD1 != null ? this.PhysicsLOD1.FilePosition : 0);
@@ -2183,7 +2183,7 @@ namespace CodeWalker.GameFiles;
     private ResourceSystemStructBlock<byte> UnknownData2Block = null;
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -2239,7 +2239,7 @@ namespace CodeWalker.GameFiles;
         this.ArticulatedBodyType = reader.ReadBlockAt<FragPhysArticulatedBodyType>(this.ArticulatedBodyTypePointer);
         this.ChildrenUnkFloats = reader.ReadFloatsAt(this.ChildrenUnkFloatsPointer, this.ChildrenCount);
         this.Groups = reader.ReadBlockAt<ResourcePointerArray64<FragPhysTypeGroup>>(this.GroupsPointer, this.GroupsCount);
-        this.GroupNames = reader.ReadBlockAt<FragPhysGroupNamesBlock>(this.GroupNamesPointer, this.GroupsCount, this.Groups?.DataItems);
+        this.GroupNames = reader.ReadBlockAt<FragPhysGroupNamesBlock, (int, FragPhysTypeGroup[])>(this.GroupNamesPointer, (this.GroupsCount, this.Groups?.DataItems));
         this.Children = reader.ReadBlockAt<ResourcePointerArray64<FragPhysTypeChild>>(this.ChildrenPointer, this.ChildrenCount);
         this.Archetype1 = reader.ReadBlockAt<FragPhysArchetype>(this.Archetype1Pointer);
         this.Archetype2 = reader.ReadBlockAt<FragPhysArchetype>(this.Archetype2Pointer);
@@ -2368,7 +2368,7 @@ namespace CodeWalker.GameFiles;
         //{ }//hit
         //BuildGroupsData();
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.ArticulatedBodyTypePointer = (ulong)(this.ArticulatedBodyType != null ? this.ArticulatedBodyType.FilePosition : 0);
@@ -2784,7 +2784,7 @@ namespace CodeWalker.GameFiles;
     private ResourceSystemStructBlock<Vector4> UnknownVectorsBlock = null;//only used for saving
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -2824,7 +2824,7 @@ namespace CodeWalker.GameFiles;
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.JointsPointer = (ulong)(this.Joints != null ? this.Joints.FilePosition : 0);
@@ -2944,7 +2944,7 @@ public enum FragJointType : byte
     public byte FragIndex2 { get; set; }
     public ulong Unknown_18h; // 0x0000000000000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -2971,7 +2971,7 @@ public enum FragJointType : byte
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.VFT);
@@ -3006,7 +3006,7 @@ public enum FragJointType : byte
             default: return null;// throw new Exception("Unknown type");
         }
     }
-    public static IResourceSystemBlock GetType(ResourceDataReader reader, params Span<object> parameters)
+    public static IResourceSystemBlock GetType(ResourceDataReader reader)
     {
         reader.Position += 21;
         var type = (FragJointType)reader.ReadByte();
@@ -3032,9 +3032,9 @@ public enum FragJointType : byte
     public Vector4 Unknown_90h { get; set; }
     public Vector4 Unknown_A0h { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_20h = reader.ReadVector4();
@@ -3069,9 +3069,9 @@ public enum FragJointType : byte
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Unknown_20h);
@@ -3135,9 +3135,9 @@ public enum FragJointType : byte
     public Vector4 Unknown_D0h { get; set; } = new Vector4(-1e8f); // 0xCCBEBC20 -1e8f
     public Vector4 Unknown_E0h { get; set; } // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
-        base.Read(reader, parameters);
+        base.Read(reader);
 
         // read structure data
         this.Unknown_20h = reader.ReadVector4();
@@ -3182,9 +3182,9 @@ public enum FragJointType : byte
         //{ }//no hit
 
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
-        base.Write(writer, parameters);
+        base.Write(writer);
 
         // write structure data
         writer.Write(this.Unknown_20h);
@@ -3252,7 +3252,7 @@ public enum FragJointType : byte
     public ulong Unknown_18h; // 0x0000000000000000
     public Matrix4x4[] Matrices { get; set; }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -3272,7 +3272,7 @@ public enum FragJointType : byte
         //if (Unknown_18h != 0)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         MatricesCount = (uint)(Matrices?.Length ?? 0);
 
@@ -3364,7 +3364,7 @@ public enum FragJointType : byte
     public FragPhysicsLOD Owner { get; set; } //required for correct bounds BVH generation
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -3492,7 +3492,7 @@ public enum FragJointType : byte
         //if (Unknown_DCh != 0x7f800001)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.NamePointer = (ulong)(this.NameBlock != null ? this.NameBlock.FilePosition : 0);
@@ -3643,7 +3643,7 @@ public enum FragJointType : byte
     public FragPhysTypeGroup Group { get; set; }
     public string GroupName { get { return Group?.ToString(); } }
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -3759,7 +3759,7 @@ public enum FragJointType : byte
         //if (Unknown_F8h != 0)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // update structure data
         this.Drawable1Pointer = (ulong)(this.Drawable1 != null ? this.Drawable1.FilePosition : 0);
@@ -3883,7 +3883,7 @@ public enum FragJointType : byte
     public ulong Unknown_20h; // 0x0000000000000000
     public ulong Unknown_28h; // 0x0000000000000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         // read structure data
         this.VFT = reader.ReadUInt32();
@@ -3909,7 +3909,7 @@ public enum FragJointType : byte
         //if (Unknown_28h != 0)
         //{ }//no hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         // write structure data
         writer.Write(this.VFT);
@@ -3977,7 +3977,7 @@ public enum FragJointType : byte
     public float UnkFloatA8 { get; set; }
     public float Unknown_ACh; // 0x00000000
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader)
     {
         this.Unknown_00h = reader.ReadSingle();
         this.Unknown_04h = reader.ReadSingle();
@@ -4100,7 +4100,7 @@ public enum FragJointType : byte
         //if ((UnkFloatA8 != 1.0f) && (UnkFloatA8 != 0.0f) && (UnkFloatA8 != 0.6f) && (UnkFloatA8 != 0.5f) && (UnkFloatA8 != 0.1f))
         //{ }//hit
     }
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
         writer.Write(Unknown_00h);
         writer.Write(Unknown_04h);
@@ -4213,7 +4213,7 @@ public enum FragJointType : byte
 
 }
 
-[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysGroupNamesBlock : ResourceSystemBlock
+[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class FragPhysGroupNamesBlock : ResourceSystemBlock, IResourceBlock<(int Count, FragPhysTypeGroup[] Groups)>
 {
 
     public override long BlockLength => (data_items?.Length ?? 0) * 8 + 8;
@@ -4230,10 +4230,11 @@ public enum FragJointType : byte
 
 
 
-    public override void Read(ResourceDataReader reader, params Span<object> parameters)
+    public override void Read(ResourceDataReader reader) => throw new NotSupportedException($"{nameof(FragPhysGroupNamesBlock)} is read with a count and groups.");
+
+    public void Read(ResourceDataReader reader, (int Count, FragPhysTypeGroup[] Groups) args)
     {
-        int numElements = Convert.ToInt32(parameters[0]);
-        Groups = parameters[1] as FragPhysTypeGroup[];
+        (var numElements, Groups) = args;
 
         data_pointers = new ulong[numElements];
         for (int i = 0; i < numElements; i++)
@@ -4279,7 +4280,7 @@ public enum FragJointType : byte
 
     }
 
-    public override void Write(ResourceDataWriter writer, params Span<object> parameters)
+    public override void Write(ResourceDataWriter writer)
     {
 
 
