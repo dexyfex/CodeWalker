@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,8 +13,8 @@ public abstract class GameFile : Cacheable<GameFileCacheKey>
     public volatile bool Loaded = false;
     public volatile bool LoadQueued = false;
     public RpfFileEntry? RpfFileEntry { get; set; }
-    public string Name { get; set; }
-    public string FilePath { get; set; } //used by the project form.
+    public string? Name { get; set; }
+    public string? FilePath { get; set; } //used by the project form.
     public GameFileType Type { get; set; }
     
     public GameFile(RpfFileEntry? entry, GameFileType type)

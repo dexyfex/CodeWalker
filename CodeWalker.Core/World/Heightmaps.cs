@@ -1,3 +1,5 @@
+#nullable enable
+
 using CodeWalker.GameFiles;
 using CodeWalker.Mathematics;
 using System.Numerics;
@@ -10,26 +12,26 @@ namespace CodeWalker.World;
 public sealed class Heightmaps : BasePathData
 {
     public volatile bool Inited = false;
-    public GameFileCache GameFileCache;
+    public GameFileCache? GameFileCache;
 
     public List<HeightmapFile> HeightmapFiles = new List<HeightmapFile>();
 
 
-    public Vector4[] GetNodePositions()
+    public Vector4[]? GetNodePositions()
     {
         return NodePositions;
     }
-    public EditorVertex[] GetPathVertices()
+    public EditorVertex[]? GetPathVertices()
     {
         return null;
     }
-    public EditorVertex[] GetTriangleVertices()
+    public EditorVertex[]? GetTriangleVertices()
     {
         return TriangleVerts;
     }
 
-    public Vector4[] NodePositions;
-    public EditorVertex[] TriangleVerts;
+    public Vector4[]? NodePositions;
+    public EditorVertex[]? TriangleVerts;
 
 
     public void Init(GameFileCache gameFileCache)
@@ -37,6 +39,7 @@ public sealed class Heightmaps : BasePathData
         Inited = false;
 
         GameFileCache = gameFileCache;
+        var rpfman = gameFileCache.RpfMan;
 
 
         HeightmapFiles.Clear();
@@ -44,12 +47,12 @@ public sealed class Heightmaps : BasePathData
 
         if (gameFileCache.EnableDlc)
         {
-            LoadHeightmap("update\\update.rpf\\common\\data\\levels\\gta5\\heightmap.dat");
-            LoadHeightmap("update\\update.rpf\\common\\data\\levels\\gta5\\heightmapheistisland.dat");
+            LoadHeightmap(rpfman, "update\\update.rpf\\common\\data\\levels\\gta5\\heightmap.dat");
+            LoadHeightmap(rpfman, "update\\update.rpf\\common\\data\\levels\\gta5\\heightmapheistisland.dat");
         }
         else
         {
-            LoadHeightmap("common.rpf\\data\\levels\\gta5\\heightmap.dat");
+            LoadHeightmap(rpfman, "common.rpf\\data\\levels\\gta5\\heightmap.dat");
         }
 
 
@@ -58,10 +61,13 @@ public sealed class Heightmaps : BasePathData
         Inited = true;
     }
 
-    private void LoadHeightmap(string filename)
+    private void LoadHeightmap(RpfManager rpfman, string filename)
     {
-        var hmf = GameFileCache.RpfMan.GetFile<HeightmapFile>(filename);
-        HeightmapFiles.Add(hmf);
+        HeightmapFile? hmf = rpfman.GetFile<HeightmapFile>(filename);
+        if (hmf != null) //null when the file doesn't exist
+        {
+            HeightmapFiles.Add(hmf);
+        }
     }
 
 

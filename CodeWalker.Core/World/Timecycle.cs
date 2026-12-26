@@ -1,8 +1,11 @@
+#nullable enable
+
 using CodeWalker.GameFiles;
 using CodeWalker.Mathematics;
 using System.Numerics;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -38,9 +41,9 @@ public sealed class Timecycle
 
         XmlDocument timexml = rpfman.GetFileXml(filename);
 
-        XmlElement time = timexml.DocumentElement;
-        XmlNode suninfo = time.SelectSingleNodeFast("suninfo");
-        XmlNode mooninfo = time.SelectSingleNodeFast("mooninfo");
+        XmlElement time = timexml.DocumentElement ?? throw new InvalidDataException($"{filename} is missing or empty.");
+        XmlNode? suninfo = time.SelectSingleNodeFast("suninfo");
+        XmlNode? mooninfo = time.SelectSingleNodeFast("mooninfo");
         XmlNodeList samples = time.SelectNodesFast("sample");
         XmlNodeList regions = time.SelectNodesFast("region");
 
@@ -55,14 +58,14 @@ public sealed class Timecycle
         for (int i = 0; i < samples.Count; i++)
         {
             TimecycleSample tcs = new TimecycleSample();
-            tcs.Init(samples[i]);
+            tcs.Init(samples[i]!);
             Samples.Add(tcs);
         }
 
         Regions.Clear();
         for (int i = 0; i < regions.Count; i++)
         {
-            Regions.Add(Xml.GetStringAttribute(regions[i], "name"));
+            Regions.Add(Xml.GetStringAttribute(regions[i], "name") ?? string.Empty);
         }
 
         Inited = true;
@@ -107,10 +110,10 @@ public sealed class Timecycle
 
 public sealed class TimecycleSample
 {
-    public string name { get; set; }
+    public string? name { get; set; }
     public float hour { get; set; }
     public float duration { get; set; }
-    public string uw_tc_mod { get; set; }
+    public string? uw_tc_mod { get; set; }
 
     public void Init(XmlNode node)
     {

@@ -1,7 +1,10 @@
+#nullable enable
+
 using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -36,6 +39,7 @@ public sealed class TimecycleMods
         {
             foreach (var dlcrpf in gameFileCache.DlcActiveRpfs)
             {
+                if (dlcrpf.AllEntries == null) continue;
                 foreach (var file in dlcrpf.AllEntries)
                 {
                     if (file.NameLower.EndsWith(".xml") && file.NameLower.StartsWith("timecycle_mods_"))
@@ -76,19 +80,19 @@ public sealed class TimecycleMods
 [TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class TimecycleMod
 {
-    public string name { get; set; }
+    public string name { get; set; } = string.Empty;
     public uint nameHash { get; set; }
     public int numMods { get; set; }
     public int userFlags { get; set; }
 
-    public TimecycleModValue[] Values { get; set; }
-    public Dictionary<string, TimecycleModValue> Dict { get; set; }
+    public TimecycleModValue[] Values { get; set; } = [];
+    public Dictionary<string, TimecycleModValue> Dict { get; set; } = new Dictionary<string, TimecycleModValue>();
 
     public void Init(XmlNode node)
     {
         Dict = new Dictionary<string, TimecycleModValue>();
 
-        name = Xml.GetStringAttribute(node, "name");
+        name = Xml.GetStringAttribute(node, "name") ?? throw new InvalidDataException("Timecycle modifier has no name.");
         numMods = Xml.GetIntAttribute(node, "numMods");
         userFlags = Xml.GetIntAttribute(node, "userFlags");
 
@@ -120,7 +124,7 @@ public sealed class TimecycleMod
 [TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class TimecycleModValue
 {
-    public string name { get; set; }
+    public string name { get; set; } = string.Empty;
     public float value1 { get; set; }
     public float value2 { get; set; }
 

@@ -1,3 +1,5 @@
+#nullable enable
+
 using CodeWalker.Core.GameFiles.Utils;
 using System;
 using System.Collections.Generic;
@@ -13,10 +15,10 @@ namespace CodeWalker.GameFiles;
 [TypeConverter(typeof(ExpandableObjectConverter))] public sealed class GtxdFile : GameFile, PackedFile
 {
 
-    public RbfFile Rbf { get; set; }
+    public RbfFile? Rbf { get; set; }
 
 
-    public Dictionary<string, string> TxdRelationships { get; set; }
+    public Dictionary<string, string>? TxdRelationships { get; set; }
 
 
 
@@ -144,8 +146,8 @@ namespace CodeWalker.GameFiles;
         TxdRelationships = new Dictionary<string, string>();
         for (int i = 0; i < items.Count; i++)
         {
-            string parentstr = Xml.GetChildInnerText(items[i], "parent");
-            string childstr = Xml.GetChildInnerText(items[i], "child");
+            string? parentstr = Xml.GetChildInnerText(items[i], "parent");
+            string? childstr = Xml.GetChildInnerText(items[i], "child");
 
             if ((!string.IsNullOrEmpty(parentstr)) && (!string.IsNullOrEmpty(childstr)))
             {

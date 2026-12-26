@@ -1,3 +1,5 @@
+#nullable enable
+
 using CodeWalker.Mathematics;
 using System.Numerics;
 using System;
@@ -109,94 +111,94 @@ public static partial class Xml
     }
 
 
-    public static string? GetStringAttribute(XmlNode node, string attribute)
+    public static string? GetStringAttribute(XmlNode? node, string attribute)
     {
         if (node == null)
             return null;
         
-        return node.Attributes[attribute]?.InnerText;
+        return node.Attributes?[attribute]?.InnerText;
     }
-    public static bool GetBoolAttribute(XmlNode node, string attribute)
+    public static bool GetBoolAttribute(XmlNode? node, string attribute)
     {
         if (node == null)
             return false;
         
-        string val = node.Attributes[attribute]?.InnerText;
+        string? val = node.Attributes?[attribute]?.InnerText;
         bool b;
         bool.TryParse(val, out b);
         return b;
     }
-    public static int GetIntAttribute(XmlNode node, string attribute)
+    public static int GetIntAttribute(XmlNode? node, string attribute)
     {
         if (node == null)
             return 0;
         
-        string val = node.Attributes[attribute]?.InnerText;
+        string? val = node.Attributes?[attribute]?.InnerText;
         int i;
         int.TryParse(val, out i);
         return i;
     }
-    public static uint GetUIntAttribute(XmlNode node, string attribute)
+    public static uint GetUIntAttribute(XmlNode? node, string attribute)
     {
         if (node == null) return 0;
-        string val = node.Attributes[attribute]?.InnerText;
+        string? val = node.Attributes?[attribute]?.InnerText;
         uint i;
         uint.TryParse(val, out i);
         return i;
     }
-    public static ulong GetULongAttribute(XmlNode node, string attribute)
+    public static ulong GetULongAttribute(XmlNode? node, string attribute)
     {
         if (node == null) return 0;
-        string val = node.Attributes[attribute]?.InnerText;
+        string? val = node.Attributes?[attribute]?.InnerText;
         ulong i;
         ulong.TryParse(val, out i);
         return i;
     }
-    public static float GetFloatAttribute(XmlNode node, string attribute)
+    public static float GetFloatAttribute(XmlNode? node, string attribute)
     {
         if (node == null) return 0;
-        string val = node.Attributes[attribute]?.InnerText;
+        string? val = node.Attributes?[attribute]?.InnerText;
         float f;
         FloatUtil.TryParse(val, out f);
         return f;
     }
 
-    public static string? GetChildInnerText(XmlNode node, string name)
+    public static string? GetChildInnerText(XmlNode? node, string name)
     {
         if (node == null) return null;
         return node.SelectSingleNodeFast(name)?.InnerText;
     }
-    public static bool GetChildBoolInnerText(XmlNode node, string name)
+    public static bool GetChildBoolInnerText(XmlNode? node, string name)
     {
         if (node == null) return false;
-        string val = node.SelectSingleNodeFast(name)?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.InnerText;
         bool b;
         bool.TryParse(val, out b);
         return b;
     }
-    public static int GetChildIntInnerText(XmlNode node, string name)
+    public static int GetChildIntInnerText(XmlNode? node, string name)
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNodeFast(name)?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.InnerText;
         int i;
         int.TryParse(val, out i);
         return i;
     }
-    public static float GetChildFloatInnerText(XmlNode node, string name)
+    public static float GetChildFloatInnerText(XmlNode? node, string name)
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNodeFast(name)?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.InnerText;
         float f;
         FloatUtil.TryParse(val, out f);
         return f;
     }
-    public static T GetChildEnumInnerText<T>(XmlNode node, string name) where T : struct
+    public static T GetChildEnumInnerText<T>(XmlNode? node, string name) where T : struct
     {
         if (node == null) return new T();
-        string val = node.SelectSingleNodeFast(name)?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.InnerText;
         return GetEnumValue<T>(val);
     }
-    public static T GetEnumValue<T>(string val) where T : struct
+    public static T GetEnumValue<T>(string? val) where T : struct
     {
         if (string.IsNullOrEmpty(val))
         {
@@ -217,26 +219,26 @@ public static partial class Xml
     }
 
 
-    public static bool GetChildBoolAttribute(XmlNode node, string name, string attribute = "value")
+    public static bool GetChildBoolAttribute(XmlNode? node, string name, string attribute = "value")
     {
         if (node == null) return false;
-        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.Attributes?[attribute]?.InnerText;
         bool b;
         bool.TryParse(val, out b);
         return b;
     }
-    public static int GetChildIntAttribute(XmlNode node, string name, string attribute = "value")
+    public static int GetChildIntAttribute(XmlNode? node, string name, string attribute = "value")
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.Attributes?[attribute]?.InnerText;
         int i;
         int.TryParse(val, out i);
         return i;
     }
-    public static uint GetChildUIntAttribute(XmlNode node, string name, string attribute = "value")
+    public static uint GetChildUIntAttribute(XmlNode? node, string name, string attribute = "value")
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.Attributes?[attribute]?.InnerText;
         uint i;
         if (val?.StartsWith("0x") ?? false)
         {
@@ -249,10 +251,10 @@ public static partial class Xml
         }
         return i;
     }
-    public static ulong GetChildULongAttribute(XmlNode node, string name, string attribute = "value")
+    public static ulong GetChildULongAttribute(XmlNode? node, string name, string attribute = "value")
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.Attributes?[attribute]?.InnerText;
         ulong i;
         if (val?.StartsWith("0x") ?? false)
         {
@@ -265,18 +267,18 @@ public static partial class Xml
         }
         return i;
     }
-    public static float GetChildFloatAttribute(XmlNode node, string name, string attribute = "value")
+    public static float GetChildFloatAttribute(XmlNode? node, string name, string attribute = "value")
     {
         if (node == null) return 0;
-        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.Attributes?[attribute]?.InnerText;
         _ = FloatUtil.TryParse(val, out var f);
         return f;
     }
 
-    public static string GetChildStringAttribute(XmlNode node, string name, string attribute = "value")
+    public static string? GetChildStringAttribute(XmlNode? node, string name, string attribute = "value")
     {
         if (node == null) return string.Empty;
-        string val = node.SelectSingleNodeFast(name)?.Attributes[attribute]?.InnerText;
+        string? val = node.SelectSingleNodeFast(name)?.Attributes?[attribute]?.InnerText;
         return val;
     }
     public static Vector2 GetChildVector2Attributes(XmlNode node, string name, string x = "x", string y = "y")
@@ -301,7 +303,7 @@ public static partial class Xml
         return new Vector4(fx, fy, fz, fw);
     }
 
-    public static XmlElement GetChild(XmlElement element, string name)
+    public static XmlElement? GetChild(XmlElement element, string name)
     {
         return element.SelectSingleNodeFast(name) as XmlElement;
     }
@@ -328,7 +330,7 @@ public static partial class Xml
 
 
 
-    public static byte[] GetRawByteArray(XmlNode node, int fromBase = 16)
+    public static byte[] GetRawByteArray(XmlNode? node, int fromBase = 16)
     {
         if (node == null) return new byte[0];
         var data = new List<byte>();
@@ -350,14 +352,14 @@ public static partial class Xml
         var cnode = node.SelectSingleNodeFast(name);
         return GetRawByteArray(cnode, fromBase);
     }
-    public static byte[] GetChildRawByteArrayNullable(XmlNode node, string name, int fromBase = 16)
+    public static byte[]? GetChildRawByteArrayNullable(XmlNode node, string name, int fromBase = 16)
     {
         var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawByteArray(cnode, fromBase);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
 
-    public static ushort[] GetRawUshortArray(XmlNode node)
+    public static ushort[] GetRawUshortArray(XmlNode? node)
     {
         if (node == null) return [];
         var rawText = node.InnerText.AsSpan();
@@ -378,14 +380,14 @@ public static partial class Xml
         var cnode = node.SelectSingleNodeFast(name);
         return GetRawUshortArray(cnode);
     }
-    public static ushort[] GetChildRawUshortArrayNullable(XmlNode node, string name)
+    public static ushort[]? GetChildRawUshortArrayNullable(XmlNode node, string name)
     {
         var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawUshortArray(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
 
-    public static uint[] GetRawUintArray(XmlNode node)
+    public static uint[] GetRawUintArray(XmlNode? node)
     {
         if (node == null) return new uint[0];
         var data = new List<uint>();
@@ -408,14 +410,14 @@ public static partial class Xml
         var cnode = node.SelectSingleNodeFast(name);
         return GetRawUintArray(cnode);
     }
-    public static uint[] GetChildRawUintArrayNullable(XmlNode node, string name)
+    public static uint[]? GetChildRawUintArrayNullable(XmlNode node, string name)
     {
         var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawUintArray(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
 
-    public static int[] GetRawIntArray(XmlNode node)
+    public static int[] GetRawIntArray(XmlNode? node)
     {
         if (node == null) return new int[0];
         var data = new List<int>();
@@ -438,14 +440,14 @@ public static partial class Xml
         var cnode = node.SelectSingleNodeFast(name);
         return GetRawIntArray(cnode);
     }
-    public static int[] GetChildRawIntArrayNullable(XmlNode node, string name)
+    public static int[]? GetChildRawIntArrayNullable(XmlNode node, string name)
     {
         var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawIntArray(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
 
-    public static float[] GetRawFloatArray(XmlNode node)
+    public static float[] GetRawFloatArray(XmlNode? node)
     {
         if (node == null) return new float[0];
         var items = new List<float>();
@@ -464,14 +466,14 @@ public static partial class Xml
         var cnode = node.SelectSingleNodeFast(name);
         return GetRawFloatArray(cnode);
     }
-    public static float[] GetChildRawFloatArrayNullable(XmlNode node, string name)
+    public static float[]? GetChildRawFloatArrayNullable(XmlNode node, string name)
     {
         var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawFloatArray(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
 
-    public static Vector2[] GetRawVector2Array(XmlNode node)
+    public static Vector2[] GetRawVector2Array(XmlNode? node)
     {
         if (node == null) return new Vector2[0];
         float x = 0f;
@@ -513,7 +515,7 @@ public static partial class Xml
         return GetRawVector2Array(cnode);
     }
 
-    public static Vector3[] GetRawVector3Array(XmlNode node)
+    public static Vector3[] GetRawVector3Array(XmlNode? node)
     {
         if (node == null) return new Vector3[0];
         float x = 0f;
@@ -555,14 +557,14 @@ public static partial class Xml
         var cnode = node.SelectSingleNodeFast(name);
         return GetRawVector3Array(cnode);
     }
-    public static Vector3[] GetChildRawVector3ArrayNullable(XmlNode node, string name)
+    public static Vector3[]? GetChildRawVector3ArrayNullable(XmlNode node, string name)
     {
         var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawVector3Array(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
 
-    public static Vector4[] GetRawVector4Array(XmlNode node)
+    public static Vector4[] GetRawVector4Array(XmlNode? node)
     {
         if (node == null) return new Vector4[0];
         float x = 0f;
@@ -606,14 +608,14 @@ public static partial class Xml
         var cnode = node.SelectSingleNodeFast(name);
         return GetRawVector4Array(cnode);
     }
-    public static Vector4[] GetChildRawVector4ArrayNullable(XmlNode node, string name)
+    public static Vector4[]? GetChildRawVector4ArrayNullable(XmlNode node, string name)
     {
         var cnode = node.SelectSingleNodeFast(name);
         var arr = GetRawVector4Array(cnode);
         return ((arr != null) && (arr.Length > 0)) ? arr : null;
     }
 
-    public static Matrix4x4 GetMatrix(XmlNode node)
+    public static Matrix4x4 GetMatrix(XmlNode? node)
     {
         if (node == null) return Matrix4x4.Identity;
         var arr = GetRawFloatArray(node);

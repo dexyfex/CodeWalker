@@ -29,7 +29,7 @@ internal class CheckBoundsCommand : AsyncCommand<CheckBoundsCommand.Settings>
                 {
                     if (await source is { } file)
                     {
-                        results.Add((file.RpfFileEntry?.Path ?? file.Name, BoundsCheck.Check(file)));
+                        results.Add((file.RpfFileEntry?.Path ?? file.Name ?? string.Empty, BoundsCheck.Check(file)));
                     }
                 });
             });

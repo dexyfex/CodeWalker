@@ -88,7 +88,7 @@ internal class PackFilesCommand : AsyncCommand<PackFilesCommand.Settings>
                     }
 
                     var containingFolder = Path.GetDirectoryName(ytdFile.RpfFileEntry.Path);
-                    var folder = Path.Combine(containingFolder, Path.GetFileNameWithoutExtension(ytdFile.Name));
+                    var folder = Path.Combine(containingFolder, Path.GetFileNameWithoutExtension(ytdFile.Name!));
 
                     if (!Directory.Exists(folder))
                     {
@@ -115,7 +115,7 @@ internal class PackFilesCommand : AsyncCommand<PackFilesCommand.Settings>
                     }
 
                     var containingFolder = Path.GetDirectoryName(gameFile.RpfFileEntry.Path);
-                    var folder = Path.Combine(containingFolder, Path.GetFileNameWithoutExtension(gameFile.Name));
+                    var folder = Path.Combine(containingFolder, Path.GetFileNameWithoutExtension(gameFile.Name!));
                     if (!Directory.Exists(folder))
                     {
                         return;

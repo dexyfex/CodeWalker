@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,7 +12,7 @@ namespace CodeWalker.GameFiles;
 
 public sealed class YwrFile : GameFile, PackedFile
 {
-    public WaypointRecordList Waypoints { get; set; }
+    public WaypointRecordList? Waypoints { get; set; }
 
     public YwrFile() : base(null, GameFileType.Ywr)
     {
@@ -25,7 +27,7 @@ public sealed class YwrFile : GameFile, PackedFile
         RpfFileEntry = entry;
 
 
-        RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
+        RpfResourceFileEntry? resentry = entry as RpfResourceFileEntry;
         if (resentry == null)
         {
             throw new Exception("File entry wasn't a resource! (is it binary data?)");
@@ -53,6 +55,11 @@ public sealed class YwrFile : GameFile, PackedFile
 
     public byte[] Save()
     {
+        if (Waypoints == null)
+        {
+            throw new InvalidOperationException("Can't save a ywr without waypoints.");
+        }
+
         byte[] data = ResourceBuilder.Build(Waypoints, 1); //ywr is type/version 1...
 
         return data;
@@ -65,7 +72,7 @@ public sealed class YwrFile : GameFile, PackedFile
 public sealed class YwrXml : MetaXmlBase
 {
 
-    public static string GetXml(YwrFile ywr)
+    public static string GetXml(YwrFile? ywr)
     {
         StringBuilder sb = new StringBuilder();
         sb.AppendLine(XmlHeader);

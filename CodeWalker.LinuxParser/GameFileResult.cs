@@ -19,7 +19,7 @@ internal class GameFileResult : IComparable
     {
         PossibleImprovement = gameFile.GetPossibleImprovement();
         (PhysicalMemoryUsage, VirtualMemoryUsage) = gameFile.GetMemoryUsage();
-        Name = gameFile.Name;
+        Name = gameFile.Name ?? string.Empty;
         if (gameFile is YtdFile ytdFile)
         {
             Textures = [];

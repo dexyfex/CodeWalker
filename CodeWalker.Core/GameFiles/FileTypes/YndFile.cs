@@ -1844,9 +1844,9 @@ public interface BasePathData
 {
     //reuse this interface for file types that need to get paths rendered...
 
-    EditorVertex[] GetPathVertices();
-    EditorVertex[] GetTriangleVertices();
-    Vector4[] GetNodePositions();
+    EditorVertex[]? GetPathVertices();
+    EditorVertex[]? GetTriangleVertices();
+    Vector4[]? GetNodePositions();
 }
 
 

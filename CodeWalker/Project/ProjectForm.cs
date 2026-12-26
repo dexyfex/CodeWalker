@@ -42,7 +42,6 @@ namespace CodeWalker.Project
         public GameFileCache GameFileCache { get; private set; }
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public RpfManager RpfMan { get; private set; }
 
 
         public bool IsProjectLoaded
@@ -144,7 +143,6 @@ namespace CodeWalker.Project
             if ((WorldForm != null) && (WorldForm.GameFileCache != null))
             {
                 GameFileCache = WorldForm.GameFileCache;
-                RpfMan = GameFileCache.RpfMan;
             }
             else
             {
@@ -153,7 +151,6 @@ namespace CodeWalker.Project
                 {
                     GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
                     GameFileCache.Init();
-                    RpfMan = GameFileCache.RpfMan;
                 })).Start();
             }
         }

@@ -25,7 +25,7 @@ namespace CodeWalker.Tools
         public BinarySearchForm(GameFileCache cache = null)
         {
             FileCache = cache;
-            RpfMan = cache?.RpfMan;
+            if (cache is { IsInited: true }) RpfMan = cache.RpfMan; //otherwise this form scans the RPFs itself
             InitializeComponent();
         }
 

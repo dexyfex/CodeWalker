@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,7 +12,7 @@ namespace CodeWalker.GameFiles;
 
 public sealed class YvrFile : GameFile, PackedFile
 {
-    public VehicleRecordList Records { get; set; }
+    public VehicleRecordList? Records { get; set; }
 
     public YvrFile() : base(null, GameFileType.Yvr)
     {
@@ -25,7 +27,7 @@ public sealed class YvrFile : GameFile, PackedFile
         RpfFileEntry = entry;
 
 
-        RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
+        RpfResourceFileEntry? resentry = entry as RpfResourceFileEntry;
         if (resentry == null)
         {
             throw new Exception("File entry wasn't a resource! (is it binary data?)");
@@ -53,6 +55,11 @@ public sealed class YvrFile : GameFile, PackedFile
 
     public byte[] Save()
     {
+        if (Records == null)
+        {
+            throw new InvalidOperationException("Can't save a yvr without records.");
+        }
+
         byte[] data = ResourceBuilder.Build(Records, 1); //yvr is type/version 1...
 
         return data;
@@ -65,7 +72,7 @@ public sealed class YvrFile : GameFile, PackedFile
 public sealed class YvrXml : MetaXmlBase
 {
 
-    public static string GetXml(YvrFile yvr)
+    public static string GetXml(YvrFile? yvr)
     {
         StringBuilder sb = new StringBuilder();
         sb.AppendLine(XmlHeader);

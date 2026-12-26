@@ -95,7 +95,7 @@ public static class MemoryUsage
         return new Style(Color.Red, Color.Black);
     }
 
-    public static void PrintMemoryUsage(this DrawableBase drawable, string name)
+    public static void PrintMemoryUsage(this DrawableBase drawable, string? name)
     {
         WriteLine($"{name}: {drawable.MemoryUsage / 1024f / 1024f: 0.00}MB; Texture: {(drawable.ShaderGroup.TextureDictionary?.MemoryUsage ?? 0f) / 1024f / 1024f: 0.00}MB");
         drawable.ShaderGroup.TextureDictionary?.PrintMemoryUsage();
@@ -225,7 +225,7 @@ public static class MemoryUsage
         }
     }
 
-    public static IRenderable GetRenderable(this DrawableBase drawable, string name = "")
+    public static IRenderable GetRenderable(this DrawableBase drawable, string? name = "")
     {
         var table = new Table();
 

@@ -1,5 +1,8 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -9,25 +12,25 @@ namespace CodeWalker.GameFiles;
 
 public sealed class DlcSetupFile
 {
-    public string deviceName { get; set; }
-    public string datFile { get; set; }
-    public string nameHash { get; set; }
-    public List<DlcSetupContentChangesetGroup> contentChangeSetGroups { get; set; }
-    public string type { get; set; }
-    public string timeStamp { get; set; }
+    public string? deviceName { get; set; }
+    public string? datFile { get; set; }
+    public string? nameHash { get; set; }
+    public List<DlcSetupContentChangesetGroup> contentChangeSetGroups { get; set; } = new List<DlcSetupContentChangesetGroup>();
+    public string? type { get; set; }
+    public string? timeStamp { get; set; }
     public int order { get; set; }
     public int minorOrder { get; set; }
     public int subPackCount { get; set; }
     public bool isLevelPack { get; set; }
 
-    public RpfFile DlcFile { get; set; } //used by GameFileCache
-    public List<RpfFile> DlcSubpacks { get; set; } //used by GameFileCache
-    public DlcContentFile ContentFile { get; set; }
+    public RpfFile? DlcFile { get; set; } //used by GameFileCache
+    public List<RpfFile>? DlcSubpacks { get; set; } //used by GameFileCache
+    public DlcContentFile? ContentFile { get; set; }
 
     public void Load(XmlDocument doc)
     {
 
-        var root = doc.DocumentElement;
+        var root = doc.DocumentElement ?? throw new InvalidDataException("DLC setup XML is missing or empty.");
         deviceName = Xml.GetChildInnerText(root, "deviceName");
         datFile = Xml.GetChildInnerText(root, "datFile");
         nameHash = Xml.GetChildInnerText(root, "nameHash");
@@ -53,14 +56,14 @@ public sealed class DlcSetupFile
 
     public override string ToString()
     {
-        return deviceName + ", " + datFile + ", " + nameHash + ", " + type + ", " + order.ToString() + ", " + ((contentChangeSetGroups != null) ? contentChangeSetGroups.Count.ToString() : "0") + " groups, " + timeStamp;
+        return deviceName + ", " + datFile + ", " + nameHash + ", " + type + ", " + order.ToString() + ", " + contentChangeSetGroups.Count.ToString() + " groups, " + timeStamp;
     }
 }
 
 public sealed class DlcSetupContentChangesetGroup
 {
-    public string NameHash { get; set; }
-    public List<string> ContentChangeSets { get; set; }
+    public string? NameHash { get; set; }
+    public List<string> ContentChangeSets { get; set; } = new List<string>();
 
     public void Load(XmlNode node)
     {
@@ -77,6 +80,6 @@ public sealed class DlcSetupContentChangesetGroup
 
     public override string ToString()
     {
-        return NameHash + " (" + ((ContentChangeSets != null) ? ContentChangeSets.Count.ToString() : "0") + " changesets)";
+        return NameHash + " (" + ContentChangeSets.Count.ToString() + " changesets)";
     }
 }

@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace CodeWalker;
 
-public sealed class Cache<TKey, TVal> where TVal : Cacheable<TKey>
+public sealed class Cache<TKey, TVal> where TKey : notnull where TVal : Cacheable<TKey>
 {
     public long MaxMemoryUsage = 536870912; //512mb
     public long CurrentMemoryUsage = 0;
@@ -40,7 +42,7 @@ public sealed class Cache<TKey, TVal> where TVal : Cacheable<TKey>
         Compact();
     }
 
-    public TVal TryGet(TKey key)
+    public TVal? TryGet(TKey key)
     {
         if (loadedListDict.TryGetValue(key, out var lln))
         {
@@ -77,7 +79,7 @@ public sealed class Cache<TKey, TVal> where TVal : Cacheable<TKey>
                     Interlocked.Add(ref CurrentMemoryUsage, -oldlln.Value.MemoryUsage);
                     loadedListDict.Remove(oldlln.Value.Key);
                     loadedList.Remove(oldlln); //gc should free up memory later..
-                    oldlln.Value = null;
+                    oldlln.Value = null!; //drop the reference from the unlinked node
                     oldlln = null;
                     //GC.Collect();
                     oldlln = loadedList.First;
@@ -133,7 +135,7 @@ public sealed class Cache<TKey, TVal> where TVal : Cacheable<TKey>
             Interlocked.Add(ref CurrentMemoryUsage, -oldlln.Value.MemoryUsage);
             loadedListDict.Remove(oldlln.Value.Key);
             loadedList.Remove(oldlln); //gc should free up memory later..
-            oldlln.Value = null;
+            oldlln.Value = null!; //drop the reference from the unlinked node
             oldlln = nextln;
         }
     }
@@ -143,7 +145,7 @@ public sealed class Cache<TKey, TVal> where TVal : Cacheable<TKey>
 
 public abstract class Cacheable<TKey>
 {
-    public TKey Key;
+    public TKey Key = default!; //set when added to the cache
     public DateTime LastUseTime;
     public long MemoryUsage;
 }

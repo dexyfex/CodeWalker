@@ -159,7 +159,7 @@ internal class ExtractFilesCommand : AsyncCommand<ExtractFilesCommand.Settings>
 
                         var relativePath = Path.GetRelativePath(path, ytdFile.RpfFileEntry.Path);
                         var targetPath = Path.GetFullPath(relativePath, settings.OutputPath ?? path);
-                        var dirInfo = Path.Combine(Path.GetDirectoryName(targetPath), Path.GetFileNameWithoutExtension(ytdFile.Name));
+                        var dirInfo = Path.Combine(Path.GetDirectoryName(targetPath), Path.GetFileNameWithoutExtension(ytdFile.Name!));
 
                         await CheckTextureDict(ytdFile.TextureDict, settings, dirInfo, ytdFile.RpfFileEntry, cancellationToken);
                     }
@@ -182,7 +182,7 @@ internal class ExtractFilesCommand : AsyncCommand<ExtractFilesCommand.Settings>
 
                     var relativePath = Path.GetRelativePath(path, gameFile.RpfFileEntry.Path);
                     var targetPath = Path.GetFullPath(relativePath, settings.OutputPath ?? path);
-                    var dirInfo = Path.Combine(Path.GetDirectoryName(targetPath), Path.GetFileNameWithoutExtension(gameFile.Name));
+                    var dirInfo = Path.Combine(Path.GetDirectoryName(targetPath), Path.GetFileNameWithoutExtension(gameFile.Name!));
 
                     if (gameFile is YddFile yddFile)
                     {

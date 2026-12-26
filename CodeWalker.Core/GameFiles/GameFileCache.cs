@@ -23,12 +23,21 @@ namespace CodeWalker.GameFiles;
 
 public sealed partial class GameFileCache
 {
-    public RpfManager? RpfMan;
+    /// <summary>
+    /// The RPF manager, which only exists once <see cref="Init()"/> has started. Throws when read before that.
+    /// </summary>
+    public RpfManager RpfMan
+    {
+        get => rpfMan ?? throw new InvalidOperationException($"{nameof(GameFileCache)} has no {nameof(RpfManager)} yet, call {nameof(Init)} first.");
+        private set => rpfMan = value;
+    }
+    private RpfManager? rpfMan;
+
     /// <summary>
     /// Reports loading progress, for the code loading this cache (and the world data that uses it) to show.
     /// </summary>
     public Action<string> UpdateStatus { get; }
-    public int MaxItemsPerLoop = 10; //to keep things flowing...
+    public const int MaxItemsPerLoop = 10; //to keep things flowing...
 
     private ConcurrentQueue<GameFile> requestQueue = new ConcurrentQueue<GameFile>();
 
@@ -176,7 +185,7 @@ public sealed partial class GameFileCache
         Clear();
 
 
-        if (RpfMan is null)
+        if (rpfMan is null)
         {
             //EnableDlc = !string.IsNullOrEmpty(SelectedDlc);
 
@@ -2612,7 +2621,7 @@ public sealed partial class GameFileCache
 
     public bool ContentThreadProc()
     {
-        using var _lock = updateSyncRoot.EnterScope();
+        using var lockScope = updateSyncRoot.EnterScope();
 
         //bool loadedsomething = false;
 

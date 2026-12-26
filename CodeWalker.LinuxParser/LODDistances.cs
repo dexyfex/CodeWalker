@@ -17,7 +17,7 @@ public class LODDistances : IComparable
 
     public LODDistances(GameFile gameFile)
     {
-        Path = gameFile.FilePath;
+        Path = gameFile.FilePath ?? string.Empty;
     }
 
     public LODDistances(IEnumerable<LODDistances> lodDistances, GameFile gameFile) : this(gameFile)
