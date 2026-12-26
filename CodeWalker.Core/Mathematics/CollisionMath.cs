@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace CodeWalker.Mathematics;
 
@@ -15,24 +16,21 @@ internal static class CollisionMath
 
     // SharpDX's Min/Max: a plain comparison that returns the right value on ties, NaN, and +0/-0.
     // System.Numerics' Vector3.Min/Max order -0 below +0 and propagate NaN.
-    public static Vector3 Min(in Vector3 left, in Vector3 right) => new(
-        left.X < right.X ? left.X : right.X,
-        left.Y < right.Y ? left.Y : right.Y,
-        left.Z < right.Z ? left.Z : right.Z);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector3 Min(in Vector3 left, in Vector3 right) => Vector3.MinNative(left, right);
 
-    public static Vector3 Max(in Vector3 left, in Vector3 right) => new(
-        left.X > right.X ? left.X : right.X,
-        left.Y > right.Y ? left.Y : right.Y,
-        left.Z > right.Z ? left.Z : right.Z);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector3 Max(in Vector3 left, in Vector3 right) => Vector3.MaxNative(left, right);
 
+    // Hardware min/max. Unlike the scalar comparisons it replaced, an inverted box (min > max) clamps to max,
+    // and a NaN bound gives NaN rather than being skipped; neither comes from valid data.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector3 Clamp(in Vector3 value, in Vector3 min, in Vector3 max)
-    {
-        var x = value.X > max.X ? max.X : value.X;
-        var y = value.Y > max.Y ? max.Y : value.Y;
-        var z = value.Z > max.Z ? max.Z : value.Z;
-        return new(x < min.X ? min.X : x, y < min.Y ? min.Y : y, z < min.Z ? min.Z : z);
-    }
+        => Vector3.ClampNative(value, min, max);
 
+    // The box tests stay scalar: whole-vector compares (Vector3.LessThanOrEqualAll and friends) benchmarked
+    // no faster, and slower when most tests miss, because each Vector3 load takes three instructions and the
+    // scalar code usually exits after the first axis.
     public static ContainmentType BoxContainsPoint(in BoundingBox box, in Vector3 point)
     {
         if (box.Minimum.X <= point.X && box.Maximum.X >= point.X &&

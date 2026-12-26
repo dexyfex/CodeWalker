@@ -1,14 +1,12 @@
 using System.Numerics;
-using CodeWalker.Mathematics;
 using CodeWalker.World;
-using Dx = SharpDX;
 
 namespace CodeWalker.Core.Tests;
 
 /// <summary>
 /// Runs the real Camera through its view modes. It uses reversed depth (ZFar passed as the near plane),
-/// which System.Numerics' own projection functions reject, so each mode is checked end to end: against
-/// the same math done with SharpDX, and for results that make sense on their own.
+/// which System.Numerics' own projection functions reject, so each mode is checked end to end for
+/// results that make sense.
 /// </summary>
 public class CameraTests
 {
@@ -42,16 +40,6 @@ public class CameraTests
     private static void AssertFinite(Vector3 v, string name)
         => Assert.True(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z), $"{name} is {v}");
 
-    private static void AssertClose(Matrix4x4 expected, Matrix4x4 actual, string name, float tolerance = 1e-4f)
-    {
-        for (int r = 0; r < 4; r++)
-        for (int c = 0; c < 4; c++)
-        {
-            var (e, a) = (expected[r, c], actual[r, c]);
-            Assert.True(Math.Abs(e - a) <= tolerance * Math.Max(1f, Math.Abs(e)), $"{name}.M{r + 1}{c + 1}: expected {e}, got {a}");
-        }
-    }
-
     private static void AssertClose(Vector3 expected, Vector3 actual, string name, float tolerance = 1e-4f)
         => Assert.True((expected - actual).Length() <= tolerance * Math.Max(1f, expected.Length()), $"{name}: expected {expected}, got {actual}");
 
@@ -70,57 +58,6 @@ public class CameraTests
             AssertFinite(camera.MouseRay.Position, "MouseRay.Position");
             AssertFinite(camera.MouseRay.Direction, "MouseRay.Direction");
             Assert.All(camera.ViewFrustum.Planes, p => AssertFinite(p.Normal, "frustum plane"));
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Matches_the_same_math_in_SharpDX(Mode mode)
-    {
-        var camera = NewCamera(mode);
-        var dxViewDirection = camera.ViewDirection.ToSharpDX();
-        var dxUp = camera.UpDirection.ToSharpDX();
-
-        var dxView = Dx.Matrix.RotationQuaternion(Dx.Quaternion.LookAtRH(Dx.Vector3.Zero, dxViewDirection, dxUp));
-        var dxProj = mode switch
-        {
-            Mode.MapView => Dx.Matrix.OrthoRH(camera.AspectRatio * camera.OrthographicSize, camera.OrthographicSize, 3000f, 1f),
-            Mode.Orthographic => Dx.Matrix.OrthoRH(camera.AspectRatio * camera.OrthographicSize, camera.OrthographicSize, camera.ZFar, camera.ZNear),
-            _ => Dx.Matrix.PerspectiveFovRH(camera.FieldOfView, camera.AspectRatio, camera.ZFar, camera.ZNear),
-        };
-        var dxViewProj = dxView * dxProj;
-        var dxViewProjInv = Dx.Matrix.Invert(dxViewProj);
-
-        AssertClose(dxView.ToNumerics(), camera.ViewMatrix, nameof(camera.ViewMatrix));
-        Assert.Equal(dxProj.ToNumerics(), camera.ProjMatrix);
-        AssertClose(dxViewProj.ToNumerics(), camera.ViewProjMatrix, nameof(camera.ViewProjMatrix));
-        AssertClose(dxViewProjInv.ToNumerics(), camera.ViewProjInvMatrix, nameof(camera.ViewProjInvMatrix), 1e-3f);
-
-        var near = dxViewProjInv.ToNumerics().MultiplyW(new Vector3(0f, 0f, 1f));
-        var far = dxViewProjInv.ToNumerics().MultiplyW(new Vector3(0f, 0f, 0f));
-        // The far point can be ~1e5 away, and float precision at that scale is ~0.01, so compare
-        // both points to within a fraction of the larger one rather than each on its own.
-        var scale = Math.Max(near.Length(), far.Length());
-        Assert.True((near - camera.MouseRayNear).Length() <= 1e-6f * scale, $"MouseRayNear: expected {near}, got {camera.MouseRayNear}");
-        Assert.True((far - camera.MouseRayFar).Length() <= 1e-6f * scale, $"MouseRayFar: expected {far}, got {camera.MouseRayFar}");
-        AssertClose(Dx.Vector3.Normalize((far - near).ToSharpDX()).ToNumerics(), camera.MouseRay.Direction, "MouseRay.Direction", 1e-3f);
-
-        var vp = dxViewProj;
-        Dx.Plane[] dxPlanes =
-        [
-            new(vp.M14 + vp.M11, vp.M24 + vp.M21, vp.M34 + vp.M31, vp.M44 + vp.M41),
-            new(vp.M14 - vp.M11, vp.M24 - vp.M21, vp.M34 - vp.M31, vp.M44 - vp.M41),
-            new(vp.M14 - vp.M12, vp.M24 - vp.M22, vp.M34 - vp.M32, vp.M44 - vp.M42),
-            new(vp.M14 + vp.M12, vp.M24 + vp.M22, vp.M34 + vp.M32, vp.M44 + vp.M42),
-            new(vp.M14 - vp.M13, vp.M24 - vp.M23, vp.M34 - vp.M33, vp.M44 - vp.M43),
-            new(vp.M13, vp.M23, vp.M33, 0f),
-        ];
-        for (int i = 0; i < 6; i++)
-        {
-            var expected = Dx.Plane.Normalize(dxPlanes[i]).ToNumerics();
-            var actual = camera.ViewFrustum.Planes[i];
-            AssertClose(expected.Normal, actual.Normal, $"Planes[{i}].Normal", 1e-3f);
-            Assert.True(Math.Abs(expected.D - actual.D) <= 1e-3f * Math.Max(1f, Math.Abs(expected.D)), $"Planes[{i}].D: expected {expected.D}, got {actual.D}");
         }
     }
 

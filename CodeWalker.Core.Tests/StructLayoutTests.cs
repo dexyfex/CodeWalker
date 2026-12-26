@@ -39,6 +39,7 @@ public partial class StructLayoutTests
         var type = CoreTypes.Single(t => t.FullName == typeName);
         TryGetMetaName(type.Name, out var name);
         var info = MetaTypes.GetStructureInfo(name);
+        Assert.NotNull(info?.Entries);
 
         var entries = info.Entries
             .Where(e => e.EntryNameHash != (MetaName)MetaTypeName.ARRAYINFO)

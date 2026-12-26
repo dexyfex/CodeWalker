@@ -7,7 +7,7 @@ namespace CodeWalker.Mathematics;
 /// <summary>
 /// SharpDX members that Core uses and System.Numerics lacks, names differently or computes differently,
 /// as extensions on the System.Numerics types. Code moving off SharpDX can keep calling them and get the
-/// same results. Each is checked against SharpDX in CodeWalker.Core.Tests/MathematicsTests.cs.
+/// same results.
 /// </summary>
 public static class NumericsCompat
 {
@@ -58,14 +58,14 @@ public static class NumericsCompat
 
     extension(Vector4)
     {
-        public static Vector4 operator +(Vector4 left, float right) => new(left.X + right, left.Y + right, left.Z + right, left.W + right);
-        public static Vector4 operator +(float left, Vector4 right) => new(left + right.X, left + right.Y, left + right.Z, left + right.W);
-        public static Vector4 operator -(Vector4 left, float right) => new(left.X - right, left.Y - right, left.Z - right, left.W - right);
-        public static Vector4 operator -(float left, Vector4 right) => new(left - right.X, left - right.Y, left - right.Z, left - right.W);
-        public static Vector4 operator /(float left, Vector4 right) => new(left / right.X, left / right.Y, left / right.Z, left / right.W);
+        public static Vector4 operator +(in Vector4 left, float right) => new(left.X + right, left.Y + right, left.Z + right, left.W + right);
+        public static Vector4 operator +(float left, in Vector4 right) => new(left + right.X, left + right.Y, left + right.Z, left + right.W);
+        public static Vector4 operator -(in Vector4 left, float right) => new(left.X - right, left.Y - right, left.Z - right, left.W - right);
+        public static Vector4 operator -(float left, in Vector4 right) => new(left - right.X, left - right.Y, left - right.Z, left - right.W);
+        public static Vector4 operator /(float left, in Vector4 right) => new(left / right.X, left / right.Y, left / right.Z, left / right.W);
     }
 
-    extension(Vector4 value)
+    extension(in Vector4 value)
     {
         public float[] ToArray() => [value.X, value.Y, value.Z, value.W];
     }
@@ -114,11 +114,11 @@ public static class NumericsCompat
             return value;
         }
 
-        public static Vector3 operator +(Vector3 left, float right) => new(left.X + right, left.Y + right, left.Z + right);
-        public static Vector3 operator +(float left, Vector3 right) => new(left + right.X, left + right.Y, left + right.Z);
-        public static Vector3 operator -(Vector3 left, float right) => new(left.X - right, left.Y - right, left.Z - right);
-        public static Vector3 operator -(float left, Vector3 right) => new(left - right.X, left - right.Y, left - right.Z);
-        public static Vector3 operator /(float left, Vector3 right) => new(left / right.X, left / right.Y, left / right.Z);
+        public static Vector3 operator +(in Vector3 left, float right) => new(left.X + right, left.Y + right, left.Z + right);
+        public static Vector3 operator +(float left, in Vector3 right) => new(left + right.X, left + right.Y, left + right.Z);
+        public static Vector3 operator -(in Vector3 left, float right) => new(left.X - right, left.Y - right, left.Z - right);
+        public static Vector3 operator -(float left, in Vector3 right) => new(left - right.X, left - right.Y, left - right.Z);
+        public static Vector3 operator /(float left, in Vector3 right) => new(left / right.X, left / right.Y, left / right.Z);
     }
 
     extension(Vector3 value)
@@ -189,21 +189,21 @@ public static class NumericsCompat
         public static Quaternion RotationMatrix(in Matrix4x4 matrix) => Quaternion.CreateFromRotationMatrix(matrix);
 
         /// <summary>The rotation of a left-handed view matrix looking from eye to target.</summary>
-        public static Quaternion LookAtLH(Vector3 eye, Vector3 target, Vector3 up)
+        public static Quaternion LookAtLH(in Vector3 eye, in Vector3 target, in Vector3 up)
             => Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateLookAtLeftHanded(eye, target, up));
 
         /// <summary>The rotation of a right-handed view matrix looking from eye to target.</summary>
-        public static Quaternion LookAtRH(Vector3 eye, Vector3 target, Vector3 up)
+        public static Quaternion LookAtRH(in Vector3 eye, in Vector3 target, in Vector3 up)
             => Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateLookAt(eye, target, up));
 
         /// <summary>The rotation of a left-handed view matrix looking along forward.</summary>
-        public static Quaternion RotationLookAtLH(Vector3 forward, Vector3 up) => Quaternion.LookAtLH(Vector3.Zero, forward, up);
+        public static Quaternion RotationLookAtLH(in Vector3 forward, in Vector3 up) => Quaternion.LookAtLH(Vector3.Zero, forward, up);
 
         /// <summary>The rotation of a right-handed view matrix looking along forward.</summary>
-        public static Quaternion RotationLookAtRH(Vector3 forward, Vector3 up) => Quaternion.LookAtRH(Vector3.Zero, forward, up);
+        public static Quaternion RotationLookAtRH(in Vector3 forward, in Vector3 up) => Quaternion.LookAtRH(Vector3.Zero, forward, up);
     }
 
-    extension(Quaternion value)
+    extension(in Quaternion value)
     {
         public float[] ToArray() => [value.X, value.Y, value.Z, value.W];
     }
@@ -229,7 +229,7 @@ public static class NumericsCompat
         public static Matrix4x4 Invert(in Matrix4x4 value) => Matrix4x4.Invert(value, out var result) ? result : default;
 
         /// <summary>Scale about scalingCenter (with its axes rotated by scalingRotation), then rotate about rotationCenter, then translate.</summary>
-        public static Matrix4x4 Transformation(Vector3 scalingCenter, Quaternion scalingRotation, Vector3 scaling,
+        public static Matrix4x4 Transformation(in Vector3 scalingCenter, in Quaternion scalingRotation, in Vector3 scaling,
             Vector3 rotationCenter, Quaternion rotation, Vector3 translation)
         {
             var scalingRotationMatrix = Matrix4x4.CreateFromQuaternion(scalingRotation);
@@ -244,10 +244,10 @@ public static class NumericsCompat
                 * Matrix4x4.CreateTranslation(translation);
         }
 
-        public static Matrix4x4 AffineTransformation(float scaling, Quaternion rotation, Vector3 translation)
+        public static Matrix4x4 AffineTransformation(float scaling, in Quaternion rotation, in Vector3 translation)
             => Matrix4x4.CreateScale(scaling) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation);
 
-        public static Matrix4x4 AffineTransformation(float scaling, Vector3 rotationCenter, Quaternion rotation, Vector3 translation)
+        public static Matrix4x4 AffineTransformation(float scaling, in Vector3 rotationCenter, in Quaternion rotation, in Vector3 translation)
             => Matrix4x4.CreateScale(scaling)
                 * Matrix4x4.CreateTranslation(-rotationCenter)
                 * Matrix4x4.CreateFromQuaternion(rotation)
@@ -317,7 +317,7 @@ public static class NumericsCompat
     extension(Plane)
     {
         /// <summary>The plane through point with the given normal, like SharpDX's Plane(point, normal) constructor.</summary>
-        public static Plane FromPointNormal(Vector3 point, Vector3 normal)
+        public static Plane FromPointNormal(in Vector3 point, in Vector3 normal)
             => new(normal, -((normal.X * point.X) + (normal.Y * point.Y) + (normal.Z * point.Z)));
     }
 
@@ -334,7 +334,7 @@ public static class NumericsCompat
         public double NextDouble(double min, double max)
         {
             var amount = random.NextDouble();
-            return ((1 - amount) * min) + (amount * max);
+            return (1 - amount) * min + amount * max;
         }
     }
 }
