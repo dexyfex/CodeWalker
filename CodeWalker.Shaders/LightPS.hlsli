@@ -226,6 +226,79 @@ float4 DeferredLight(float3 camRel, float3 norm, float4 diffuse, float4 specular
     return float4(lcol, 1);
 }
 
+//camera-relative position of a G-buffer sample along the ray through screen position spos
+float3 DeferredPosition(float2 spos, float depth)
+{
+    float4 cpos = mul(float4(spos, depth, 1), ViewProjInv);
+    return cpos.xyz * (1 / cpos.w);
+}
+
+//MSAA samples further apart than this fraction of their distance from the camera are taken to
+//belong to different surfaces. The samples of one surface lie within a pixel's footprint of
+//each other, which is far less than this except on surfaces seen almost exactly edge-on.
+static const float MSAAMergeSpread = 0.02;
+
+//Inside a surface every MSAA sample of a pixel holds the same material data and nearly the same
+//depth, so the pixel can be lit once at the samples' average depth instead of once per sample.
+//Returns false for pixels on an edge: an empty sample, samples spread over a jump in depth, or
+//material data that differs between samples. Those still need lighting per sample.
+bool MergeSamples(Texture2DMS<float> depthTex, Texture2DMS<float4> diffuseTex, Texture2DMS<float4> normalTex,
+    Texture2DMS<float4> specularTex, Texture2DMS<float4> irradianceTex, uint2 ssloc, float2 spos, int sc,
+    out float3 camRel, out float depthSum, out float4 diffuse, out float4 normal, out float4 specular, out float4 irradiance)
+{
+    camRel = 0;
+    diffuse = 0;
+    normal = 0;
+    specular = 0;
+    irradiance = 0;
+    depthSum = 0;
+    float depthMin = 3.402823466e+38;
+    float depthMax = -3.402823466e+38;
+    bool allSet = true;
+
+    //depth first: it is all that is needed to reject sky pixels and edges of the sky cheaply
+    [unroll]
+    for (int i = 0; i < sc; i++)
+    {
+        float depth = depthTex.Load(ssloc, i);
+        depthSum += depth;
+        depthMin = min(depthMin, depth);
+        depthMax = max(depthMax, depth);
+        allSet = allSet && (depth != 0);
+    }
+    bool merge = allSet;
+
+    [branch]
+    if (merge)
+    {
+        //the per-sample path lights every sample on the same ray (through the pixel centre), so
+        //the samples only differ in how far along it they are
+        camRel = DeferredPosition(spos, depthSum / sc);
+        float spread = length(DeferredPosition(spos, depthMax) - DeferredPosition(spos, depthMin));
+        merge = (spread <= MSAAMergeSpread * length(camRel));
+    }
+
+    [branch]
+    if (merge)
+    {
+        diffuse = diffuseTex.Load(ssloc, 0);
+        normal = normalTex.Load(ssloc, 0);
+        specular = specularTex.Load(ssloc, 0);
+        irradiance = irradianceTex.Load(ssloc, 0);
+        [unroll]
+        for (int j = 1; j < sc; j++)
+        {
+            merge = merge
+                && all(diffuseTex.Load(ssloc, j) == diffuse)
+                && all(normalTex.Load(ssloc, j) == normal)
+                && all(specularTex.Load(ssloc, j) == specular)
+                && all(irradianceTex.Load(ssloc, j) == irradiance);
+        }
+    }
+
+    return merge;
+}
+
 
 
 
