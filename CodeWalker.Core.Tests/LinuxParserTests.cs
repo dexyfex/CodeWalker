@@ -1,3 +1,4 @@
+using System.Numerics;
 using CodeWalker.GameFiles;
 using CodeWalkerLinuxParser;
 using CodeWalkerLinuxParser.Commands;
@@ -64,6 +65,90 @@ public sealed class LinuxParserTests : IDisposable
         Assert.Equal(replacement.Data.FullData, Assert.Single(ytd.TextureDict.Textures.DataItems!).Data.FullData);
         Assert.Equal(escrowed, File.ReadAllBytes(Path.Combine(folder, "escrowed.ytd")));
         Assert.Equal(escrowed, File.ReadAllBytes(Path.Combine(folder, "escrowed.yft")));
+    }
+
+    /// <summary>A flat 20x20 grid of triangles, with a valid BVH.</summary>
+    private static BoundBVH CreateBounds()
+    {
+        const int size = 20;
+        var bounds = new BoundBVH
+        {
+            Margin = 0.005f,
+            Vertices = Enumerable.Range(0, (size + 1) * (size + 1)).Select(i => new Vector3(i % (size + 1), i / (size + 1), 0)).ToArray(),
+            PolygonMaterialIndices = new byte[size * size * 2],
+        };
+        var polygons = new List<BoundPolygon>();
+        for (int i = 0; i < size * size; i++)
+        {
+            var corner = i / size * (size + 1) + i % size;
+            polygons.Add(new BoundPolygonTriangle { vertIndex1 = corner, vertIndex2 = corner + 1, vertIndex3 = corner + size + 1 });
+            polygons.Add(new BoundPolygonTriangle { vertIndex1 = corner + 1, vertIndex2 = corner + size + 2, vertIndex3 = corner + size + 1 });
+        }
+        for (int i = 0; i < polygons.Count; i++)
+        {
+            polygons[i].Owner = bounds;
+            polygons[i].Index = i;
+        }
+        bounds.Polygons = [.. polygons];
+        bounds.BuildBVH();
+        return bounds;
+    }
+
+    private static BoundsCheckResult Check(BoundBVH bounds) => BoundsCheck.Check(new YbnFile { Bounds = bounds });
+
+    [Fact]
+    public void Check_bounds_accepts_a_rebuilt_BVH()
+    {
+        var bounds = CreateBounds();
+        var expected = new BoundsCheckResult(Bounds: 1, Broken: 0, LargestGap: 0, TooManyPolygons: 0, Cost: 1);
+        Assert.Equal(expected, Check(bounds) with { Cost = 1 });
+        Assert.InRange(Check(bounds).Cost, 1, 1.05);
+
+        bounds.Transform = Matrix4x4.CreateTranslation(100, 0, 0); // Isn't part of the BVH.
+        Assert.Equal(expected, Check(bounds) with { Cost = 1 });
+    }
+
+    [Fact]
+    public void Check_bounds_finds_polygons_outside_the_BVH()
+    {
+        var bounds = CreateBounds();
+        bounds.Vertices[^1] += new Vector3(0, 0, 1.5f);
+        var result = Check(bounds);
+        Assert.Equal(1, result.Broken);
+        Assert.Equal(1.5f, result.LargestGap, 0.01f);
+
+        bounds = CreateBounds();
+        var nodes = bounds.BVH!.Nodes!.data_items;
+        nodes[Array.FindIndex(nodes, n => n.ItemCount > 1)].ItemCount--;
+        Assert.Equal(float.PositiveInfinity, Check(bounds).LargestGap);
+
+        bounds.BVH = null;
+        result = Check(bounds);
+        Assert.Equal((1, float.PositiveInfinity), (result.Broken, result.LargestGap));
+    }
+
+    [Fact]
+    public void Check_bounds_finds_slow_BVHs()
+    {
+        // Every leaf as large as the whole BVH: valid, but nothing gets skipped.
+        var bounds = CreateBounds();
+        var nodes = bounds.BVH!.Nodes!.data_items;
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            nodes[i].Min = nodes[0].Min;
+            nodes[i].Max = nodes[0].Max;
+        }
+        var result = Check(bounds);
+        Assert.Equal(0, result.Broken);
+        Assert.True(result.Cost > 10, $"cost is {result.Cost}");
+    }
+
+    [Fact]
+    public void Check_bounds_reports_too_many_polygons()
+    {
+        var bounds = CreateBounds();
+        bounds.Polygons = [.. Enumerable.Repeat(bounds.Polygons[0], 32768)];
+        Assert.Equal((0, 1), (Check(bounds).Broken, Check(bounds).TooManyPolygons));
     }
 
     private static Texture CreateTexture(int seed)

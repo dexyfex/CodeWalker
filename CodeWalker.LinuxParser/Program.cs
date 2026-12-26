@@ -18,6 +18,7 @@ app.Configure(config =>
     });
     config.AddCommand<ExtractFilesCommand>("extract-files");
     config.AddCommand<FixInvalidCommand>("fix-invalid");
+    config.AddCommand<CheckBoundsCommand>("check-bounds");
     config.AddCommand<PackFilesCommand>("pack-files");
     config.AddCommand<PolyCountCommand>("poly-count");
     config.AddCommand<ActualPolyCountCommand>("actual-poly-count");
