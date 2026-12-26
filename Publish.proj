@@ -1,0 +1,41 @@
+<Project>
+  <!--
+    Publishes every CodeWalker executable into one folder:
+      dotnet publish Publish.proj
+      dotnet publish Publish.proj -p:PublishDir=D:\CodeWalker\ -p:Configuration=Debug
+
+    Projects are published one at a time because they share most of their dependencies, and every project
+    gets the same RID/ReadyToRun settings so a later publish never overwrites a shared dll with a different build.
+  -->
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <PublishReadyToRun Condition="'$(PublishReadyToRun)' == ''">true</PublishReadyToRun>
+    <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildThisFileDirectory)publish\</PublishDir>
+    <PublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</PublishDir>
+    <_PublishAllProperties>Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=false;PublishReadyToRun=$(PublishReadyToRun);PublishDir=$(PublishDir)</_PublishAllProperties>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PublishProject Include="CodeWalker/CodeWalker.csproj" />
+    <PublishProject Include="CodeWalker.RPFExplorer/CodeWalker.RPFExplorer.csproj" />
+    <PublishProject Include="CodeWalker.Peds/CodeWalker.Peds.csproj" />
+    <PublishProject Include="CodeWalker.Vehicles/CodeWalker.Vehicles.csproj" />
+    <PublishProject Include="CodeWalker.ErrorReport/CodeWalker.ErrorReport.csproj" />
+    <PublishProject Include="CodeWalker.Gen9Converter/CodeWalker.Gen9Converter.csproj" />
+    <PublishProject Include="CodeWalker.ModManager/CodeWalker.ModManager.csproj" />
+  </ItemGroup>
+
+  <Target Name="Restore">
+    <MSBuild Projects="@(PublishProject)" Targets="Restore" Properties="$(_PublishAllProperties);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+  </Target>
+
+  <Target Name="Build">
+    <MSBuild Projects="@(PublishProject)" Targets="Build" Properties="$(_PublishAllProperties)" />
+  </Target>
+
+  <Target Name="Publish">
+    <MSBuild Projects="@(PublishProject)" Targets="Publish" Properties="$(_PublishAllProperties)" BuildInParallel="false" />
+    <Message Importance="high" Text="Published @(PublishProject->Count()) projects to $(PublishDir)" />
+  </Target>
+</Project>
