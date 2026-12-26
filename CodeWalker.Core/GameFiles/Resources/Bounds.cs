@@ -4883,6 +4883,11 @@ public sealed class BVHBuilder
             Items = iteml
         };
         root.Build(itemThreshold);
+        if (root.TotalNodes > short.MaxValue) //too many for the node indices: even splits fill up the leaves better
+        {
+            root = new BVHBuilderNode { Items = [.. iteml] };
+            root.Build(itemThreshold, true);
+        }
         root.GatherNodes(nodes);
         root.GatherTrees(trees);
 
@@ -5017,102 +5022,77 @@ public sealed class BVHBuilderNode
         }
     }
 
-    public void Build(int itemThreshold)
+    public void Build(int itemThreshold, bool balanced = false)
     {
         UpdateMinMax();
         if (Items == null) return;
         if (Items.Count <= itemThreshold) return;
 
-        var avgsum = Vector3.Zero;
-        foreach (var item in Items)
-        {
-            avgsum += item.Min;
-            avgsum += item.Max;
-        }
-        var avg = avgsum * (0.5f / Items.Count);
-        int countx = 0, county = 0, countz = 0;
-        foreach (var item in Items)
-        {
-            var icen = (item.Min + item.Max) * 0.5f;
-            if (icen.X < avg.X) countx++;
-            if (icen.Y < avg.Y) county++;
-            if (icen.Z < avg.Z) countz++;
-        }
-        var target = Items.Count / 2.0f;
-        var dx = Math.Abs(target - countx);
-        var dy = Math.Abs(target - county);
-        var dz = Math.Abs(target - countz);
-        int axis = -1;
-        if ((dx <= dy) && (dx <= dz)) axis = 0; //x seems best
-        else if (dy <= dz) axis = 1; //y seems best
-        else axis = 2; //z seems best
-
-        var l1 = new List<BVHBuilderItem>();
-        var l2 = new List<BVHBuilderItem>();
-        foreach (var item in Items)
-        {
-            var icen = (item.Min + item.Max) * 0.5f;
-            bool s = false;
-            switch (axis)
-            {
-                default:
-                case 0: s = (icen.X > avg.X); break;
-                case 1: s = (icen.Y > avg.Y); break;
-                case 2: s = (icen.Z > avg.Z); break;
-            }
-            if (s) l1.Add(item);
-            else l2.Add(item);
-        }
-
-        if (l1.Count == 0 || l2.Count == 0) //don't get stuck in a stack overflow...
-        {
-            List<BVHBuilderItem> l3 = [.. l1, .. l2];//we can recover from this...
-            if (l3.Count > 0)
-            {
-                l3.Sort((a, b) =>
-                {
-                    var c = a.Min.CompareTo(b.Min);
-                    if (c != 0)
-                        return c;
-                    return a.Max.CompareTo(b.Max);
-                });
-                l1.Clear();
-                l2.Clear();
-                var hidx = l3.Count / 2;
-                for (int i = 0; i < hidx; i++)
-                    l1.Add(l3[i]);
-                for (int i = hidx; i < l3.Count; i++)
-                    l2.Add(l3[i]);
-            }
-            else
-            {
-                return;
-            }//nothing to see here?
-        }
+        var (l1, l2) = Split(Items, balanced);
+        if (l1.Count < l2.Count) (l1, l2) = (l2, l1); //bigger child first
 
         Items = null;
-        Children = new List<BVHBuilderNode>();
-
-        var n1 = new BVHBuilderNode
+        Children = [new BVHBuilderNode { Items = l1 }, new BVHBuilderNode { Items = l2 }];
+        foreach (var child in Children)
         {
-            Items = l1
-        };
-        n1.Build(itemThreshold);
-        Children.Add(n1);
-
-        var n2 = new BVHBuilderNode
-        {
-            Items = l2
-        };
-        n2.Build(itemThreshold);
-        Children.Add(n2);
-
-        Children.Sort((a, b) =>
-        {
-            return b.TotalItems.CompareTo(a.TotalItems);
-        }); //is this necessary?
-
+            child.Build(itemThreshold, balanced);
+        }
     }
+
+    /// <summary>
+    /// Splits items in two by the surface area heuristic: a box is searched about in proportion to its surface area,
+    /// so this picks the split with the lowest (area * item count) of both sides, out of every split of the items
+    /// ordered by their center on each axis. Of equally good splits (such as for identical items), it takes the most even.
+    /// When balanced, only even splits are considered.
+    /// </summary>
+    private static (List<BVHBuilderItem>, List<BVHBuilderItem>) Split(List<BVHBuilderItem> items, bool balanced)
+    {
+        var count = items.Count;
+        var half = count / 2;
+        BVHBuilderItem[]? best = null;
+        var bestSplit = half;
+        var bestCost = float.PositiveInfinity;
+        var keys = new float[count];
+        var rightAreas = new float[count];
+        for (int axis = 0; axis < 3; axis++)
+        {
+            var sorted = items.ToArray();
+            for (int i = 0; i < count; i++)
+            {
+                keys[i] = sorted[i].Min[axis] + sorted[i].Max[axis];
+            }
+            Array.Sort(keys, sorted);
+            best ??= sorted; //in case there's no valid cost
+
+            var min = new Vector3(float.MaxValue);
+            var max = new Vector3(float.MinValue);
+            for (int i = count - 1; i > 0; i--)
+            {
+                min = Vector3.Min(min, sorted[i].Min);
+                max = Vector3.Max(max, sorted[i].Max);
+                rightAreas[i] = HalfArea(max - min);
+            }
+
+            min = new Vector3(float.MaxValue);
+            max = new Vector3(float.MinValue);
+            for (int i = 1; i < count; i++) //i is the number of items on the left
+            {
+                min = Vector3.Min(min, sorted[i - 1].Min);
+                max = Vector3.Max(max, sorted[i - 1].Max);
+                if (balanced && (i != half)) continue;
+                var cost = HalfArea(max - min) * i + rightAreas[i] * (count - i);
+                if ((cost < bestCost) || ((cost == bestCost) && (Math.Abs(i - half) < Math.Abs(bestSplit - half))))
+                {
+                    best = sorted;
+                    bestSplit = i;
+                    bestCost = cost;
+                }
+            }
+        }
+        return ([.. best.AsSpan(0, bestSplit)], [.. best.AsSpan(bestSplit)]);
+    }
+    private static float HalfArea(Vector3 size) => size.X * size.Y + size.Y * size.Z + size.Z * size.X;
+
     public void UpdateMinMax()
     {
         var min = new Vector3(float.MaxValue);

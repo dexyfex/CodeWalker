@@ -336,6 +336,35 @@ public class BVHBuilderTests
     }
 
     [Fact]
+    public void Splits_keep_boxes_small()
+    {
+        // 9 items together and one far away: an even split would put the far one in a box with 4 of the others.
+        var items = Enumerable.Range(0, 9).Select(i => new Vector3(i % 3, i / 3, 0)).Append(new Vector3(100, 1, 0))
+            .Select((p, i) => new BVHBuilderItem { Min = p, Max = p + new Vector3(0.5f), Index = i }).ToList();
+        var far = items[9];
+        var bvh = BVHBuilder.Build(items, GeometryThreshold);
+        Assert.Null(Invalid(bvh, Boxes(items), GeometryThreshold, 0.002f));
+        var leaf = bvh.Nodes!.data_items.Single(n => (n.ItemCount > 0) && (far.Index >= n.ItemId) && (far.Index < n.ItemId + n.ItemCount));
+        Assert.Equal(1, leaf.ItemCount);
+    }
+
+    [Fact]
+    public void Node_count_fits_the_node_indices()
+    {
+        // Groups of 7 that are mostly best split one item at a time, which makes 32887 nodes: more than a short can index.
+        var items = Enumerable.Range(0, 32767).Select(i =>
+        {
+            var group = i / 7;
+            var size = MathF.Pow(3, i % 7) * 0.01f;
+            var min = new Vector3(group % 17, group / 17 % 17, group / 289) * 1000 + new Vector3(size);
+            return new BVHBuilderItem { Min = min, Max = min + new Vector3(size), Index = i };
+        }).ToList();
+        var bvh = BVHBuilder.Build(items, GeometryThreshold);
+        Assert.InRange(bvh.Nodes!.EntriesCount, 1u, 32767u);
+        Assert.Null(Invalid(bvh, Boxes(items), GeometryThreshold, 0.02f));
+    }
+
+    [Fact]
     public void Flat_BVHs_get_valid_nodes()
     {
         var items = RandomItems(20);
@@ -346,9 +375,9 @@ public class BVHBuilderTests
     }
 
     /// <summary>
-    /// Rebuilds the BVHs in the game's own .ybn files. Rockstar's trees are split differently, so the
+    /// Rebuilds the BVHs in the game's own .ybn files. Most aren't split exactly like Rockstar's, so the
     /// nodes aren't compared one by one. Instead both must hold the whole shape of every item, which also shows
-    /// that the check matches what the game accepts.
+    /// that the check matches what the game accepts, and ours must be about as quick to search.
     /// </summary>
     [Fact, Trait("Category", "GameData")]
     public void Original_and_rebuilt_game_BVHs_hold_every_item()
@@ -406,6 +435,7 @@ public class BVHBuilderTests
             var ratios = list.Select(s => s.CostRatio).Where(double.IsFinite).Order().ToList();
             TestContext.Current.TestOutputHelper?.WriteLine(
                 $"{kind}: {list.Count} BVHs, {list.Count(s => s.Identical)} identical to the game's, median cost {ratios[ratios.Count / 2]:F2}x the game's");
+            Assert.InRange(ratios[ratios.Count / 2], 0, 1.15); // Splitting without regard for box sizes gives over 2 for geometry.
         }
         Assert.True(errors.Count == 0, $"{errors.Count} problems:\n" + string.Join("\n", errors.Take(20)));
     }
