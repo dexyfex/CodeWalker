@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.Properties {
+namespace CodeWalker.Properties {
     
     
     // This class allows you to handle specific events on the settings class:
@@ -6,6 +6,7 @@
     //  The PropertyChanged event is raised after a setting's value is changed.
     //  The SettingsLoaded event is raised after the setting values are loaded.
     //  The SettingsSaving event is raised before the setting values are saved.
+    [System.Configuration.SettingsProvider(typeof(CodeWalkerSettingsProvider))]
     public sealed partial class Settings {
         
         public Settings() {
