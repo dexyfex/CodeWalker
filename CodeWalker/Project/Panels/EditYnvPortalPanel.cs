@@ -1,13 +1,8 @@
-﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace CodeWalker.Project.Panels
@@ -15,6 +10,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditYnvPortalPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YnvPortal YnvPortal { get; set; }
 
         private bool populatingui = false;
@@ -87,7 +84,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (YnvPortal.PositionFrom != v)
+                if (!Vector3.NearEqual(YnvPortal.PositionFrom, v))
                 {
                     YnvPortal.PositionFrom = v;
                     ProjectForm.SetYnvHasChanged(true);
@@ -112,7 +109,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (YnvPortal.PositionTo != v)
+                if (!Vector3.NearEqual(YnvPortal.PositionTo, v))
                 {
                     YnvPortal.PositionTo = v;
                     ProjectForm.SetYnvHasChanged(true);

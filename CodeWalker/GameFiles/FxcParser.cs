@@ -1,5 +1,6 @@
-﻿using SharpDX.D3DCompiler;
 using System;
+using Vortice.D3DCompiler;
+using Vortice.Direct3D11.Shader;
 
 namespace CodeWalker.GameFiles
 {
@@ -7,33 +8,33 @@ namespace CodeWalker.GameFiles
     public static class FxcParser
     {
 
-        public static bool ParseShader(FxcShader shader)
+        public static unsafe bool ParseShader(FxcShader shader)
         {
-            ShaderBytecode ByteCodeObj;
-            ShaderProfile ShaderProfile;
-
             try
             {
-                ByteCodeObj = new ShaderBytecode(shader.ByteCode);
-
-                ShaderProfile = ByteCodeObj.GetVersion();
-
-
-                switch (ShaderProfile.Version)
+                using (var reflection = Compiler.Reflect<ID3D11ShaderReflection>(shader.ByteCode))
                 {
-                    case ShaderVersion.VertexShader:
-                    case ShaderVersion.PixelShader:
-                    case ShaderVersion.GeometryShader:
-                        //VersionMajor = br.ReadByte();//4,5 //appears to be shader model version
-                        //VersionMinor = br.ReadByte(); //perhaps shader minor version
-                        break;
-                    default:
-                        shader.VersionMajor = (byte)ShaderProfile.Major;
-                        shader.VersionMinor = (byte)ShaderProfile.Minor;
-                        break;
+                    var description = reflection.Description;
+                    switch (description.Type)
+                    {
+                        case ShaderVersionType.VertexShader:
+                        case ShaderVersionType.PixelShader:
+                        case ShaderVersionType.GeometryShader:
+                            //VersionMajor = br.ReadByte();//4,5 //appears to be shader model version
+                            //VersionMinor = br.ReadByte(); //perhaps shader minor version
+                            break;
+                        default:
+                            shader.VersionMajor = (byte)description.Major;
+                            shader.VersionMinor = (byte)description.Minor;
+                            break;
+                    }
                 }
 
-                shader.Disassembly = ByteCodeObj.Disassemble();
+                fixed (byte* bytecode = shader.ByteCode)
+                {
+                    using var disassembly = Compiler.Disassemble((IntPtr)bytecode, (nuint)shader.ByteCode.Length, DisasmFlags.None, null);
+                    shader.Disassembly = disassembly.AsString();
+                }
 
             }
             catch (Exception ex)

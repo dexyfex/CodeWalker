@@ -1,7 +1,8 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.Core.GameFiles.Utils;
+using CodeWalker.GameFiles;
 using CodeWalker.Utils;
-
-using FastColoredTextBoxNS;
+using OxyPlot;
+using OxyPlot.Series;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -10,18 +11,16 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using System.Windows.Forms.DataVisualization.Charting;
 using System.Xml;
-using Range = FastColoredTextBoxNS.Range;
-using TextStyle = FastColoredTextBoxNS.TextStyle;
 
 namespace CodeWalker.Forms
 {
     public partial class RelForm : Form
     {
         private string xml;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string Xml
         {
             get { return xml; }
@@ -34,6 +33,8 @@ namespace CodeWalker.Forms
 
 
         private string fileName;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FileName
         {
             get { return fileName; }
@@ -43,6 +44,8 @@ namespace CodeWalker.Forms
                 UpdateFormTitle();
             }
         }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FilePath { get; set; }
 
         private RelFile CurrentFile { get; set; }
@@ -50,9 +53,10 @@ namespace CodeWalker.Forms
 
         private bool modified = false;
         private bool LoadingXml = false;
-        private bool DelayHighlight = false;
 
         private ExploreForm exploreForm = null;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public RpfFileEntry rpfFileEntry { get; private set; } = null;
         private MetaFormat metaFormat = MetaFormat.XML;
 
@@ -78,30 +82,12 @@ namespace CodeWalker.Forms
         {
             LoadingXml = true;
             XmlTextBox.Text = "";
-            XmlTextBox.Language = Language.XML;
-            DelayHighlight = false;
 
             if (string.IsNullOrEmpty(xml))
             {
                 LoadingXml = false;
                 return;
             }
-            //if (xml.Length > (1048576 * 5))
-            //{
-            //    XmlTextBox.Language = Language.Custom;
-            //    XmlTextBox.Text = "[XML size > 10MB - Not shown due to performance limitations - Please use an external viewer for this file.]";
-            //    return;
-            //}
-            //else 
-            if (xml.Length > (1024 * 512))
-            {
-                XmlTextBox.Language = Language.Custom;
-                DelayHighlight = true;
-            }
-            //else
-            //{
-            //    XmlTextBox.Language = Language.XML;
-            //}
 
 
             Cursor = Cursors.WaitCursor;
@@ -110,7 +96,7 @@ namespace CodeWalker.Forms
 
             XmlTextBox.Text = xml;
             //XmlTextBox.IsChanged = false;
-            XmlTextBox.ClearUndo();
+            XmlTextBox.EmptyUndoBuffer();
 
             Cursor = Cursors.Default;
             LoadingXml = false;
@@ -182,9 +168,8 @@ namespace CodeWalker.Forms
 
 
             SynthsComboBox.Items.Clear();
-            SynthTextBox.Language = Language.Custom;
             SynthTextBox.Text = "";
-            SynthTextBox.ClearUndo();
+            SynthTextBox.EmptyUndoBuffer();
             if (rel.RelType == RelDatFileType.Dat10ModularSynth)
             {
                 foreach (var relData in rel.RelDatasSorted)
@@ -363,7 +348,7 @@ namespace CodeWalker.Forms
         {
             if ((metaFormat != MetaFormat.XML) && (saveAs == false))
             {
-                var doc = new XmlDocument();
+                var doc = new XmlDocument(XmlUtils.NameTable);
                 try
                 {
                     doc.LoadXml(xml);
@@ -477,30 +462,6 @@ namespace CodeWalker.Forms
             return currentSynth;
         }
 
-
-
-        Style BlueStyle = new TextStyle(Brushes.Blue, null, FontStyle.Regular);
-        Style RedStyle = new TextStyle(Brushes.Red, null, FontStyle.Regular);
-        Style MaroonStyle = new TextStyle(Brushes.Maroon, null, FontStyle.Regular);
-        Style OrangeRedStyle = new TextStyle(Brushes.OrangeRed, null, FontStyle.Regular);
-        Style GreenStyle = new TextStyle(Brushes.Green, null, FontStyle.Regular);
-        Style ErrorStyle = new TextStyle(Brushes.Red, null, FontStyle.Underline);
-
-        private void HTMLSyntaxHighlight(Range range)
-        {
-            //clear style of changed range
-            range.ClearStyle(BlueStyle, MaroonStyle, RedStyle);
-            //tag brackets highlighting
-            range.SetStyle(BlueStyle, @"<|/>|</|>");
-            //tag name
-            range.SetStyle(MaroonStyle, @"<(?<range>[!\w]+)");
-            //end of tag
-            range.SetStyle(MaroonStyle, @"</(?<range>\w+)>");
-            //attributes
-            range.SetStyle(RedStyle, @"(?<range>\S+?)='[^']*'|(?<range>\S+)=""[^""]*""|(?<range>\S+)=\S+");
-            //attribute values
-            range.SetStyle(BlueStyle, @"\S+?=(?<range>'[^']*')|\S+=(?<range>""[^""]*"")|\S+=(?<range>\S+)");
-        }
 
 
 
@@ -618,39 +579,13 @@ namespace CodeWalker.Forms
             SaveDocument();
         }
 
-        private void XmlTextBox_TextChanged(object sender, TextChangedEventArgs e)
+        private void XmlTextBox_TextChanged(object sender, EventArgs e)
         {
             if (!LoadingXml)
             {
                 xml = XmlTextBox.Text;
                 modified = true;
             }
-        }
-
-        private void XmlTextBox_VisibleRangeChangedDelayed(object sender, EventArgs e)
-        {
-            //this approach is much faster to load, but no outlining is available
-
-            //highlight only visible area of text
-            if (DelayHighlight)
-            {
-                HTMLSyntaxHighlight(XmlTextBox.VisibleRange);
-            }
-        }
-
-        private void SynthAssemblySyntaxHighlight(Range range)
-        {
-            //clear style of changed range
-            range.ClearStyle(GreenStyle, OrangeRedStyle, BlueStyle, MaroonStyle);
-
-            // comments
-            range.SetStyle(GreenStyle, @";.*");
-            // registers/variables/buffers
-            range.SetStyle(MaroonStyle, @"(?<![a-zA-Z_0-9])[RVB][0-9]+");
-            // numbers
-            range.SetStyle(BlueStyle, @"(?<![a-zA-Z_0-9])[0-9]+(.[0-9]+)*");
-            // inputs/outputs separator
-            range.SetStyle(OrangeRedStyle, @"=>");
         }
 
         private void SynthsComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -664,8 +599,7 @@ namespace CodeWalker.Forms
             loadingSynth = true;
 
             SynthTextBox.Text = Dat10Synth.Disassemble(synth.Bytecode, synth.Constants, synth.Variables, false).Disassembly;
-            SynthTextBox.ClearUndo();
-            SynthAssemblySyntaxHighlight(SynthTextBox.Range);
+            SynthTextBox.EmptyUndoBuffer();
 
             SynthVariablesTextBox.Clear();
             SynthVariablesTextBox.Text = string.Join(Environment.NewLine, synth.Variables.Select(v => $"{RelXml.HashString(v.Name)} {FloatUtil.ToString(v.Value)}"));
@@ -678,18 +612,13 @@ namespace CodeWalker.Forms
             loadingSynth = false;
         }
 
-        private void SynthTextBox_TextChangedDelayed(object sender, TextChangedEventArgs e)
+        private void SynthTextBox_TextChanged(object sender, EventArgs e)
         {
             string errors = "";
-            SynthTextBox.Range.ClearStyle(ErrorStyle);
-            SynthAssemblySyntaxHighlight(SynthTextBox.Range);
             var variables = ParseSynthVariables();
             Dat10Synth.Assemble(SynthTextBox.Text, variables, (errorMsg, lineNumber) =>
             {
                 errors += $"Line {lineNumber}: {errorMsg}" + Environment.NewLine;
-                var line = SynthTextBox.GetLine(lineNumber - 1);
-                line.ClearStyle(GreenStyle, OrangeRedStyle, BlueStyle, MaroonStyle, RedStyle);
-                line.SetStyle(ErrorStyle);
             });
             StatusLabel.Text = errors;
         }
@@ -750,12 +679,16 @@ namespace CodeWalker.Forms
                                 int i = synthesizer.Synth.OutputsIndices[0];
                                 try
                                 {
-                                    var series = SynthBufferChart.Series.FindByName($"B{i}");
+                                    var series = plotView1.Model.Series.FirstOrDefault(p => p.Title == $"B{i}") as LineSeries;
                                     if (series != null)
                                     {
                                         series.Points.Clear();
-                                        foreach (var v in buffersCopy[i])
-                                            series.Points.AddY(Math.Max(Math.Min(v, 2.0f), -2.0f));//make sure crazy accidental values don't crash it later
+                                        var thisBuffer = buffersCopy[i];
+                                        for (int j = 0; j < thisBuffer.Length; j++)
+                                        {
+                                            series.Points.Add(new DataPoint(j, Math.Max(Math.Min(thisBuffer[j], 2.0f), -2.0f)));
+                                        }
+                                        plotView1.InvalidatePlot(true);
                                     }
                                 }
                                 catch { }
@@ -763,12 +696,13 @@ namespace CodeWalker.Forms
                         };
                     }
 
-                    SynthBufferChart.Series.Clear();
+                    plotView1.Model.Series.Clear();
+                    //plotView1.Model.GetLegend("Main");
                     for (int i = 0; i < newSynth.BuffersCount; i++)
                     {
-                        var series = SynthBufferChart.Series.Add($"B{i}");
-                        series.IsXValueIndexed = true;
-                        series.ChartType = SeriesChartType.FastLine;
+                        
+                        plotView1.Model.Series.Add(new LineSeries { Title = $"B{i}", RenderInLegend = true, LegendKey = $"Main" });
+                        //plotView1.Model.Legends.Add(new OxyPlot.Legends.Legend { LegendPosition = OxyPlot.Legends.LegendPosition.RightMiddle, LegendPlacement = OxyPlot.Legends.LegendPlacement.Outside, LegendOrientation = OxyPlot.Legends.LegendOrientation.Vertical, Key = $"B{i}" });
                     }
 
                     SynthPlayButton.Enabled = false;

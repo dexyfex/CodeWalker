@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using System;
 using System.Collections.Generic;
@@ -43,7 +43,7 @@ namespace CodeWalker.Tools
                 {
                     GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
                     RpfMan = new RpfManager();
-                    RpfMan.Init(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, UpdateStatus, UpdateStatus, false, false);
+                    RpfMan.Init(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, UpdateStatus, false, false);
                     RPFScanComplete();
                 });
             }

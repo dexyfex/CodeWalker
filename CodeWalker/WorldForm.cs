@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
@@ -6,16 +6,18 @@ using System.Windows.Forms;
 using System.Threading;
 using System.Diagnostics;
 using System.Linq;
-using SharpDX;
-using SharpDX.XInput;
-using Device = SharpDX.Direct3D11.Device;
-using DeviceContext = SharpDX.Direct3D11.DeviceContext;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.XInput;
+using Vortice.Direct3D11;
 using CodeWalker.World;
 using CodeWalker.Project;
 using CodeWalker.Rendering;
 using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.Tools;
+using CodeWalker.Utils;
+using System.ComponentModel;
 
 namespace CodeWalker
 {
@@ -23,8 +25,10 @@ namespace CodeWalker
     {
         public Form Form { get { return this; } } //for DXForm/DXManager use
 
-        public Renderer Renderer = null;
-        public object RenderSyncRoot { get { return Renderer.RenderSyncRoot; } }
+        public Renderer renderer = null;
+
+        public Renderer Renderer => renderer;
+        public Lock RenderSyncRoot => renderer.RenderSyncRoot;
 
         volatile bool formopen = false;
         volatile bool running = false;
@@ -63,8 +67,8 @@ namespace CodeWalker
         Vector3 prevworldpos = FloatUtil.ParseVector3String(Settings.Default.StartPosition);
 
 
-        public GameFileCache GameFileCache { get { return gameFileCache; } }
-        GameFileCache gameFileCache = GameFileCacheFactory.Create();
+        readonly GameFileCache gameFileCache;
+        public GameFileCache GameFileCache => gameFileCache;
 
 
         WorldControlMode ControlMode = WorldControlMode.Free;
@@ -84,26 +88,26 @@ namespace CodeWalker
         bool ControlBrushEnabled;
         //float ControlBrushRadius;
 
-        Entity camEntity = new Entity();
-        PedEntity pedEntity = new PedEntity();
+        readonly Entity camEntity = new Entity();
+        readonly PedEntity pedEntity = new PedEntity();
 
 
         bool iseditmode = false;
 
 
-        List<MapIcon> Icons;
-        MapIcon MarkerIcon = null;
-        MapIcon LocatorIcon = null;
-        MapMarker LocatorMarker = null;
-        MapMarker GrabbedMarker = null;
-        MapMarker SelectedMarker = null;
-        MapMarker MousedMarker = null;
+        private List<MapIcon> Icons = new List<MapIcon>();
+        MapIcon MarkerIcon = null!;
+        MapIcon LocatorIcon = null!;
+        MapMarker LocatorMarker = null!;
+        MapMarker? GrabbedMarker;
+        MapMarker? SelectedMarker;
+        MapMarker? MousedMarker;
         List<MapMarker> Markers = new List<MapMarker>();
         List<MapMarker> SortedMarkers = new List<MapMarker>();
         List<MapMarker> MarkerBatch = new List<MapMarker>();
         bool RenderLocator = false;
-        object markersyncroot = new object();
-        object markersortedsyncroot = new object();
+        readonly Lock markersyncroot = new ();
+        readonly Lock markersortedsyncroot = new ();
 
 
 
@@ -156,9 +160,9 @@ namespace CodeWalker
         bool MouseSelectEnabled = false;
         bool ShowSelectionBounds = true;
         bool SelectByGeometry = false; //select by geometry needs more work 
-        MapSelection CurMouseHit = new MapSelection();
-        MapSelection LastMouseHit = new MapSelection();
-        MapSelection PrevMouseHit = new MapSelection();
+        MapSelection CurMouseHit;
+        MapSelection LastMouseHit;
+        MapSelection PrevMouseHit;
 
         bool MouseRayCollisionEnabled = true;
         bool MouseRayCollisionVisible = false;
@@ -168,16 +172,16 @@ namespace CodeWalker
         MapSelectionMode SelectionMode = MapSelectionMode.Entity;
         MapSelection SelectedItem;
         MapSelection CopiedItem;
-        WorldInfoForm InfoForm = null;
-        public MapSelection CurrentMapSelection { get { return SelectedItem; } }
+        WorldInfoForm? InfoForm;
+        public MapSelection CurrentMapSelection => SelectedItem;
 
 
         TransformWidget Widget = new TransformWidget();
-        TransformWidget GrabbedWidget = null;
+        TransformWidget? GrabbedWidget;
         bool ShowWidget = true;
 
 
-        ProjectForm ProjectForm = null;
+        ProjectForm? ProjectForm;
 
         Stack<UndoStep> UndoSteps = new Stack<UndoStep>();
         Stack<UndoStep> RedoSteps = new Stack<UndoStep>();
@@ -190,6 +194,7 @@ namespace CodeWalker
         float SnapGridSize = 1.0f;
 
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool EditEntityPivot { get; set; } = false;
 
         SettingsForm SettingsForm = null;
@@ -210,31 +215,40 @@ namespace CodeWalker
         int toolsPanelResizeStartRight = 0;
 
         bool initedOk = false;
+        bool firstFrameTraced = false;
+        bool firstLoadedFrameTraced = false;
 
 
         public WorldForm()
         {
-            InitializeComponent();
+            using var ctorPhase = StartupTrace.Phase("WorldForm ctor");
 
-            Renderer = new Renderer(this, gameFileCache);
-            camera = Renderer.camera;
-            timecycle = Renderer.timecycle;
-            weather = Renderer.weather;
-            clouds = Renderer.clouds;
+            using (StartupTrace.Phase("WorldForm.InitializeComponent")) InitializeComponent();
+
+            using (StartupTrace.Phase("GameFileCacheFactory.Create")) gameFileCache = GameFileCacheFactory.Create(UpdateStatus);
+            LogConsole.AppendErrorsTo(ConsoleTextBox);
+            using (StartupTrace.Phase("new Renderer")) renderer = new Renderer(this, gameFileCache);
+            camera = renderer.camera;
+            timecycle = renderer.timecycle;
+            weather = renderer.weather;
+            clouds = renderer.clouds;
 
             CurMouseHit.WorldForm = this;
             LastMouseHit.WorldForm = this;
             PrevMouseHit.WorldForm = this;
 
-            initedOk = Renderer.Init();
+            using (StartupTrace.Phase("Renderer.Init")) initedOk = renderer.Init();
 
             GTAFolder.UpdateEnhancedFormTitle(this);
+
+            StartUpdateStatusThread();
         }
 
 
         private void Init()
         {
             //called from WorldForm_Load
+            using var initPhase = StartupTrace.Phase("WorldForm.Init (Load event)");
 
             if (!initedOk)
             {
@@ -245,7 +259,9 @@ namespace CodeWalker
 
             MouseWheel += WorldForm_MouseWheel;
 
-            if (!GTAFolder.UpdateGTAFolder(true))
+            bool gtaFolderOk;
+            using (StartupTrace.Phase("GTAFolder.UpdateGTAFolder")) gtaFolderOk = GTAFolder.UpdateGTAFolder(true);
+            if (!gtaFolderOk)
             {
                 Close();
                 return;
@@ -268,11 +284,11 @@ namespace CodeWalker
 
             toolspanellastwidth = ToolsPanel.Width * 2; //default expanded size
 
-
-            Icons = new List<MapIcon>();
+            var iconsPhase = StartupTrace.Phase("Load map icons");
             AddIcon("Google Marker", "icon_google_marker_64x64.png", 64, 64, 11.0f, 40.0f, 1.0f);
             AddIcon("Glokon Marker", "icon_glokon_normal_32x32.png", 32, 32, 11.0f, 32.0f, 1.0f);
             AddIcon("Glokon Debug", "icon_glokon_debug_32x32.png", 32, 32, 11.5f, 32.0f, 1.0f);
+            iconsPhase.Dispose();
             MarkerIcon = Icons[1];
             LocatorIcon = Icons[2];
             foreach (MapIcon icon in Icons)
@@ -306,10 +322,10 @@ namespace CodeWalker
             UpdateToolbarShortcutsText();
 
 
-            Input.Init();
+            using (StartupTrace.Phase("Input.Init")) Input.Init();
 
 
-            Renderer.Start();
+            using (StartupTrace.Phase("Renderer.Start")) renderer.Start();
         }
 
 
@@ -333,14 +349,16 @@ namespace CodeWalker
 
 
 
-        public void InitScene(Device device)
+        public void InitScene(ID3D11Device device)
         {
+            Trace.TraceInformation("Initializing Scene!");
+            using var initScenePhase = StartupTrace.Phase("WorldForm.InitScene (render thread)");
             int width = ClientSize.Width;
             int height = ClientSize.Height;
 
             try
             {
-                Renderer.DeviceCreated(device, width, height);
+                using (StartupTrace.Phase("Renderer.DeviceCreated")) renderer.DeviceCreated(device, width, height);
             }
             catch (Exception ex)
             {
@@ -350,9 +368,10 @@ namespace CodeWalker
 
             if (Icons != null)
             {
+                using var iconTexPhase = StartupTrace.Phase("Load map icon textures");
                 foreach (MapIcon icon in Icons)
                 {
-                    icon.LoadTexture(device, LogError);
+                    icon.LoadTexture(device, text => Trace.TraceError(text));
                 }
             }
 
@@ -363,11 +382,11 @@ namespace CodeWalker
             space.AddPersistentEntity(pedEntity);
 
 
-            LoadSettings();
+            using (StartupTrace.Phase("WorldForm.LoadSettings")) LoadSettings();
 
 
             formopen = true;
-            new Thread(new ThreadStart(ContentThread)).Start();
+            new Thread(ContentThread) { Name = "CodeWalker content" }.Start();
 
             frametimer.Start();
         }
@@ -375,7 +394,7 @@ namespace CodeWalker
         {
             formopen = false;
 
-            Renderer.DeviceDestroyed();
+            renderer.DeviceDestroyed();
 
             if (Icons != null)
             {
@@ -394,86 +413,124 @@ namespace CodeWalker
         }
         public void BuffersResized(int w, int h)
         {
-            Renderer.BuffersResized(w, h);
+            renderer.BuffersResized(w, h);
         }
-        public void RenderScene(DeviceContext context)
+        public void RenderScene(ID3D11DeviceContext context)
         {
             float elapsed = (float)frametimer.Elapsed.TotalSeconds;
             frametimer.Restart();
 
             if (pauserendering) return;
 
+            if (!firstFrameTraced)
+            {
+                firstFrameTraced = true;
+                StartupTrace.Mark("first frame");
+            }
+            if (initialised && !firstLoadedFrameTraced)
+            {
+                firstLoadedFrameTraced = true;
+                StartupTrace.Mark("first frame after world loaded");
+            }
+
+            var profiler = renderer.Profiler;
+
             GameFileCache.BeginFrame();
+            profiler.Mark("file cache");
 
-            if (!Monitor.TryEnter(Renderer.RenderSyncRoot, 50))
-            { return; } //couldn't get a lock, try again next time
-
-            UpdateControlInputs(elapsed);
-
-            space.Update(elapsed);
-
-            if (CutsceneForm != null)
+            if (!renderer.RenderSyncRoot.TryEnter(50))
             {
-                CutsceneForm.UpdateAnimation(elapsed);
-            }
+                profiler.Mark("render lock timed out");
+                return;
+            } //couldn't get a lock, try again next time
+            profiler.Mark("render lock");
 
-            Renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
-
-
-
-            UpdateWidgets();
-
-            BeginMouseHitTest();
-
-
-
-
-            Renderer.BeginRender(context);
-
-            Renderer.RenderSkyAndClouds();
-
-            Renderer.SelectedDrawable = SelectedItem.Drawable;
-
-            if (renderworld)
+            try
             {
-                RenderWorld();
+                UpdateControlInputs(elapsed);
+                profiler.Mark("input");
+
+                space.Update(elapsed);
+                profiler.Mark("space update");
+
+                if (CutsceneForm != null)
+                {
+                    CutsceneForm.UpdateAnimation(elapsed);
+                    profiler.Mark("cutscene");
+                }
+
+                renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
+                profiler.Mark("renderer update");
+
+
+
+                UpdateWidgets();
+
+                BeginMouseHitTest();
+                profiler.Mark("widgets");
+
+
+
+
+                renderer.BeginRender(context);
+                profiler.Mark("begin render");
+
+                renderer.RenderSkyAndClouds();
+                profiler.Mark("sky");
+
+                renderer.SelectedDrawable = SelectedItem.Drawable;
+
+                if (renderworld)
+                {
+                    RenderWorld();
+                }
+                else if (rendermaps)
+                {
+                    RenderYmaps();
+                }
+                else
+                {
+                    RenderSingleItem();
+                }
+                profiler.Mark("gather");
+
+                UpdateMouseHits();
+
+                RenderSelection();
+
+                RenderMoused();
+                profiler.Mark("selection");
+
+                renderer.RenderQueued();
+                profiler.Mark("draw");
+
+                renderer.RenderBounds(SelectionMode);
+
+                renderer.RenderSelectionGeometry(SelectionMode);
+                profiler.Mark("draw bounds");
+
+                renderer.RenderFinalPass();
+                profiler.Mark("final pass");
+
+                RenderMarkers();
+
+                RenderWidgets();
+                profiler.Mark("markers");
+
+                renderer.EndRender();
+                profiler.Mark("cache sync");
             }
-            else if (rendermaps)
+            finally
             {
-                RenderYmaps();
+                renderer.RenderSyncRoot.Exit();
             }
-            else
-            {
-                RenderSingleItem();
-            }
-
-            UpdateMouseHits();
-
-            RenderSelection();
-
-            RenderMoused();
-
-            Renderer.RenderQueued();
-
-            Renderer.RenderBounds(SelectionMode);
-
-            Renderer.RenderSelectionGeometry(SelectionMode);
-
-            Renderer.RenderFinalPass();
-
-            RenderMarkers();
-
-            RenderWidgets();
-
-            Renderer.EndRender();
-
-            Monitor.Exit(Renderer.RenderSyncRoot);
 
             UpdateMarkerSelectionPanelInvoke();
+            profiler.Mark("ui");
         }
         public bool ConfirmQuit()
         {
-            if ((ProjectForm != null) && (ProjectForm.CurrentProjectFile != null))
+            if (ProjectForm?.CurrentProjectFile is not null)
             {
                 if (MessageBox.Show("Are you sure you want to quit CodeWalker?", "Confirm quit", MessageBoxButtons.YesNo) != DialogResult.Yes)
                 {
@@ -507,7 +564,7 @@ namespace CodeWalker
 
             if (Input.xbenable)
             {
-                if (Input.ControllerButtonJustPressed(GamepadButtonFlags.Start))
+                if (Input.ControllerButtonJustPressed(GamepadButtons.Start))
                 {
                     SetControlMode(ControlMode == WorldControlMode.Free ? WorldControlMode.Ped : WorldControlMode.Free);
                 }
@@ -533,7 +590,7 @@ namespace CodeWalker
                     if (MapViewEnabled) movevec.Y += Input.xbly;
                     else movevec.Z -= Input.xbly;
                     moveSpeed *= (1.0f + (Math.Min(Math.Max(Input.xblt, 0.0f), 1.0f) * 15.0f)); //boost with left trigger
-                    if (Input.ControllerButtonPressed(GamepadButtonFlags.A | GamepadButtonFlags.RightShoulder | GamepadButtonFlags.LeftShoulder))
+                    if (Input.ControllerButtonPressed(GamepadButtons.A | GamepadButtons.RightShoulder | GamepadButtons.LeftShoulder))
                     {
                         moveSpeed *= 5.0f;
                     }
@@ -574,8 +631,8 @@ namespace CodeWalker
                     float zoom = 0.0f;
                     float zoomspd = s.XInputZoomSpeed;
                     float zoomamt = zoomspd * elapsed;
-                    if (Input.ControllerButtonPressed(GamepadButtonFlags.DPadUp)) zoom += zoomamt;
-                    if (Input.ControllerButtonPressed(GamepadButtonFlags.DPadDown)) zoom -= zoomamt;
+                    if (Input.ControllerButtonPressed(GamepadButtons.DPadUp)) zoom += zoomamt;
+                    if (Input.ControllerButtonPressed(GamepadButtons.DPadDown)) zoom -= zoomamt;
                     if (MapViewEnabled) zoom -= zoomamt * Input.xbry;
 
                     camera.ControllerZoom(zoom);
@@ -637,16 +694,16 @@ namespace CodeWalker
                 movecontrol.Y = Math.Max(movecontrol.Y, -1.0f);
 
                 Vector3 fwd = camera.ViewDirection;
-                Vector3 fwdxy = Vector3.Normalize(new Vector3(fwd.X, fwd.Y, 0));
-                Vector3 lftxy = Vector3.Normalize(Vector3.Cross(fwd, Vector3.UnitZ));
+                Vector3 fwdxy = Vector3.SafeNormalize(new Vector3(fwd.X, fwd.Y, 0));
+                Vector3 lftxy = Vector3.SafeNormalize(Vector3.Cross(fwd, Vector3.UnitZ));
                 Vector3 move = lftxy * movecontrol.X + fwdxy * movecontrol.Y;
                 Vector2 movexy = new Vector2(move.X, move.Y);
 
                 movexy *= (1.0f + (Math.Min(Math.Max(Input.xblt, 0.0f), 1.0f) * 15.0f)); //boost with left trigger
 
                 pedEntity.ControlMovement = movexy;
-                pedEntity.ControlJump = Input.kbjump || Input.ControllerButtonPressed(GamepadButtonFlags.X);
-                pedEntity.ControlBoost = Input.ShiftPressed || Input.ControllerButtonPressed(GamepadButtonFlags.A | GamepadButtonFlags.RightShoulder | GamepadButtonFlags.LeftShoulder);
+                pedEntity.ControlJump = Input.kbjump || Input.ControllerButtonPressed(GamepadButtons.X);
+                pedEntity.ControlBoost = Input.ShiftPressed || Input.ControllerButtonPressed(GamepadButtons.A | GamepadButtons.RightShoulder | GamepadButtons.LeftShoulder);
 
 
                 //Vector3 pedfwd = pedEntity.Orientation.Multiply(Vector3.UnitZ);
@@ -680,7 +737,7 @@ namespace CodeWalker
             renderworldVisibleYmapDict.Clear();
 
 
-            int hour = worldymaptimefilter ? (int)Renderer.timeofday : -1;
+            int hour = worldymaptimefilter ? (int)renderer.timeofday : -1;
             MetaHash weathertype = worldymapweatherfilter ? ((weather.CurrentWeatherType != null) ? weather.CurrentWeatherType.NameHash : new MetaHash(0)) : new MetaHash(0);
 
             IEnumerable<Entity> spaceEnts = null;
@@ -690,6 +747,7 @@ namespace CodeWalker
                 space.GetVisibleYmaps(camera, hour, weathertype, renderworldVisibleYmapDict);
 
                 spaceEnts = space.TemporaryEntities;
+                renderer.Profiler.Mark("visible ymaps");
             }
 
             if (ProjectForm != null)
@@ -702,10 +760,11 @@ namespace CodeWalker
                 CutsceneForm.GetVisibleYmaps(camera, renderworldVisibleYmapDict);
             }
 
-            Renderer.RenderWorld(renderworldVisibleYmapDict, spaceEnts);
+            renderer.RenderWorld(renderworldVisibleYmapDict, spaceEnts);
+            renderer.Profiler.Mark("world entities");
 
 
-            foreach (var ymap in Renderer.VisibleYmaps)
+            foreach (var ymap in renderer.VisibleYmaps)
             {
                 UpdateMouseHits(ymap);
             }
@@ -781,7 +840,7 @@ namespace CodeWalker
             }
 
             collisioninteriors.Clear();
-            foreach (var mlo in Renderer.VisibleMlos)
+            foreach (var mlo in renderer.VisibleMlos)
             {
                 if (mlo.Archetype == null) return;
                 var hash = mlo.Archetype.Hash;
@@ -802,7 +861,7 @@ namespace CodeWalker
             {
                 if ((ybn != null) && (ybn.Loaded))
                 {
-                    Renderer.RenderCollisionMesh(ybn.Bounds, null);
+                    renderer.RenderCollisionMesh(ybn.Bounds, null);
                 }
             }
 
@@ -810,7 +869,7 @@ namespace CodeWalker
             {
                 if ((kvp.Value != null) && (kvp.Value.Loaded))
                 {
-                    Renderer.RenderCollisionMesh(kvp.Value.Bounds, kvp.Key);
+                    renderer.RenderCollisionMesh(kvp.Value.Bounds, kvp.Key);
                 }
             }
 
@@ -819,7 +878,7 @@ namespace CodeWalker
         private void RenderWorldWaterQuads()
         {
             var quads = RenderWorldBaseWaterQuads(water.WaterQuads, MapSelectionMode.WaterQuad);
-            Renderer.RenderWaterQuads(quads);
+            renderer.RenderWaterQuads(quads);
         }
 
         private void RenderWorldWaterCalmingQuads() => RenderWorldBaseWaterQuads(water.CalmingQuads, MapSelectionMode.CalmingQuad);
@@ -848,7 +907,7 @@ namespace CodeWalker
                 ProjectForm.GetVisibleYnds(camera, renderpathynds);
             }
 
-            Renderer.RenderPaths(renderpathynds);
+            renderer.RenderPaths(renderpathynds);
 
             UpdateMouseHits(renderpathynds);
         }
@@ -865,7 +924,7 @@ namespace CodeWalker
                 ProjectForm.GetVisibleTrainTracks(camera, rendertraintracklist);
             }
 
-            Renderer.RenderTrainTracks(rendertraintracklist);
+            renderer.RenderTrainTracks(rendertraintracklist);
 
             UpdateMouseHits(rendertraintracklist);
         }
@@ -881,7 +940,7 @@ namespace CodeWalker
                 ProjectForm.GetVisibleYnvs(camera, rendernavmeshynvs);
             }
 
-            Renderer.RenderNavMeshes(rendernavmeshynvs);
+            renderer.RenderNavMeshes(rendernavmeshynvs);
 
             UpdateMouseHits(rendernavmeshynvs);
 
@@ -900,7 +959,7 @@ namespace CodeWalker
                 ProjectForm.GetVisibleScenarios(camera, renderscenariolist);
             }
 
-            Renderer.RenderScenarios(renderscenariolist);
+            renderer.RenderScenarios(renderscenariolist);
 
             UpdateMouseHits(renderscenariolist);
         }
@@ -917,7 +976,7 @@ namespace CodeWalker
                 //ProjectForm.GetVisiblePopZones(camera, renderpopzonelist);
             }
 
-            Renderer.RenderPopZones(popzones);
+            renderer.RenderPopZones(popzones);
         }
 
         private void RenderWorldHeightmaps()
@@ -932,7 +991,7 @@ namespace CodeWalker
                 //ProjectForm.GetVisibleHeightmaps(camera, renderheightmaplist);
             }
 
-            Renderer.RenderBasePath(heightmaps);
+            renderer.RenderBasePath(heightmaps);
         }
 
         private void RenderWorldWatermaps()
@@ -947,7 +1006,7 @@ namespace CodeWalker
                 //ProjectForm.GetVisibleWatermaps(camera, renderwatermaplist);
             }
 
-            Renderer.RenderBasePath(watermaps);
+            renderer.RenderBasePath(watermaps);
         }
 
         private void RenderWorldAudioZones()
@@ -992,7 +1051,7 @@ namespace CodeWalker
                         mb.BBMax = placement.InnerMax;
                         mb.Orientation = placement.InnerOri;
                         mb.Scale = Vector3.One;
-                        Renderer.HilightBoxes.Add(mb);
+                        renderer.HilightBoxes.Add(mb);
 
                         if (renderaudioouterbounds)
                         {
@@ -1001,7 +1060,7 @@ namespace CodeWalker
                             mb.BBMax = placement.OuterMax;
                             mb.Orientation = placement.OuterOri;
                             mb.Scale = Vector3.One;
-                            Renderer.BoundingBoxes.Add(mb);
+                            renderer.BoundingBoxes.Add(mb);
                         }
 
                         Vector3 hbcamrel = (placement.Position - camera.Position);
@@ -1010,7 +1069,7 @@ namespace CodeWalker
                         mraytrn.Direction = placement.OrientationInv.Multiply(mray.Direction);
                         bbox.Minimum = placement.HitboxMin;
                         bbox.Maximum = placement.HitboxMax;
-                        if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                        if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                         {
                             CurMouseHit.Audio = placement;
                             CurMouseHit.HitDist = hitdist;
@@ -1021,22 +1080,22 @@ namespace CodeWalker
                         break;
                     case Dat151ZoneShape.Sphere:
 
-                        if ((placement.InnerPos != Vector3.Zero) && (placement.OuterPos != Vector3.Zero))
+                        if ((!Vector3.NearEqual(placement.InnerPos, Vector3.Zero)) && (!Vector3.NearEqual(placement.OuterPos, Vector3.Zero)))
                         {
                             ms.CamRelPos = placement.InnerPos - camera.Position;
                             ms.Radius = placement.InnerRadius;
-                            Renderer.HilightSpheres.Add(ms);
+                            renderer.HilightSpheres.Add(ms);
 
                             if (renderaudioouterbounds)
                             {
                                 ms.CamRelPos = placement.OuterPos - camera.Position;
                                 ms.Radius = placement.OuterRadius;
-                                Renderer.BoundingSpheres.Add(ms);
+                                renderer.BoundingSpheres.Add(ms);
                             }
 
                             bsph.Center = placement.Position;
                             bsph.Radius = placement.HitSphereRad;
-                            if (mray.Intersects(ref bsph, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                            if (mray.Intersects(bsph, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                             {
                                 CurMouseHit.Audio = placement;
                                 CurMouseHit.HitDist = hitdist;
@@ -1063,10 +1122,10 @@ namespace CodeWalker
                 {
                     case Dat151ZoneShape.Box:
                     case Dat151ZoneShape.Line:
-                        Renderer.HilightBoxes.Add(lastHitOuterBox);
+                        renderer.HilightBoxes.Add(lastHitOuterBox);
                         break;
                     case Dat151ZoneShape.Sphere:
-                        Renderer.HilightSpheres.Add(lastHitOuterSphere);
+                        renderer.HilightSpheres.Add(lastHitOuterSphere);
                         break;
                 }
             }
@@ -1085,15 +1144,15 @@ namespace CodeWalker
             {
                 hash = JenkHash.GenHash(modelname);
             }
-            Archetype arche = gameFileCache.GetArchetype(hash);
+            BaseArchetype arche = gameFileCache.GetArchetype(hash);
 
-            Archetype selarch = null;
+            BaseArchetype selarch = null;
             DrawableBase seldrwbl = null;
             YmapEntityDef selent = null;
 
             if (arche != null)
             {
-                Renderer.RenderArchetype(arche, null);
+                renderer.RenderArchetype(arche, null);
 
                 selarch = arche;
             }
@@ -1102,7 +1161,7 @@ namespace CodeWalker
                 YmapFile ymap = gameFileCache.GetYmap(hash);
                 if (ymap != null)
                 {
-                    Renderer.RenderYmap(ymap);
+                    renderer.RenderYmap(ymap);
                 }
                 else
                 {
@@ -1112,7 +1171,7 @@ namespace CodeWalker
                     {
                         if (ydr.Loaded)
                         {
-                            Renderer.RenderDrawable(ydr.Drawable, null, null, hash);
+                            renderer.RenderDrawable(ydr.Drawable, null, null, hash);
 
                             seldrwbl = ydr.Drawable;
                         }
@@ -1128,7 +1187,7 @@ namespace CodeWalker
                                 {
                                     var f = yft.Fragment;
 
-                                    Renderer.RenderFragment(null, null, f, hash);
+                                    renderer.RenderFragment(null, null, f, hash);
 
                                     seldrwbl = f.Drawable;
                                 }
@@ -1170,7 +1229,7 @@ namespace CodeWalker
             {
                 uint hash = JenkHash.GenHash(lod);
                 YmapFile ymap = gameFileCache.GetYmap(hash);
-                Renderer.RenderYmap(ymap);
+                renderer.RenderYmap(ymap);
 
                 UpdateMouseHits(ymap);
             }
@@ -1241,7 +1300,7 @@ namespace CodeWalker
             if (CurMouseHit.OccludeModelTri != null)
             {
                 var otri = CurMouseHit.OccludeModelTri;
-                Renderer.RenderSelectionTriangleOutline(otri.Corner1, otri.Corner2, otri.Corner3, 0xFFFFFFFF);
+                renderer.RenderSelectionTriangleOutline(otri.Corner1, otri.Corner2, otri.Corner3, 0xFFFFFFFF);
                 return;
             }
             if (CurMouseHit.MloEntityDef != null)
@@ -1270,7 +1329,7 @@ namespace CodeWalker
             }
             if (CurMouseHit.NavPoly != null)
             {
-                Renderer.RenderSelectionNavPolyOutline(CurMouseHit.NavPoly, 0xFFFFFFFF);
+                renderer.RenderSelectionNavPolyOutline(CurMouseHit.NavPoly, 0xFFFFFFFF);
                 return;
             }
             if (CurMouseHit.Audio != null)
@@ -1286,11 +1345,11 @@ namespace CodeWalker
                 var vpos = CurMouseHit.CollisionVertex.Position;
                 var crpos = camrel + ori.Multiply(vpos);
                 var vertexSize = 0.1f;
-                Renderer.RenderSelectionCircle(vpos, vertexSize, 0xFFFFFFFF);
+                renderer.RenderSelectionCircle(vpos, vertexSize, 0xFFFFFFFF);
             }
             if (CurMouseHit.CollisionPoly != null)
             {
-                Renderer.RenderSelectionCollisionPolyOutline(CurMouseHit.CollisionPoly, 0xFFFFFFFF, CurMouseHit.EntityDef);
+                renderer.RenderSelectionCollisionPolyOutline(CurMouseHit.CollisionPoly, 0xFFFFFFFF, CurMouseHit.EntityDef);
             }
             if (CurMouseHit.CollisionBounds != null)
             {
@@ -1298,7 +1357,7 @@ namespace CodeWalker
             }
 
 
-            Renderer.RenderMouseHit(mode, ref camrel, ref bbmin, ref bbmax, ref scale, ref ori, bsphrad);
+            renderer.RenderMouseHit(mode, ref camrel, ref bbmin, ref bbmax, ref scale, ref ori, bsphrad);
         }
 
         private void RenderSelection()
@@ -1329,12 +1388,12 @@ namespace CodeWalker
             if (ControlBrushEnabled && MouseRayCollision.Hit)
             {
                 var arup = MouseRayCollision.Normal.GetPerpVec();
-                Renderer.RenderBrushRadiusOutline(MouseRayCollision.Position, MouseRayCollision.Normal, arup, ProjectForm.GetInstanceBrushRadius(), cgrn);
+                renderer.RenderBrushRadiusOutline(MouseRayCollision.Position, MouseRayCollision.Normal, arup, ProjectForm.GetInstanceBrushRadius(), cgrn);
             }
             if (MouseRayCollisionVisible && MouseRayCollision.Hit)
             {
                 var arup = MouseRayCollision.Normal.GetPerpVec();
-                Renderer.RenderSelectionArrowOutline(MouseRayCollision.Position, MouseRayCollision.Normal, arup, Quaternion.Identity, 1.0f, 0.05f, cgrn);
+                renderer.RenderSelectionArrowOutline(MouseRayCollision.Position, MouseRayCollision.Normal, arup, Quaternion.Identity, 1.0f, 0.05f, cgrn);
             }
 
             if (!ShowSelectionBounds)
@@ -1369,7 +1428,7 @@ namespace CodeWalker
 
                 if (EditEntityPivot)
                 {
-                    Renderer.RenderSelectionEntityPivot(ent);
+                    renderer.RenderSelectionEntityPivot(ent);
                 }
             }
             if (selectionItem.CarGenerator != null)
@@ -1381,14 +1440,14 @@ namespace CodeWalker
                 bbmax = cg.BBMax;
                 float arrowlen = cg._CCarGen.perpendicularLength;
                 float arrowrad = arrowlen * 0.066f;
-                Renderer.RenderSelectionArrowOutline(cg.Position, Vector3.UnitX, Vector3.UnitY, ori, arrowlen, arrowrad, cgrn);
+                renderer.RenderSelectionArrowOutline(cg.Position, Vector3.UnitX, Vector3.UnitY, ori, arrowlen, arrowrad, cgrn);
 
-                if (!Renderer.rendercars)//only render selected car if not already rendering cars..
+                if (!renderer.rendercars)//only render selected car if not already rendering cars..
                 {
                     Quaternion cgtrn = Quaternion.RotationAxis(Vector3.UnitZ, (float)Math.PI * -0.5f); //car fragments currently need to be rotated 90 deg right...
                     Quaternion cgori = Quaternion.Multiply(ori, cgtrn);
 
-                    Renderer.RenderCar(cg.Position, cgori, cg._CCarGen.carModel, cg._CCarGen.popGroup);
+                    renderer.RenderCar(cg.Position, cgori, cg._CCarGen.carModel, cg._CCarGen.popGroup);
                 }
             }
             if (selectionItem.WaveQuad != null)
@@ -1398,11 +1457,11 @@ namespace CodeWalker
                 Quaternion waveOri = quad.WaveOrientation;
                 float arrowlen = quad.Amplitude * 50;
                 float arrowrad = arrowlen * 0.066f;
-                Renderer.RenderSelectionArrowOutline(quadArrowPos, Vector3.UnitX, Vector3.UnitY, waveOri, arrowlen, arrowrad, cgrn);
+                renderer.RenderSelectionArrowOutline(quadArrowPos, Vector3.UnitX, Vector3.UnitY, waveOri, arrowlen, arrowrad, cgrn);
             }
             if (selectionItem.LodLight != null)
             {
-                Renderer.RenderSelectionLodLight(selectionItem.LodLight);
+                renderer.RenderSelectionLodLight(selectionItem.LodLight);
 
                 if (selectionItem.LodLight.LodLights != null)
                 {
@@ -1429,7 +1488,7 @@ namespace CodeWalker
                 ori = sn.Orientation;
                 float arrowlen = 2.0f;
                 float arrowrad = 0.25f;
-                Renderer.RenderSelectionArrowOutline(sn.Position, Vector3.UnitY, Vector3.UnitZ, ori, arrowlen, arrowrad, cgrn);
+                renderer.RenderSelectionArrowOutline(sn.Position, Vector3.UnitY, Vector3.UnitZ, ori, arrowlen, arrowrad, cgrn);
 
                 MCScenarioPoint vpoint = sn.MyPoint ?? sn.ClusterMyPoint;
                 if ((vpoint != null) && (vpoint?.Type?.IsVehicle ?? false))
@@ -1454,7 +1513,7 @@ namespace CodeWalker
                         }
                     }
 
-                    Renderer.RenderCar(sn.Position, sn.Orientation, 0, vhash, true);
+                    renderer.RenderCar(sn.Position, sn.Orientation, 0, vhash, true);
                 }
 
             }
@@ -1473,7 +1532,7 @@ namespace CodeWalker
                     var aori = Quaternion.Invert(Quaternion.RotationLookAtRH(dir, dup));
                     float arrowrad = 0.25f;
                     float arrowlen = Math.Max(dl - arrowrad*5.0f, 0);
-                    Renderer.RenderSelectionArrowOutline(sn1.Position, -Vector3.UnitZ, Vector3.UnitY, aori, arrowlen, arrowrad, cblu);
+                    renderer.RenderSelectionArrowOutline(sn1.Position, -Vector3.UnitZ, Vector3.UnitY, aori, arrowlen, arrowrad, cblu);
                 }
             }
             if (selectionItem.MloEntityDef != null)
@@ -1505,8 +1564,8 @@ namespace CodeWalker
                                 p1.Colour = (ic == 0) ? cred : p2.Colour;//highlight index 0 and winding direction
                                 p1.Position = mlop + mlo.Orientation.Multiply(portal.Corners[ic].XYZ());
                                 p2.Position = mlop + mlo.Orientation.Multiply(portal.Corners[icn].XYZ());
-                                Renderer.SelectionLineVerts.Add(p1);
-                                Renderer.SelectionLineVerts.Add(p2);
+                                renderer.SelectionLineVerts.Add(p1);
+                                renderer.SelectionLineVerts.Add(p2);
                             }
                         }
                     }
@@ -1532,7 +1591,7 @@ namespace CodeWalker
                             {
                                 wbox.BBMin = room.BBMin_CW; //hack method to use CW calculated room AABBs, 
                                 wbox.BBMax = room.BBMax_CW; //R* ones are right size, but wrong position??
-                                Renderer.WhiteBoxes.Add(wbox);
+                                renderer.WhiteBoxes.Add(wbox);
                             }
                         }
                     }
@@ -1571,12 +1630,12 @@ namespace CodeWalker
                 var om = ot.Model;
                 bbmin = om._OccludeModel.bmin;
                 bbmax = om._OccludeModel.bmax;
-                Renderer.RenderSelectionTriangleOutline(ot.Corner1, ot.Corner2, ot.Corner3, cgrn);
+                renderer.RenderSelectionTriangleOutline(ot.Corner1, ot.Corner2, ot.Corner3, cgrn);
             }
             if (selectionItem.NavPoly != null)
             {
-                Renderer.RenderSelectionNavPoly(selectionItem.NavPoly);
-                Renderer.RenderSelectionNavPolyOutline(selectionItem.NavPoly, cgrn);
+                renderer.RenderSelectionNavPoly(selectionItem.NavPoly);
+                renderer.RenderSelectionNavPolyOutline(selectionItem.NavPoly, cgrn);
                 return;//don't render a selection box for nav poly
             }
             if (selectionItem.NavPoint != null)
@@ -1588,7 +1647,7 @@ namespace CodeWalker
                 ori = navp.Orientation;
                 float arrowlen = 2.0f;
                 float arrowrad = 0.25f;
-                Renderer.RenderSelectionArrowOutline(navp.Position, -Vector3.UnitY, Vector3.UnitZ, ori, arrowlen, arrowrad, cgrn);
+                renderer.RenderSelectionArrowOutline(navp.Position, -Vector3.UnitY, Vector3.UnitZ, ori, arrowlen, arrowrad, cgrn);
             }
             if (selectionItem.NavPortal != null)
             {
@@ -1599,7 +1658,7 @@ namespace CodeWalker
                 ori = navp.Orientation;
                 float arrowlen = 2.0f;
                 float arrowrad = 0.25f;
-                Renderer.RenderSelectionArrowOutline(navp.Position, Vector3.UnitY, Vector3.UnitZ, ori, arrowlen, arrowrad, cgrn);
+                renderer.RenderSelectionArrowOutline(navp.Position, Vector3.UnitY, Vector3.UnitZ, ori, arrowlen, arrowrad, cgrn);
             }
             if (selectionItem.Audio != null)
             {
@@ -1615,7 +1674,7 @@ namespace CodeWalker
                     MapSphere wsph = new MapSphere();
                     wsph.CamRelPos = au.OuterPos - camera.Position;
                     wsph.Radius = au.OuterRadius;
-                    Renderer.WhiteSpheres.Add(wsph);
+                    renderer.WhiteSpheres.Add(wsph);
                 }
                 else
                 {
@@ -1625,7 +1684,7 @@ namespace CodeWalker
                     wbox.BBMax = au.OuterMax;
                     wbox.Orientation = au.OuterOri;
                     wbox.Scale = scale;
-                    Renderer.WhiteBoxes.Add(wbox);
+                    renderer.WhiteBoxes.Add(wbox);
                 }
             }
             if (selectionItem.CollisionVertex != null)
@@ -1633,11 +1692,11 @@ namespace CodeWalker
                 var vpos = selectionItem.CollisionVertex.Position;
                 var crpos = camrel + ori.Multiply(vpos);
                 var vertexSize = 0.1f;
-                Renderer.RenderSelectionCircle(vpos, vertexSize, cgrn);
+                renderer.RenderSelectionCircle(vpos, vertexSize, cgrn);
             }
             else if (selectionItem.CollisionPoly != null)
             {
-                Renderer.RenderSelectionCollisionPolyOutline(selectionItem.CollisionPoly, cgrn, selectionItem.EntityDef);
+                renderer.RenderSelectionCollisionPolyOutline(selectionItem.CollisionPoly, cgrn, selectionItem.EntityDef);
             }
             if (selectionItem.CollisionBounds != null)
             {
@@ -1653,14 +1712,14 @@ namespace CodeWalker
                 box.BBMax = bbmax;
                 box.Orientation = ori;
                 box.Scale = scale;
-                Renderer.SelectionBoxes.Add(box);
+                renderer.SelectionBoxes.Add(box);
             }
             else if (mode == BoundsShaderMode.Sphere)
             {
                 MapSphere sph = new MapSphere();
                 sph.CamRelPos = camrel;
                 sph.Radius = bsphrad;
-                Renderer.SelectionSpheres.Add(sph);
+                renderer.SelectionSpheres.Add(sph);
             }
 
         }
@@ -1698,7 +1757,7 @@ namespace CodeWalker
                 MarkerBatch.AddRange(SortedMarkers);
             }
 
-            Renderer.RenderMarkers(MarkerBatch);
+            renderer.RenderMarkers(MarkerBatch);
         }
 
 
@@ -1706,7 +1765,7 @@ namespace CodeWalker
         {
             if (!ShowWidget) return;
 
-            Renderer.RenderTransformWidget(Widget);
+            renderer.RenderTransformWidget(Widget);
         }
         private void UpdateWidgets()
         {
@@ -1761,7 +1820,7 @@ namespace CodeWalker
 
             newpos = SnapPosition(newpos);
 
-            if (newpos == oldpos) return;
+            if (Vector3.NearEqual(newpos, oldpos)) return;
 
             SelectedItem.SetPosition(newpos, EditEntityPivot);
 
@@ -1775,7 +1834,7 @@ namespace CodeWalker
         private void Widget_OnRotationChange(Quaternion newrot, Quaternion oldrot)
         {
             //called during UpdateWidgets()
-            if (newrot == oldrot) return;
+            if (Quaternion.NearEqual(newrot, oldrot)) return;
 
             SelectedItem.SetRotation(newrot, EditEntityPivot);
 
@@ -1789,7 +1848,7 @@ namespace CodeWalker
         private void Widget_OnScaleChange(Vector3 newscale, Vector3 oldscale)
         {
             //called during UpdateWidgets()
-            if (newscale == oldscale) return;
+            if (Vector3.NearEqual(newscale, oldscale)) return;
 
             SelectedItem.SetScale(newscale, EditEntityPivot);
 
@@ -1897,7 +1956,7 @@ namespace CodeWalker
             }
             //lock (Renderer.RenderSyncRoot)
             {
-                Renderer.Invalidate(ynd);
+                renderer.Invalidate(ynd);
             }
         }
         public void UpdatePathNodeGraphics(YndNode pathnode, bool fullupdate)
@@ -1913,7 +1972,7 @@ namespace CodeWalker
 
         public void UpdateCollisionBoundsGraphics(Bounds b)
         {
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 if (b is BoundBVH bvh)
                 {
@@ -1930,7 +1989,7 @@ namespace CodeWalker
                     ib = ib.Parent;
                 }
 
-                Renderer.Invalidate(ib);
+                renderer.Invalidate(ib);
             }
         }
 
@@ -1942,7 +2001,7 @@ namespace CodeWalker
 
             //lock (Renderer.RenderSyncRoot)
             {
-                Renderer.Invalidate(ynv);
+                renderer.Invalidate(ynv);
             }
         }
         public void UpdateNavPolyGraphics(YnvPoly poly, bool fullupdate)
@@ -1978,7 +2037,7 @@ namespace CodeWalker
             //}
             //lock (Renderer.RenderSyncRoot)
             {
-                Renderer.Invalidate(tt);
+                renderer.Invalidate(tt);
             }
         }
         public void UpdateTrainTrackNodeGraphics(TrainTrackNode node, bool fullupdate)
@@ -1999,7 +2058,7 @@ namespace CodeWalker
 
             //lock (Renderer.RenderSyncRoot)
             {
-                Renderer.Invalidate(scenario);
+                renderer.Invalidate(scenario);
             }
         }
 
@@ -2010,14 +2069,14 @@ namespace CodeWalker
 
             //lock (Renderer.RenderSyncRoot)
             {
-                Renderer.Invalidate(lodlight);
+                renderer.Invalidate(lodlight);
             }
         }
         public void UpdateBoxOccluderGraphics(YmapBoxOccluder box)
         {
             //lock (Renderer.RenderSyncRoot)
             {
-                Renderer.Invalidate(box);
+                renderer.Invalidate(box);
             }
         }
         public void UpdateOccludeModelGraphics(YmapOccludeModel model)
@@ -2027,14 +2086,14 @@ namespace CodeWalker
 
             //lock (Renderer.RenderSyncRoot)
             {
-                Renderer.Invalidate(model);
+                renderer.Invalidate(model);
             }
         }
         public void UpdateGrassBatchGraphics(YmapGrassInstanceBatch grassBatch)
         {
             //lock (Renderer.RenderSyncRoot)
             {
-                Renderer.Invalidate(grassBatch);
+                renderer.Invalidate(grassBatch);
             }
         }
 
@@ -2081,7 +2140,7 @@ namespace CodeWalker
         public Vector3 GetCameraPosition()
         {
             //currently used by ProjectForm when creating entities
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 return camera.Position;
             }
@@ -2089,7 +2148,7 @@ namespace CodeWalker
         public Vector3 GetCameraViewDir()
         {
             //currently used by ProjectForm when creating entities
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 return camera.ViewDirection;
             }
@@ -2259,7 +2318,7 @@ namespace CodeWalker
             e.Enabled = true;
             e.Lifetime = 20.0f;
 
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 space.AddTemporaryEntity(e);
             }
@@ -2291,7 +2350,7 @@ namespace CodeWalker
 
                 pedEntity.Enabled = false;
 
-                Renderer.timerunning = false;
+                renderer.timerunning = false;
 
                 camera.SetFollowEntity(camEntity);
                 camera.TargetDistance = 1.0f; //default?
@@ -2305,7 +2364,7 @@ namespace CodeWalker
                 pedEntity.Velocity = Vector3.Zero;
                 pedEntity.Enabled = true;
 
-                Renderer.timerunning = true;
+                renderer.timerunning = true;
 
                 camera.SetFollowEntity(pedEntity.CameraEntity);
                 camera.TargetDistance = 0.01f; //1cm
@@ -2320,17 +2379,8 @@ namespace CodeWalker
                 Cursor.Hide();
             }
 
-
-
-
             ControlMode = mode;
-
         }
-
-
-
-
-
 
         private void BeginMouseHitTest()
         {
@@ -2359,12 +2409,12 @@ namespace CodeWalker
             }
 
 
-            Renderer.RenderedDrawablesListEnable =
+            renderer.RenderedDrawablesListEnable =
                 ((SelectionMode == MapSelectionMode.Entity) && MouseSelectEnabled) ||
                 (SelectionMode == MapSelectionMode.EntityExtension) ||
                 (SelectionMode == MapSelectionMode.ArchetypeExtension);
 
-            Renderer.RenderedBoundCompsListEnable = (SelectionMode == MapSelectionMode.Collision);
+            renderer.RenderedBoundCompsListEnable = (SelectionMode == MapSelectionMode.Collision);
 
 
         }
@@ -2372,7 +2422,7 @@ namespace CodeWalker
         public SpaceRayIntersectResult GetSpaceMouseRay()
         {
             SpaceRayIntersectResult ret = new SpaceRayIntersectResult();
-            if (space.Inited && space.BoundsStore != null)
+            if (space.Inited && space.BoundsStore is not null)
             {
                 Ray mray = new Ray();
                 mray.Position = camera.MouseRay.Position + camera.Position;
@@ -2395,7 +2445,7 @@ namespace CodeWalker
         }
         private void UpdateMouseHitsFromRenderer()
         {
-            foreach (var rd in Renderer.RenderedDrawables)
+            foreach (var rd in renderer.RenderedDrawables)
             {
                 UpdateMouseHits(rd.Drawable, rd.Archetype, rd.Entity);
             }
@@ -2423,7 +2473,7 @@ namespace CodeWalker
 
             }
         }
-        private void UpdateMouseHits(DrawableBase drawable, Archetype arche, YmapEntityDef entity)
+        private void UpdateMouseHits(DrawableBase drawable, BaseArchetype arche, YmapEntityDef entity)
         {
             //if ((SelectionMode == MapSelectionMode.Entity) && !MouseSelectEnabled) return; //performance improvement when not selecting entities...
 
@@ -2462,7 +2512,7 @@ namespace CodeWalker
                 bbox.Minimum = drawable.BoundingBoxMin * scale;
                 bbox.Maximum = drawable.BoundingBoxMax * scale;
             }
-            bool mousespherehit = camera.MouseRay.Intersects(ref bsph);
+            bool mousespherehit = camera.MouseRay.Intersects(bsph);
 
 
 
@@ -2486,11 +2536,11 @@ namespace CodeWalker
                             mb.Scale = Vector3.One;// scale;
                             mb.BBMin *= scale;
                             mb.BBMax *= scale;
-                            Renderer.BoundingBoxes.Add(mb);
+                            renderer.BoundingBoxes.Add(mb);
 
                             bbox.Minimum = mb.BBMin; //TODO: refactor this!
                             bbox.Maximum = mb.BBMax;
-                            if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                            if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                             {
                                 CurMouseHit.EntityDef = entity;
                                 CurMouseHit.Archetype = arche;
@@ -2515,11 +2565,11 @@ namespace CodeWalker
                             mb.Scale = Vector3.One;// scale;
                             mb.BBMin *= scale;
                             mb.BBMax *= scale;
-                            Renderer.BoundingBoxes.Add(mb);
+                            renderer.BoundingBoxes.Add(mb);
 
                             bbox.Minimum = mb.BBMin; //TODO: refactor this!
                             bbox.Maximum = mb.BBMax;
-                            if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                            if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                             {
                                 CurMouseHit.EntityDef = entity;
                                 CurMouseHit.Archetype = arche;
@@ -2583,7 +2633,7 @@ namespace CodeWalker
                         bbox.Minimum = gbbox.Minimum * scale;
                         bbox.Maximum = gbbox.Maximum * scale;
                         bool usehit = false;
-                        if (mraytrn.Intersects(ref bbox, out hitdist))
+                        if (mraytrn.Intersects(bbox, out hitdist))
                         {
                             if ((j == 0) && (gbbcount > 1)) continue;//ignore a model hit
                             //bool firsthit = (mousehit.EntityDef == null);
@@ -2626,7 +2676,7 @@ namespace CodeWalker
             {
                 //archetype/drawable bounding boxes version
                 bool outerhit = false;
-                if (mraytrn.Intersects(ref bbox, out hitdist)) //test primary box
+                if (mraytrn.Intersects(bbox, out hitdist)) //test primary box
                 {
                     bool firsthit = (CurMouseHit.EntityDef == null);
                     if (firsthit || (hitdist > 0.0f)) //ignore when inside the box..
@@ -2738,7 +2788,7 @@ namespace CodeWalker
             mray.Direction = camera.MouseRay.Direction;
             float hitdist = float.MaxValue;
 
-            float dmax = Renderer.renderboundsmaxdist;
+            float dmax = renderer.renderboundsmaxdist;
 
             if ((SelectionMode == MapSelectionMode.TimeCycleModifier) && (ymap.TimeCycleModifiers != null))
             {
@@ -2753,11 +2803,11 @@ namespace CodeWalker
                     mb.BBMax = tcm.BBMax;
                     mb.Orientation = Quaternion.Identity;
                     mb.Scale = Vector3.One;
-                    Renderer.BoundingBoxes.Add(mb);
+                    renderer.BoundingBoxes.Add(mb);
 
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mray.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                    if (mray.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                     {
                         CurMouseHit.TimeCycleModifier = tcm;
                         CurMouseHit.HitDist = hitdist;
@@ -2777,7 +2827,7 @@ namespace CodeWalker
                     mb.BBMax = cg.BBMax;
                     mb.Orientation = cg.Orientation;
                     mb.Scale = Vector3.One;
-                    Renderer.BoundingBoxes.Add(mb);
+                    renderer.BoundingBoxes.Add(mb);
 
                     Quaternion orinv = Quaternion.Invert(cg.Orientation);
                     Ray mraytrn = new Ray();
@@ -2785,7 +2835,7 @@ namespace CodeWalker
                     mraytrn.Direction = orinv.Multiply(mray.Direction);
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                    if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                     {
                         CurMouseHit.CarGenerator = cg;
                         CurMouseHit.HitDist = hitdist;
@@ -2810,7 +2860,7 @@ namespace CodeWalker
                     mb.BBMax = /*ent?.BBMax ??*/ new Vector3(1.5f);
                     mb.Orientation = ent?.Orientation ?? Quaternion.Identity;
                     mb.Scale = /*ent?.Scale ??*/ Vector3.One;
-                    Renderer.BoundingBoxes.Add(mb);
+                    renderer.BoundingBoxes.Add(mb);
 
                     Quaternion orinv = Quaternion.Invert(mb.Orientation);
                     Ray mraytrn = new Ray();
@@ -2818,7 +2868,7 @@ namespace CodeWalker
                     mraytrn.Direction = orinv.Multiply(mray.Direction);
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mraytrn.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                    if (mraytrn.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                     {
                         CurMouseHit.MloEntityDef = ent;
                         CurMouseHit.EntityDef = ent;
@@ -2841,11 +2891,11 @@ namespace CodeWalker
                     mb.BBMax = gb.AABBMax;
                     mb.Orientation = Quaternion.Identity;
                     mb.Scale = Vector3.One;
-                    Renderer.BoundingBoxes.Add(mb);
+                    renderer.BoundingBoxes.Add(mb);
 
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mray.Intersects(ref bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                    if (mray.Intersects(bbox, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                     {
                         CurMouseHit.GrassBatch = gb;
                         CurMouseHit.HitDist = hitdist;
@@ -2866,7 +2916,7 @@ namespace CodeWalker
                     mb.BBMax = ll.BBMax;
                     mb.Orientation = Quaternion.Identity;
                     mb.Scale = Vector3.One;
-                    Renderer.BoundingBoxes.Add(mb);
+                    renderer.BoundingBoxes.Add(mb);
 
                     if (ll.BVH != null)
                     {
@@ -2885,7 +2935,7 @@ namespace CodeWalker
                     mb.BBMax = dll.BBMax;
                     mb.Orientation = Quaternion.Identity;
                     mb.Scale = Vector3.One;
-                    Renderer.BoundingBoxes.Add(mb);
+                    renderer.BoundingBoxes.Add(mb);
                 }
             }
             if ((SelectionMode == MapSelectionMode.Occlusion) && (ymap.BoxOccluders != null))
@@ -2895,7 +2945,7 @@ namespace CodeWalker
                     var bo = ymap.BoxOccluders[i];
                     if ((bo.Position - camera.Position).Length() > dmax) continue;
 
-                    Renderer.RenderBasePath(bo);
+                    renderer.RenderBasePath(bo);
 
                     MapBox mb = new MapBox();
                     mb.CamRelPos = bo.Position - camera.Position;
@@ -2911,7 +2961,7 @@ namespace CodeWalker
                     mraytrn.Direction = orinv.Multiply(mray.Direction);
                     bbox.Minimum = mb.BBMin;
                     bbox.Maximum = mb.BBMax;
-                    if (mraytrn.Intersects(ref bbox, out float hd) && (hd < CurMouseHit.HitDist) && (hd > 0))
+                    if (mraytrn.Intersects(bbox, out float hd) && (hd < CurMouseHit.HitDist) && (hd > 0))
                     {
                         hitdist = hd;
                         CurMouseHit.BoxOccluder = bo;
@@ -2928,7 +2978,7 @@ namespace CodeWalker
                 {
                     var om = ymap.OccludeModels[i];
 
-                    Renderer.RenderBasePath(om);
+                    renderer.RenderBasePath(om);
 
                     var hittri = om.RayIntersect(ref mray, ref hitdist);
                     if ((hittri != null) && (hitdist < CurMouseHit.HitDist))
@@ -2961,12 +3011,12 @@ namespace CodeWalker
                 mb.BBMax = new Vector3(quad.maxX, quad.maxY, quad.z ?? 0);
                 mb.Orientation = Quaternion.Identity;
                 mb.Scale = Vector3.One;
-                Renderer.BoundingBoxes.Add(mb);
+                renderer.BoundingBoxes.Add(mb);
 
                 bbox.Minimum = mb.BBMin;
                 bbox.Maximum = mb.BBMax;
 
-                if(mray.Intersects(ref bbox, out hitdist) && hitdist > 0 && hitdist <= CurMouseHit.HitDist)
+                if(mray.Intersects(bbox, out hitdist) && hitdist > 0 && hitdist <= CurMouseHit.HitDist)
                 {
                     float curSize = CurMouseHit.AABB.Size.X * CurMouseHit.AABB.Size.Y;
                     float newSize = bbox.Size.X * bbox.Size.Y;
@@ -3004,7 +3054,7 @@ namespace CodeWalker
                     mb.BBMax = ynv.Nav.SectorTree.AABBMax.XYZ();
                     mb.Orientation = Quaternion.Identity;
                     mb.Scale = Vector3.One;
-                    Renderer.BoundingBoxes.Add(mb);
+                    renderer.BoundingBoxes.Add(mb);
                 }
 
                 if (ynv.BVH != null)
@@ -3036,7 +3086,7 @@ namespace CodeWalker
             }
 
             float fhd;
-            if (mray.Intersects(ref bbox, out fhd)) //ray intersects this node... check children for hits!
+            if (mray.Intersects(bbox, out fhd)) //ray intersects this node... check children for hits!
             {
                 ////test vis
                 //MapBox mb = new MapBox();
@@ -3107,7 +3157,7 @@ namespace CodeWalker
                             Vector3 p1 = ynv.Vertices[ind1];
                             Vector3 p2 = ynv.Vertices[ind2];
 
-                            if (mray.Intersects(ref p0, ref p1, ref p2, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                            if (mray.Intersects(p0, p1, p2, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                             {
                                 var cellaabb = poly._RawData.CellAABB;
                                 CurMouseHit.NavPoly = poly;
@@ -3142,7 +3192,7 @@ namespace CodeWalker
                     mb.BBMax = new Vector3(ynd.BBMax.X, ynd.BBMax.Y, maxz);
                     mb.Orientation = Quaternion.Identity;
                     mb.Scale = Vector3.One;
-                    Renderer.BoundingBoxes.Add(mb);
+                    renderer.BoundingBoxes.Add(mb);
                 }
 
                 if (ynd.BVH != null)
@@ -3193,11 +3243,11 @@ namespace CodeWalker
                         mb.Scale = Vector3.One;
                         if (ln == SelectedItem.PathLink)
                         {
-                            Renderer.HilightBoxes.Add(mb);
+                            renderer.HilightBoxes.Add(mb);
                         }
                         else
                         {
-                            Renderer.BoundingBoxes.Add(mb);
+                            renderer.BoundingBoxes.Add(mb);
                         }
                     }
                 }
@@ -3251,7 +3301,7 @@ namespace CodeWalker
                         mb.BBMax = new Vector3(linkrad, linkrad, dl);
                         mb.Orientation = Quaternion.Invert(Quaternion.RotationLookAtRH(dir, dup));
                         mb.Scale = Vector3.One;
-                        Renderer.BoundingBoxes.Add(mb);
+                        renderer.BoundingBoxes.Add(mb);
                     }
                 }
             }
@@ -3278,7 +3328,7 @@ namespace CodeWalker
                     mb.BBMax = sr?.BVH?.Box.Maximum ?? Vector3.Zero;
                     mb.Orientation = Quaternion.Identity;
                     mb.Scale = Vector3.One;
-                    Renderer.BoundingBoxes.Add(mb);
+                    renderer.BoundingBoxes.Add(mb);
                 }
 
                 if (sr.BVH != null)
@@ -3326,11 +3376,11 @@ namespace CodeWalker
                     mb.Scale = Vector3.One;
                     if (renderscenariobounds)
                     {
-                        Renderer.HilightBoxes.Add(mb);
+                        renderer.HilightBoxes.Add(mb);
                     }
                     else
                     {
-                        Renderer.BoundingBoxes.Add(mb);
+                        renderer.BoundingBoxes.Add(mb);
                     }
                 }
 
@@ -3345,7 +3395,7 @@ namespace CodeWalker
                     mb.BBMax = new Vector3(0.5f);
                     mb.CamRelPos = ncl.Position - camera.Position;
                     mb.Orientation = Quaternion.Identity;
-                    Renderer.HilightBoxes.Add(mb);
+                    renderer.HilightBoxes.Add(mb);
 
 
                     //show boxes for points in the cluster
@@ -3360,7 +3410,7 @@ namespace CodeWalker
                             mb.BBMax = new Vector3(0.5f);
                             mb.CamRelPos = clpoint.Position - camera.Position;
                             mb.Orientation = clpoint.Orientation;
-                            Renderer.BoundingBoxes.Add(mb);
+                            renderer.BoundingBoxes.Add(mb);
                         }
                     }
                 }
@@ -3390,7 +3440,7 @@ namespace CodeWalker
             nbox.Maximum = new Vector3(nrad);
 
             float fhd;
-            if (mray.Intersects(ref bbox, out fhd)) //ray intersects this node... check children for hits!
+            if (mray.Intersects(bbox, out fhd)) //ray intersects this node... check children for hits!
             {
                 if ((pathbvhnode.Node1 != null) && (pathbvhnode.Node2 != null)) //node is split. recurse
                 {
@@ -3402,7 +3452,7 @@ namespace CodeWalker
                     foreach (var n in pathbvhnode.Nodes)
                     {
                         bsph.Center = n.Position;
-                        if (mray.Intersects(ref bsph, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
+                        if (mray.Intersects(bsph, out hitdist) && (hitdist < CurMouseHit.HitDist) && (hitdist > 0))
                         {
                             CurMouseHit.PathNode = n as YndNode;
                             CurMouseHit.TrainTrackNode = n as TrainTrackNode;
@@ -3590,7 +3640,7 @@ namespace CodeWalker
                 return;
             }
 
-            lock (Renderer.RenderSyncRoot) //drawflags is used when rendering.. need that lock
+            lock (renderer.RenderSyncRoot) //drawflags is used when rendering.. need that lock
             {
                 if (mhit.HasValue)
                 {
@@ -3699,8 +3749,8 @@ namespace CodeWalker
             SelArchetypePropertyGrid.SelectedObject = item.Archetype;
             SelDrawablePropertyGrid.SelectedObject = item.Drawable;
 
-            Renderer.SelectionModelDrawFlags.Clear();
-            Renderer.SelectionGeometryDrawFlags.Clear();
+            renderer.SelectionModelDrawFlags.Clear();
+            renderer.SelectionGeometryDrawFlags.Clear();
             SelDrawableModelsTreeView.Nodes.Clear();
             SelDrawableTexturesTreeView.Nodes.Clear();
             if (item.Drawable != null)
@@ -3971,7 +4021,7 @@ namespace CodeWalker
 
                 if (!check)
                 {
-                    Renderer.SelectionModelDrawFlags[model] = false;
+                    renderer.SelectionModelDrawFlags[model] = false;
                 }
 
                 if (model.Geometries == null) continue;
@@ -4024,7 +4074,7 @@ namespace CodeWalker
             var geom = node.Tag as DrawableGeometry;
             bool rem = node.Checked;
 
-            Renderer.UpdateSelectionDrawFlags(model, geom, rem);
+            renderer.UpdateSelectionDrawFlags(model, geom, rem);
         }
         public void SyncSelDrawableModelsTreeNode(TreeNode node)
         {
@@ -4171,14 +4221,15 @@ namespace CodeWalker
 
         private void LoadWorld()
         {
+            using var loadWorldPhase = StartupTrace.Phase("WorldForm.LoadWorld");
 
 #if !DEBUG
             try
             {
 #endif
                 UpdateStatus("Loading timecycles...");
-                timecycle.Init(gameFileCache, UpdateStatus);
-                timecycle.SetTime(Renderer.timeofday);
+                using (StartupTrace.Phase("timecycle.Init")) timecycle.Init(gameFileCache);
+                timecycle.SetTime(renderer.timeofday);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4189,7 +4240,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading materials...");
-                BoundsMaterialTypes.Init(gameFileCache);
+                using (StartupTrace.Phase("BoundsMaterialTypes.Init")) BoundsMaterialTypes.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4200,7 +4251,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading weather...");
-                weather.Init(gameFileCache, UpdateStatus, timecycle);
+                using (StartupTrace.Phase("weather.Init")) weather.Init(gameFileCache, timecycle);
                 UpdateWeatherTypesComboBox(weather);
 #if !DEBUG
             }
@@ -4212,7 +4263,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading clouds...");
-                clouds.Init(gameFileCache, UpdateStatus, weather);
+                using (StartupTrace.Phase("clouds.Init")) clouds.Init(gameFileCache, weather);
                 UpdateCloudTypesComboBox(clouds);
 #if !DEBUG
             }
@@ -4224,7 +4275,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading water...");
-                water.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("water.Init")) water.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4235,7 +4286,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading trains...");
-                trains.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("trains.Init")) trains.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4246,7 +4297,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading scenarios...");
-                scenarios.Init(gameFileCache, UpdateStatus, timecycle);
+                using (StartupTrace.Phase("scenarios.Init")) scenarios.Init(gameFileCache, timecycle);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4257,7 +4308,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading popzones...");
-                popzones.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("popzones.Init")) popzones.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4268,7 +4319,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading heightmaps...");
-                heightmaps.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("heightmaps.Init")) heightmaps.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4279,7 +4330,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading watermaps...");
-                watermaps.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("watermaps.Init")) watermaps.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4290,7 +4341,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading audio zones...");
-                audiozones.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("audiozones.Init")) audiozones.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4301,7 +4352,7 @@ namespace CodeWalker
             {
 #endif
                 UpdateStatus("Loading world...");
-                space.Init(gameFileCache, UpdateStatus);
+                using (StartupTrace.Phase("space.Init")) space.Init(gameFileCache);
 #if !DEBUG
             }
             catch (Exception ex)
@@ -4321,7 +4372,7 @@ namespace CodeWalker
             Cursor = Cursors.WaitCursor;
             Task.Run(() =>
             {
-                lock (Renderer.RenderSyncRoot)
+                lock (renderer.RenderSyncRoot)
                 {
                     if (gameFileCache.SetDlcLevel(dlc, enable))
                     {
@@ -4340,7 +4391,7 @@ namespace CodeWalker
             Cursor = Cursors.WaitCursor;
             Task.Run(() =>
             {
-                lock (Renderer.RenderSyncRoot)
+                lock (renderer.RenderSyncRoot)
                 {
                     if (gameFileCache.SetModsEnabled(enable))
                     {
@@ -4356,6 +4407,7 @@ namespace CodeWalker
         }
 
 
+        private string lastStatus = "";
         private void ContentThread()
         {
             //main content loading thread.
@@ -4363,6 +4415,7 @@ namespace CodeWalker
 
             UpdateStatus("Scanning...");
 
+            var keysPhase = StartupTrace.Phase("GTA5Keys.LoadFromPath");
             try
             {
                 GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
@@ -4380,12 +4433,16 @@ namespace CodeWalker
                 Close();
                 return;
             }
+            keysPhase.Dispose();
 
-            gameFileCache.Init(UpdateStatus, LogError);
+            using (StartupTrace.Phase("GameFileCache.Init")) gameFileCache.Init();
 
-            UpdateDlcListComboBox(gameFileCache.DlcNameList);
+            using (StartupTrace.Phase("Update DLC list and UI"))
+            {
+                UpdateDlcListComboBox(gameFileCache.DlcNameList);
 
-            EnableCacheDependentUI();
+                EnableCacheDependentUI();
+            }
 
 
 #if !DEBUG
@@ -4409,18 +4466,21 @@ namespace CodeWalker
 
             EnableDLCModsUI();
 
+            StartupTrace.LogSummary("World loaded");
 
-            Task.Run(() => {
+
+            new Thread(() =>
+            {
                 while (formopen && !IsDisposed) //renderer content loop
                 {
 #if !DEBUG
                     try
                     {
 #endif
-                        bool rcItemsPending = Renderer.ContentThreadProc();
+                        bool rcItemsPending = renderer.ContentThreadProc();
                         if (!rcItemsPending)
                         {
-                            Thread.Sleep(1); //sleep if there's nothing to do
+                            renderer.ContentWaitHandle.WaitOne(50);
                         }
 #if !DEBUG
                     }
@@ -4432,7 +4492,8 @@ namespace CodeWalker
                     }
 #endif
                 }
-            });
+            }).Start();
+
 
             while (formopen && !IsDisposed) //main asset loop
             {
@@ -4440,10 +4501,12 @@ namespace CodeWalker
                 try
                 {
 #endif
+
                     bool fcItemsPending = gameFileCache.ContentThreadProc();
+
                     if (!fcItemsPending)
                     {
-                        Thread.Sleep(1); //sleep if there's nothing to do
+                        gameFileCache.waitHandle.WaitOne(50, true);
                     }
 #if !DEBUG
                 }
@@ -4461,22 +4524,46 @@ namespace CodeWalker
             running = false;
         }
 
-
+        private void StartUpdateStatusThread()
+        {
+            Task.Run(async () =>
+            {
+                var currentStatus = "";
+                while (!IsDisposed)
+                {
+                    try
+                    {
+                        if (currentStatus != lastStatus)
+                        {
+                            await InvokeAsync(() => StatusLabel.Text = lastStatus);
+                            currentStatus = lastStatus;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Trace.TraceError(ex.ToString());
+                    }
+                    await Task.Delay(50).ConfigureAwait(false);
+                }
+            });
+        }
 
         private void UpdateStatus(string text)
         {
-            try
-            {
-                if (InvokeRequired)
-                {
-                    BeginInvoke(new Action(() => { UpdateStatus(text); }));
-                }
-                else
-                {
-                    StatusLabel.Text = text;
-                }
-            }
-            catch { }
+            lastStatus = text;
+            //try
+            //{
+            //    if (InvokeRequired)
+            //    {
+            //        BeginInvoke(UpdateStatus, text);
+            //    }
+            //    else
+            //    {
+            //        Trace.TraceInformation(text);
+            //        StatusLabel.Text = text;
+            //    }
+            //}
+            //catch { }
         }
         private void UpdateMousedLabel(string text)
         {
@@ -4484,14 +4571,17 @@ namespace CodeWalker
             {
                 if (InvokeRequired)
                 {
-                    BeginInvoke(new Action(() => { UpdateMousedLabel(text); }));
+                    BeginInvoke(UpdateMousedLabel, text);
                 }
                 else
                 {
                     MousedLabel.Text = text;
                 }
             }
-            catch { }
+            catch(Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
         private void UpdateWeatherTypesComboBox(Weather weather)
         {
@@ -4499,7 +4589,7 @@ namespace CodeWalker
             {
                 if (InvokeRequired)
                 {
-                    BeginInvoke(new Action(() => { UpdateWeatherTypesComboBox(weather); }));
+                    BeginInvoke(UpdateWeatherTypesComboBox, weather);
                 }
                 else
                 {
@@ -4513,11 +4603,16 @@ namespace CodeWalker
                     {
                         WeatherComboBox.Items.Add(wt);
                     }
+
                     WeatherComboBox.SelectedIndex = Math.Max(WeatherComboBox.FindString(Settings.Default.Weather), 0);
-                    WeatherRegionComboBox.SelectedIndex = Math.Max(WeatherRegionComboBox.FindString(Settings.Default.Region), 0);
+                    WeatherRegionComboBox.SelectedIndex =
+                        Math.Max(WeatherRegionComboBox.FindString(Settings.Default.Region), 0);
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
         private void UpdateCloudTypesComboBox(Clouds clouds)
         {
@@ -4525,7 +4620,7 @@ namespace CodeWalker
             {
                 if (InvokeRequired)
                 {
-                    BeginInvoke(new Action(() => { UpdateCloudTypesComboBox(clouds); }));
+                    BeginInvoke(UpdateCloudTypesComboBox, clouds);
                 }
                 else
                 {
@@ -4534,7 +4629,8 @@ namespace CodeWalker
                     {
                         CloudsComboBox.Items.Add(frag.Name);
                     }
-                    CloudsComboBox.SelectedIndex = Math.Max(CloudsComboBox.FindString(Renderer.individualcloudfrag), 0);
+
+                    CloudsComboBox.SelectedIndex = Math.Max(CloudsComboBox.FindString(renderer.individualcloudfrag), 0);
 
 
                     CloudParamComboBox.Items.Clear();
@@ -4542,10 +4638,14 @@ namespace CodeWalker
                     {
                         CloudParamComboBox.Items.Add(setting);
                     }
+
                     CloudParamComboBox.SelectedIndex = 0;
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
         private void UpdateDlcListComboBox(List<string> dlcnames)
         {
@@ -4553,7 +4653,7 @@ namespace CodeWalker
             {
                 if (InvokeRequired)
                 {
-                    BeginInvoke(new Action(() => { UpdateDlcListComboBox(dlcnames); }));
+                    BeginInvoke(UpdateDlcListComboBox, dlcnames);
                 }
                 else
                 {
@@ -4562,6 +4662,7 @@ namespace CodeWalker
                     {
                         DlcLevelComboBox.Items.Add(dlcname);
                     }
+
                     if (string.IsNullOrEmpty(gameFileCache.SelectedDlc))
                     {
                         DlcLevelComboBox.SelectedIndex = dlcnames.Count - 1;
@@ -4573,25 +4674,12 @@ namespace CodeWalker
                     }
                 }
             }
-            catch { }
+            catch(Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
 
-        private void LogError(string text)
-        {
-            try
-            {
-                if (InvokeRequired)
-                {
-                    Invoke(new Action(() => { LogError(text); }));
-                }
-                else
-                {
-                    ConsoleTextBox.AppendText(text + "\r\n");
-                    //MessageBox.Show(text);
-                }
-            }
-            catch { }
-        }
 
 
 
@@ -4602,19 +4690,22 @@ namespace CodeWalker
             {
                 if (InvokeRequired)
                 {
-                    BeginInvoke(new Action(() => { UpdateMarkerSelectionPanel(); }));
+                    BeginInvoke(UpdateMarkerSelectionPanel);
                 }
                 else
                 {
                     UpdateMarkerSelectionPanel();
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
         private void UpdateMarkerSelectionPanel()
         {
             if (!SelectedMarkerPanel.Visible) return;
-            if (SelectedMarker == null)
+            if (SelectedMarker is null)
             {
                 SelectedMarkerPanel.Visible = false;
                 return;
@@ -4646,7 +4737,7 @@ namespace CodeWalker
             SelectedMarkerPanel.Visible = false;
         }
 
-        private MapMarker FindMousedMarker()
+        private MapMarker? FindMousedMarker()
         {
             lock (markersortedsyncroot)
             {
@@ -4673,16 +4764,20 @@ namespace CodeWalker
             }
             return null;
         }
+        
         private bool IsMarkerUnderPoint(MapMarker marker, float x, float y)
         {
-            if (marker.ScreenPos.Z <= 0.0f) return false; //behind the camera...
+            if (marker.ScreenPos.Z <= 0.0f)
+                return false; //behind the camera...
+            
             float dx = x - ((marker.ScreenPos.X * 0.5f) + 0.5f) * camera.Width;
             float dy = y - ((marker.ScreenPos.Y * -0.5f) + 0.5f) * camera.Height;
             float mcx = marker.Icon.Center.X;
             float mcy = marker.Icon.Center.Y;
             bool bx = ((dx >= -mcx) && (dx <= mcx));
             bool by = ((dy <= 0.0f) && (dy >= -mcy));
-            return (bx && by);
+            
+            return bx && by;
         }
 
         private void GoToMarker(MapMarker m)
@@ -4699,6 +4794,7 @@ namespace CodeWalker
         {
             camera.FollowEntity.Position = p;
         }
+        
         public void GoToPosition(Vector3 p, Vector3 bound)
         {
             camera.FollowEntity.Position = p;
@@ -4708,16 +4804,17 @@ namespace CodeWalker
 
         public MapMarker AddMarker(Vector3 pos, string name, bool addtotxtbox = false)
         {
-            string str = pos.X.ToString() + ", " + pos.Y.ToString() + ", " + pos.Z.ToString();
+            string str = $"{pos.X}, {pos.Y}, {pos.Z}";
             if (!string.IsNullOrEmpty(name))
             {
                 str += ", " + name;
             }
+            
             if (addtotxtbox)
             {
                 StringBuilder sb = new StringBuilder();
                 sb.Append(MultiFindTextBox.Text);
-                if ((sb.Length > 0) && (!MultiFindTextBox.Text.EndsWith("\n")))
+                if (sb.Length > 0 && !MultiFindTextBox.Text.EndsWith('\n'))
                 {
                     sb.AppendLine();
                 }
@@ -4727,11 +4824,12 @@ namespace CodeWalker
 
             return AddMarker(str);
         }
+        
         private MapMarker AddMarker(string markerstr)
         {
             lock (markersyncroot)
             {
-                MapMarker m = new MapMarker();
+                var m = new MapMarker();
                 m.Parse(markerstr.Trim());
                 m.Icon = MarkerIcon;
 
@@ -4744,6 +4842,7 @@ namespace CodeWalker
                 return m;
             }
         }
+        
         private void AddDefaultMarkers()
         {
             StringBuilder sb = new StringBuilder();
@@ -4782,7 +4881,7 @@ namespace CodeWalker
             sb.AppendLine("228.6058, -992.0537, -100, v_garagel");
 
             MultiFindTextBox.Text = sb.ToString();
-            string[] lines = MultiFindTextBox.Text.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = MultiFindTextBox.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             foreach (string line in lines)
             {
                 AddMarker(line);
@@ -4830,14 +4929,14 @@ namespace CodeWalker
             LODLightsCheckBox.Checked = s.LODLights;
             WeatherComboBox.SelectedIndex = Math.Max(WeatherComboBox.FindString(s.Weather), 0);
             WeatherRegionComboBox.SelectedIndex = Math.Max(WeatherRegionComboBox.FindString(s.Region), 0);
-            Renderer.individualcloudfrag = s.Clouds;
+            renderer.individualcloudfrag = s.Clouds;
             NaturalAmbientLightCheckBox.Checked = s.NaturalAmbientLight;
             ArtificialAmbientLightCheckBox.Checked = s.ArtificialAmbientLight;
             SavePositionCheckBox.Checked = s.SavePosition;
             SaveTimeOfDayCheckBox.Checked = s.SaveTimeOfDay;
             
             SetTimeOfDay(s.TimeOfDay);
-            Renderer.SetWeatherType(s.Weather);
+            renderer.SetWeatherType(s.Weather);
             
 
             EnableModsCheckBox.Checked = s.EnableMods;
@@ -4845,6 +4944,7 @@ namespace CodeWalker
             gameFileCache.SelectedDlc = s.DLC;
             EnableDlcCheckBox.Checked = !string.IsNullOrEmpty(s.DLC);
         }
+        
         private void SaveSettings()
         {
             var s = Settings.Default;
@@ -4899,20 +4999,18 @@ namespace CodeWalker
 
             s.Save();
         }
+        
         private void ResetSettings()
         {
             if (MessageBox.Show("Are you sure you want to reset all settings to their default values?", "Reset All Settings", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
             Settings.Default.Reset();
             LoadSettings();
-
-            if (camEntity != null)
-            {
-                camEntity.Position = FloatUtil.ParseVector3String(Settings.Default.StartPosition);
-                camEntity.Orientation = Quaternion.LookAtLH(Vector3.Zero, Vector3.Up, Vector3.ForwardLH);
-                camera.CurrentRotation = Vector3.Zero;
-                camera.TargetRotation = Vector3.Zero;
-            }
+            
+            camEntity.Position = FloatUtil.ParseVector3String(Settings.Default.StartPosition);
+            camEntity.Orientation = Quaternion.LookAtLH(Vector3.Zero, Vector3.Up, Vector3.ForwardLH);
+            camera.CurrentRotation = Vector3.Zero;
+            camera.TargetRotation = Vector3.Zero;
 
             MessageBox.Show("All settings have been reset to their default values. Please restart CodeWalker.");
         }
@@ -5637,7 +5735,7 @@ namespace CodeWalker
             ToolbarRotateButton.Checked = false;
             ToolbarScaleButton.Checked = false;
 
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 switch (mode)
                 {
@@ -5675,7 +5773,7 @@ namespace CodeWalker
                 }
             }
 
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 switch (space)
                 {
@@ -5726,7 +5824,7 @@ namespace CodeWalker
                     mode = BoundsShaderMode.Sphere;
                     break;
             }
-            Renderer.boundsmode = mode;
+            renderer.boundsmode = mode;
         }
 
 
@@ -5823,7 +5921,7 @@ namespace CodeWalker
             }
             SelectionMode = mode;
             SelectionModeStr = modestr;
-            Renderer.SelectionMode = mode;
+            renderer.SelectionMode = mode;
 
             if (SelectionModeComboBox.Text != modestr)
             {
@@ -5946,7 +6044,7 @@ namespace CodeWalker
             }
 
 
-            Renderer.SetCameraMode(modestr);
+            renderer.SetCameraMode(modestr);
 
             switch (modestr)
             {
@@ -6020,9 +6118,9 @@ namespace CodeWalker
         {
             float hour = minute / 60.0f;
             UpdateTimeOfDayLabel();
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.SetTimeOfDay(hour);
+                renderer.SetTimeOfDay(hour);
             }
         }
 
@@ -6111,11 +6209,11 @@ namespace CodeWalker
         private void StatsUpdateTimer_Tick(object sender, EventArgs e)
         {
 
-            StatsLabel.Text = Renderer.GetStatusText();
+            StatsLabel.Text = renderer.GetStatusText();
 
-            if (Renderer.timerunning)
+            if (renderer.timerunning)
             {
-                float fv = Renderer.timeofday * 60.0f;
+                float fv = renderer.timeofday * 60.0f;
                 TimeOfDayTrackBar.Value = (int)fv;
                 UpdateTimeOfDayLabel();
             }
@@ -6159,7 +6257,7 @@ namespace CodeWalker
             {
                 if (MouseLButtonDown)
                 {
-                    if (MousedMarker != null)
+                    if (MousedMarker is not null)
                     {
                         if (MousedMarker.IsMovable)
                         {
@@ -6260,7 +6358,7 @@ namespace CodeWalker
                     GrabbedWidget.Position = SelectedItem.WidgetPosition;//in case of any snapping, make sure widget is in correct position at the end
                     GrabbedWidget = null;
                 }
-                if ((e.Location == MouseDownPoint) && (MousedMarker == null))
+                if (e.Location == MouseDownPoint && MousedMarker == null)
                 {
                     //was clicked. but not on a marker... deselect and hide the panel
                     SelectedMarker = null;
@@ -6292,19 +6390,19 @@ namespace CodeWalker
                 }
                 if (MouseRButtonDown)
                 {
-                    if (Renderer.controllightdir)
+                    if (renderer.controllightdir)
                     {
-                        Renderer.lightdirx += (dx * camera.Sensitivity);
-                        Renderer.lightdiry += (dy * camera.Sensitivity);
+                        renderer.lightdirx += (dx * camera.Sensitivity);
+                        renderer.lightdiry += (dy * camera.Sensitivity);
                     }
-                    else if (Renderer.controltimeofday)
+                    else if (renderer.controltimeofday)
                     {
-                        float tod = Renderer.timeofday;
+                        float tod = renderer.timeofday;
                         tod += (dx - dy) / 30.0f;
                         while (tod >= 24.0f) tod -= 24.0f;
                         while (tod < 0.0f) tod += 24.0f;
                         timecycle.SetTime(tod);
-                        Renderer.timeofday = tod;
+                        renderer.timeofday = tod;
 
                         float fv = tod * 60.0f;
                         TimeOfDayTrackBar.Value = (int)fv;
@@ -6359,7 +6457,7 @@ namespace CodeWalker
 
             if (Cursor != Cursors.WaitCursor)
             {
-                if (MousedMarker != null)
+                if (MousedMarker is not null)
                 {
                     if (MousedMarker.IsMovable)
                     {
@@ -6675,32 +6773,32 @@ namespace CodeWalker
 
         private void WireframeCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.shaders.wireframe = WireframeCheckBox.Checked;
+            renderer.shaders.wireframe = WireframeCheckBox.Checked;
         }
 
         private void GrassCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.rendergrass = GrassCheckBox.Checked;
+            renderer.rendergrass = GrassCheckBox.Checked;
         }
 
         private void CarGeneratorsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.rendercars = CarGeneratorsCheckBox.Checked;
+            renderer.rendercars = CarGeneratorsCheckBox.Checked;
         }
 
         private void TimedEntitiesCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.rendertimedents = TimedEntitiesCheckBox.Checked;
+            renderer.rendertimedents = TimedEntitiesCheckBox.Checked;
         }
 
         private void TimedEntitiesAlwaysOnCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.rendertimedentsalways = TimedEntitiesAlwaysOnCheckBox.Checked;
+            renderer.rendertimedentsalways = TimedEntitiesAlwaysOnCheckBox.Checked;
         }
 
         private void InteriorsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderinteriors = InteriorsCheckBox.Checked;
+            renderer.renderinteriors = InteriorsCheckBox.Checked;
         }
 
         private void WaterQuadsCheckBox_CheckedChanged(object sender, EventArgs e)
@@ -6710,12 +6808,12 @@ namespace CodeWalker
 
         private void ProxiesCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderproxies = ProxiesCheckBox.Checked;
+            renderer.renderproxies = ProxiesCheckBox.Checked;
         }
 
         private void HDTexturesCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderhdtextures = HDTexturesCheckBox.Checked;
+            renderer.renderhdtextures = HDTexturesCheckBox.Checked;
         }
 
         private void NearClipUpDown_ValueChanged(object sender, EventArgs e)
@@ -6752,7 +6850,7 @@ namespace CodeWalker
 
         private void PathsDepthClipCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.shaders.PathsDepthClip = PathsDepthClipCheckBox.Checked;
+            renderer.shaders.PathsDepthClip = PathsDepthClipCheckBox.Checked;
         }
 
         private void ErrorConsoleCheckBox_CheckedChanged(object sender, EventArgs e)
@@ -6762,33 +6860,33 @@ namespace CodeWalker
 
         private void DynamicLODCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.usedynamiclod = DynamicLODCheckBox.Checked;
-            ShowYmapChildrenCheckBox.Enabled = !Renderer.usedynamiclod;
+            renderer.usedynamiclod = DynamicLODCheckBox.Checked;
+            ShowYmapChildrenCheckBox.Enabled = !renderer.usedynamiclod;
         }
 
         private void DetailTrackBar_Scroll(object sender, EventArgs e)
         {
-            Renderer.lodthreshold = 50.0f / (0.1f + (float)DetailTrackBar.Value);
+            renderer.lodthreshold = 50.0f / (0.1f + (float)DetailTrackBar.Value);
         }
 
         private void WaitForChildrenCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.waitforchildrentoload = WaitForChildrenCheckBox.Checked;
+            renderer.waitforchildrentoload = WaitForChildrenCheckBox.Checked;
         }
 
         private void ReloadShadersButton_Click(object sender, EventArgs e)
         {
             //### NO LONGER USED
-            if (Renderer.Device == null) return; //can't do this with no device
+            if (renderer.Device == null) return; //can't do this with no device
 
             Cursor = Cursors.WaitCursor;
             pauserendering = true;
 
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 try
                 {
-                    Renderer.ReloadShaders();
+                    renderer.ReloadShaders();
                 }
                 catch (Exception ex)
                 {
@@ -6884,20 +6982,20 @@ namespace CodeWalker
 
         private void MarkerDepthClipCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.markerdepthclip = MarkerDepthClipCheckBox.Checked;
+            renderer.markerdepthclip = MarkerDepthClipCheckBox.Checked;
         }
 
         private void ShadowsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.shaders.shadows = ShadowsCheckBox.Checked;
+                renderer.shaders.shadows = ShadowsCheckBox.Checked;
             }
         }
 
         private void SkydomeCheckbox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderskydome = SkydomeCheckBox.Checked;
+            renderer.renderskydome = SkydomeCheckBox.Checked;
         }
 
         private void BoundsStyleComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -6909,13 +7007,13 @@ namespace CodeWalker
 
         private void BoundsDepthClipCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderboundsclip = BoundsDepthClipCheckBox.Checked;
+            renderer.renderboundsclip = BoundsDepthClipCheckBox.Checked;
         }
 
         private void BoundsRangeTrackBar_Scroll(object sender, EventArgs e)
         {
             float fv = BoundsRangeTrackBar.Value;
-            Renderer.renderboundsmaxdist = fv * fv;
+            renderer.renderboundsmaxdist = fv * fv;
         }
 
         private void MouseSelectCheckBox_CheckedChanged(object sender, EventArgs e)
@@ -6935,7 +7033,7 @@ namespace CodeWalker
 
         private void SkeletonsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderskeletons = SkeletonsCheckBox.Checked;
+            renderer.renderskeletons = SkeletonsCheckBox.Checked;
         }
 
         private void AudioOuterBoundsCheckBox_CheckedChanged(object sender, EventArgs e)
@@ -7113,6 +7211,11 @@ namespace CodeWalker
             f.Show(this);
         }
 
+        private void ToolsMenuConsole_Click(object sender, EventArgs e)
+        {
+            Utils.ConsoleForm.ShowConsole();
+        }
+
         private void ToolsMenuOptions_Click(object sender, EventArgs e)
         {
             ShowSettingsForm();
@@ -7131,42 +7234,42 @@ namespace CodeWalker
             {
                 default:
                 case "Default":
-                    Renderer.shaders.RenderMode = WorldRenderMode.Default;
+                    renderer.shaders.RenderMode = WorldRenderMode.Default;
                     break;
                 case "Single texture":
-                    Renderer.shaders.RenderMode = WorldRenderMode.SingleTexture;
+                    renderer.shaders.RenderMode = WorldRenderMode.SingleTexture;
                     TextureSamplerComboBox.Enabled = true;
                     TextureCoordsComboBox.Enabled = true;
                     break;
                 case "Vertex normals":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexNormals;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexNormals;
                     break;
                 case "Vertex tangents":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexTangents;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexTangents;
                     break;
                 case "Vertex colour 1":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
-                    Renderer.shaders.RenderVertexColourIndex = 1;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
+                    renderer.shaders.RenderVertexColourIndex = 1;
                     break;
                 case "Vertex colour 2":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
-                    Renderer.shaders.RenderVertexColourIndex = 2;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
+                    renderer.shaders.RenderVertexColourIndex = 2;
                     break;
                 case "Vertex colour 3":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
-                    Renderer.shaders.RenderVertexColourIndex = 3;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
+                    renderer.shaders.RenderVertexColourIndex = 3;
                     break;
                 case "Texture coord 1":
-                    Renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
-                    Renderer.shaders.RenderTextureCoordIndex = 1;
+                    renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
+                    renderer.shaders.RenderTextureCoordIndex = 1;
                     break;
                 case "Texture coord 2":
-                    Renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
-                    Renderer.shaders.RenderTextureCoordIndex = 2;
+                    renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
+                    renderer.shaders.RenderTextureCoordIndex = 2;
                     break;
                 case "Texture coord 3":
-                    Renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
-                    Renderer.shaders.RenderTextureCoordIndex = 3;
+                    renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
+                    renderer.shaders.RenderTextureCoordIndex = 3;
                     break;
             }
         }
@@ -7175,7 +7278,7 @@ namespace CodeWalker
         {
             if (TextureSamplerComboBox.SelectedItem is ShaderParamNames)
             {
-                Renderer.shaders.RenderTextureSampler = (ShaderParamNames)TextureSamplerComboBox.SelectedItem;
+                renderer.shaders.RenderTextureSampler = (ShaderParamNames)TextureSamplerComboBox.SelectedItem;
             }
         }
 
@@ -7185,13 +7288,13 @@ namespace CodeWalker
             {
                 default:
                 case "Texture coord 1":
-                    Renderer.shaders.RenderTextureSamplerCoord = 1;
+                    renderer.shaders.RenderTextureSamplerCoord = 1;
                     break;
                 case "Texture coord 2":
-                    Renderer.shaders.RenderTextureSamplerCoord = 2;
+                    renderer.shaders.RenderTextureSamplerCoord = 2;
                     break;
                 case "Texture coord 3":
-                    Renderer.shaders.RenderTextureSamplerCoord = 3;
+                    renderer.shaders.RenderTextureSamplerCoord = 3;
                     break;
             }
 
@@ -7200,7 +7303,7 @@ namespace CodeWalker
         private void CollisionMeshesCheckBox_CheckedChanged(object sender, EventArgs e)
         {
             rendercollisionmeshes = CollisionMeshesCheckBox.Checked;
-            Renderer.rendercollisionmeshes = rendercollisionmeshes;
+            renderer.rendercollisionmeshes = rendercollisionmeshes;
         }
 
         private void CollisionMeshRangeTrackBar_Scroll(object sender, EventArgs e)
@@ -7225,13 +7328,13 @@ namespace CodeWalker
 
         private void CollisionMeshLayerDrawableCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.rendercollisionmeshlayerdrawable = CollisionMeshLayerDrawableCheckBox.Checked;
+            renderer.rendercollisionmeshlayerdrawable = CollisionMeshLayerDrawableCheckBox.Checked;
         }
 
         private void ControlLightDirectionCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.controllightdir = ControlLightDirectionCheckBox.Checked;
-            if (Renderer.controllightdir)
+            renderer.controllightdir = ControlLightDirectionCheckBox.Checked;
+            if (renderer.controllightdir)
             {
                 ControlTimeOfDayCheckBox.Checked = false;
             }
@@ -7239,8 +7342,8 @@ namespace CodeWalker
 
         private void ControlTimeOfDayCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.controltimeofday = ControlTimeOfDayCheckBox.Checked;
-            if (Renderer.controltimeofday)
+            renderer.controltimeofday = ControlTimeOfDayCheckBox.Checked;
+            if (renderer.controltimeofday)
             {
                 ControlLightDirectionCheckBox.Checked = false;
             }
@@ -7248,28 +7351,28 @@ namespace CodeWalker
 
         private void ShowYmapChildrenCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderchildents = ShowYmapChildrenCheckBox.Checked;
+            renderer.renderchildents = ShowYmapChildrenCheckBox.Checked;
         }
 
         private void DeferredShadingCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.shaders.deferred = DeferredShadingCheckBox.Checked;
+                renderer.shaders.deferred = DeferredShadingCheckBox.Checked;
             }
         }
 
         private void HDRRenderingCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.shaders.hdr = HDRRenderingCheckBox.Checked;
+                renderer.shaders.hdr = HDRRenderingCheckBox.Checked;
             }
         }
 
         private void AnisotropicFilteringCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.shaders.AnisotropicFiltering = AnisotropicFilteringCheckBox.Checked;
+            renderer.shaders.AnisotropicFiltering = AnisotropicFilteringCheckBox.Checked;
         }
 
         private void WorldMaxLodComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -7278,25 +7381,25 @@ namespace CodeWalker
             {
                 default:
                 case "ORPHANHD":
-                    Renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_ORPHANHD;
+                    renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_ORPHANHD;
                     break;
                 case "HD":
-                    Renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_HD;
+                    renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_HD;
                     break;
                 case "LOD":
-                    Renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_LOD;
+                    renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_LOD;
                     break;
                 case "SLOD1":
-                    Renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_SLOD1;
+                    renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_SLOD1;
                     break;
                 case "SLOD2":
-                    Renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_SLOD2;
+                    renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_SLOD2;
                     break;
                 case "SLOD3":
-                    Renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_SLOD3;
+                    renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_SLOD3;
                     break;
                 case "SLOD4":
-                    Renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_SLOD4;
+                    renderer.renderworldMaxLOD = rage__eLodType.LODTYPES_DEPTH_SLOD4;
                     break;
             }
         }
@@ -7304,20 +7407,20 @@ namespace CodeWalker
         private void WorldLodDistTrackBar_Scroll(object sender, EventArgs e)
         {
             float loddist = ((float)WorldLodDistTrackBar.Value) * 0.1f;
-            Renderer.renderworldLodDistMult = loddist;
+            renderer.renderworldLodDistMult = loddist;
             WorldLodDistLabel.Text = loddist.ToString("0.0");
         }
 
         private void WorldDetailDistTrackBar_Scroll(object sender, EventArgs e)
         {
             float detdist = ((float)WorldDetailDistTrackBar.Value) * 0.1f;
-            Renderer.renderworldDetailDistMult = detdist;
+            renderer.renderworldDetailDistMult = detdist;
             WorldDetailDistLabel.Text = detdist.ToString("0.0");
         }
 
         private void WorldScriptedYmapsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.ShowScriptedYmaps = WorldScriptedYmapsCheckBox.Checked;
+            renderer.ShowScriptedYmaps = WorldScriptedYmapsCheckBox.Checked;
         }
 
         private void WorldYmapTimeFilterCheckBox_CheckedChanged(object sender, EventArgs e)
@@ -7373,7 +7476,7 @@ namespace CodeWalker
 
         private void WeatherComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            Renderer.SetWeatherType(WeatherComboBox.Text);
+            renderer.SetWeatherType(WeatherComboBox.Text);
         }
 
         private void WeatherRegionComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -7385,35 +7488,35 @@ namespace CodeWalker
         {
             //if (!Monitor.TryEnter(rendersyncroot, 50))
             //{ return; } //couldn't get a lock...
-            Renderer.individualcloudfrag = CloudsComboBox.Text;
+            renderer.individualcloudfrag = CloudsComboBox.Text;
             //Monitor.Exit(rendersyncroot);
         }
 
         private void HDLightsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderlights = HDLightsCheckBox.Checked;
+            renderer.renderlights = HDLightsCheckBox.Checked;
         }
 
         private void LODLightsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderdistlodlights = LODLightsCheckBox.Checked;
-            Renderer.renderlodlights = LODLightsCheckBox.Checked;
+            renderer.renderdistlodlights = LODLightsCheckBox.Checked;
+            renderer.renderlodlights = LODLightsCheckBox.Checked;
         }
 
         private void NaturalAmbientLightCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.rendernaturalambientlight = NaturalAmbientLightCheckBox.Checked;
+            renderer.rendernaturalambientlight = NaturalAmbientLightCheckBox.Checked;
         }
 
         private void ArtificialAmbientLightCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderartificialambientlight = ArtificialAmbientLightCheckBox.Checked;
+            renderer.renderartificialambientlight = ArtificialAmbientLightCheckBox.Checked;
         }
 
         private void TimeStartStopButton_Click(object sender, EventArgs e)
         {
-            Renderer.timerunning = !Renderer.timerunning;
-            TimeStartStopButton.Text = Renderer.timerunning ? "Stop" : "Start";
+            renderer.timerunning = !renderer.timerunning;
+            TimeStartStopButton.Text = renderer.timerunning ? "Stop" : "Start";
         }
 
         private void TimeSpeedTrackBar_Scroll(object sender, EventArgs e)
@@ -7423,9 +7526,9 @@ namespace CodeWalker
             //when tv=0.5, speed=0.5 min/sec
             //when tv=1,  speed=128 min/sec
 
-            Renderer.timespeed = 128.0f * tv * tv * tv * tv * tv * tv * tv * tv;
+            renderer.timespeed = 128.0f * tv * tv * tv * tv * tv * tv * tv * tv;
 
-            TimeSpeedLabel.Text = Renderer.timespeed.ToString("0.###") + " min/sec";
+            TimeSpeedLabel.Text = renderer.timespeed.ToString("0.###") + " min/sec";
         }
 
         private void CameraModeComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -7437,9 +7540,9 @@ namespace CodeWalker
         {
             float det = ((float)MapViewDetailTrackBar.Value) * 0.1f;
             MapViewDetailLabel.Text = det.ToString("0.0#");
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.MapViewDetail = det;
+                renderer.MapViewDetail = det;
             }
         }
 
@@ -7447,7 +7550,7 @@ namespace CodeWalker
         {
             float fov = FieldOfViewTrackBar.Value * 0.01f;
             FieldOfViewLabel.Text = fov.ToString("0.0#");
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 camera.FieldOfView = fov;
                 camera.UpdateProj = true;
@@ -7997,7 +8100,7 @@ namespace CodeWalker
 
         private void RenderEntitiesCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderentities = RenderEntitiesCheckBox.Checked;
+            renderer.renderentities = RenderEntitiesCheckBox.Checked;
         }
 
         private void StatsLabel_DoubleClick(object sender, EventArgs e)

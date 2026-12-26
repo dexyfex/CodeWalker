@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -14,6 +14,8 @@ namespace CodeWalker.Forms
     {
 
         private byte[] data;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public byte[] Data
         {
             get { return data; }
@@ -25,6 +27,8 @@ namespace CodeWalker.Forms
         }
 
         private string fileName;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FileName
         {
             get { return fileName; }
@@ -34,6 +38,8 @@ namespace CodeWalker.Forms
                 UpdateFormTitle();
             }
         }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FilePath { get; set; }
 
 

@@ -1,15 +1,14 @@
-﻿using SharpDX.Direct3D11;
-using SharpDX.DXGI;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
-using MapFlags = SharpDX.Direct3D11.MapFlags;
-using SharpDX;
+using MapFlags = Vortice.Direct3D11.MapFlags;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using CodeWalker.GameFiles;
 using CodeWalker.World;
 
@@ -18,7 +17,7 @@ namespace CodeWalker.Rendering
 
     public struct ShadowShaderVSSceneVars
     {
-        public Matrix ViewProj;
+        public Matrix4x4 ViewProj;
         public Vector4 WindVector;
     }
     public struct ShadowShaderVSEntityVars
@@ -34,7 +33,7 @@ namespace CodeWalker.Rendering
     }
     public struct ShadowShaderVSModelVars
     {
-        public Matrix Transform;
+        public Matrix4x4 Transform;
     }
     //public struct ShadowShaderVSGeomVars
     //{
@@ -56,9 +55,9 @@ namespace CodeWalker.Rendering
     {
         bool disposed = false;
 
-        VertexShader shadowvs;
-        VertexShader shadowvs_skin;
-        PixelShader shadowps;
+        ID3D11VertexShader shadowvs;
+        ID3D11VertexShader shadowvs_skin;
+        ID3D11PixelShader shadowps;
 
         GpuVarsBuffer<ShadowShaderVSSceneVars> VSSceneVars;
         GpuVarsBuffer<ShadowShaderVSEntityVars> VSEntityVars;
@@ -67,8 +66,8 @@ namespace CodeWalker.Rendering
         GpuABuffer<Matrix3_s> BoneMatrices;
         GpuABuffer<Vector4> ClothVertices;
 
-        SamplerState texsampler;
-        SamplerState texsamplerc;
+        ID3D11SamplerState texsampler;
+        ID3D11SamplerState texsamplerc;
         //public bool DecalMode = false;
 
         public Vector4 WindVector { get; set; }
@@ -77,17 +76,17 @@ namespace CodeWalker.Rendering
         bool defaultBoneMatricesBound = false;
 
 
-        private Dictionary<VertexType, InputLayout> layouts = new Dictionary<VertexType, InputLayout>();
+        private Dictionary<VertexType, ID3D11InputLayout> layouts = new Dictionary<VertexType, ID3D11InputLayout>();
 
-        public ShadowShader(Device device)
+        public ShadowShader(ID3D11Device device)
         {
             byte[] vsbytes = PathUtil.ReadAllBytes("Shaders\\ShadowVS.cso");
             byte[] vssbytes = PathUtil.ReadAllBytes("Shaders\\ShadowVS_Skin.cso");
             byte[] psbytes = PathUtil.ReadAllBytes("Shaders\\ShadowPS.cso");
 
-            shadowvs = new VertexShader(device, vsbytes);
-            shadowvs_skin = new VertexShader(device, vssbytes);
-            shadowps = new PixelShader(device, psbytes);
+            shadowvs = device.CreateVertexShader(vsbytes);
+            shadowvs_skin = device.CreateVertexShader(vssbytes);
+            shadowps = device.CreatePixelShader(psbytes);
 
 
             VSSceneVars = new GpuVarsBuffer<ShadowShaderVSSceneVars>(device);
@@ -99,65 +98,65 @@ namespace CodeWalker.Rendering
 
 
             //supported layouts - requires Position, Normal, Colour, Texcoord
-            layouts.Add(VertexType.Default, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.Default)));
-            layouts.Add(VertexType.DefaultEx, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.DefaultEx)));
-            layouts.Add(VertexType.PNCCT, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCCT)));
-            layouts.Add(VertexType.PNCCTTTT, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCCTTTT)));
-            layouts.Add(VertexType.PNCTTTX, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCTTTX)));
-            layouts.Add(VertexType.PNCTTTX_2, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCTTTX_2)));
-            layouts.Add(VertexType.PNCTTTX_3, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCTTTX_3)));
-            layouts.Add(VertexType.PNCTTTTX, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCTTTTX)));
-            layouts.Add(VertexType.PNCTTX, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCTTX)));
-            layouts.Add(VertexType.PNCCTTX, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCCTTX)));
-            layouts.Add(VertexType.PNCCTTX_2, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCCTTX_2)));
-            layouts.Add(VertexType.PNCCTTTX, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCCTTTX)));
-            layouts.Add(VertexType.PNCCTT, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCCTT)));
-            layouts.Add(VertexType.PNCCTX, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCCTX)));
-            layouts.Add(VertexType.PNCH2, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCH2, VertexDeclarationTypes.GTAV3)));
-            layouts.Add(VertexType.PCCH2H4, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PCCH2H4, VertexDeclarationTypes.GTAV2)));
-            layouts.Add(VertexType.PNCTT, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCTT)));
-            layouts.Add(VertexType.PNCTTT, new InputLayout(device, vsbytes, VertexTypeGTAV.GetLayout(VertexType.PNCTTT)));
+            layouts.Add(VertexType.Default, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.Default), vsbytes));
+            layouts.Add(VertexType.DefaultEx, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.DefaultEx), vsbytes));
+            layouts.Add(VertexType.PNCCT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCT), vsbytes));
+            layouts.Add(VertexType.PNCCTTTT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTTTT), vsbytes));
+            layouts.Add(VertexType.PNCTTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCTTTX), vsbytes));
+            layouts.Add(VertexType.PNCTTTX_2, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCTTTX_2), vsbytes));
+            layouts.Add(VertexType.PNCTTTX_3, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCTTTX_3), vsbytes));
+            layouts.Add(VertexType.PNCTTTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCTTTTX), vsbytes));
+            layouts.Add(VertexType.PNCTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCTTX), vsbytes));
+            layouts.Add(VertexType.PNCCTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTTX), vsbytes));
+            layouts.Add(VertexType.PNCCTTX_2, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTTX_2), vsbytes));
+            layouts.Add(VertexType.PNCCTTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTTTX), vsbytes));
+            layouts.Add(VertexType.PNCCTT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTT), vsbytes));
+            layouts.Add(VertexType.PNCCTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCCTX), vsbytes));
+            layouts.Add(VertexType.PNCH2, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCH2, VertexDeclarationTypes.GTAV3), vsbytes));
+            layouts.Add(VertexType.PCCH2H4, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PCCH2H4, VertexDeclarationTypes.GTAV2), vsbytes));
+            layouts.Add(VertexType.PNCTT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCTT), vsbytes));
+            layouts.Add(VertexType.PNCTTT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PNCTTT), vsbytes));
 
-            layouts.Add(VertexType.PBBNCT, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCT)));
-            layouts.Add(VertexType.PBBNCTX, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCTX)));
-            layouts.Add(VertexType.PBBNCTT, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCTT)));
-            layouts.Add(VertexType.PBBNCTTT, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCTTT)));
-            layouts.Add(VertexType.PBBNCCT, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCCT)));
-            layouts.Add(VertexType.PBBNCCTT, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCCTT)));//TODO
-            layouts.Add(VertexType.PBBNCCTX, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCCTX)));
-            layouts.Add(VertexType.PBBNCTTX, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCTTX)));
-            layouts.Add(VertexType.PBBNCTTTX, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCTTTX)));//TODO
-            layouts.Add(VertexType.PBBNCCTTX, new InputLayout(device, vssbytes, VertexTypeGTAV.GetLayout(VertexType.PBBNCCTTX)));//TODO
+            layouts.Add(VertexType.PBBNCT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCT), vssbytes));
+            layouts.Add(VertexType.PBBNCTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCTX), vssbytes));
+            layouts.Add(VertexType.PBBNCTT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCTT), vssbytes));
+            layouts.Add(VertexType.PBBNCTTT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCTTT), vssbytes));
+            layouts.Add(VertexType.PBBNCCT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCCT), vssbytes));
+            layouts.Add(VertexType.PBBNCCTT, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCCTT), vssbytes));//TODO
+            layouts.Add(VertexType.PBBNCCTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCCTX), vssbytes));
+            layouts.Add(VertexType.PBBNCTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCTTX), vssbytes));
+            layouts.Add(VertexType.PBBNCTTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCTTTX), vssbytes));//TODO
+            layouts.Add(VertexType.PBBNCCTTX, device.CreateInputLayout(VertexTypeGTAV.GetLayout(VertexType.PBBNCCTTX), vssbytes));//TODO
             //PBBCCT todo
             //PBBNC todo
 
 
 
-            texsampler = new SamplerState(device, new SamplerStateDescription()
+            texsampler = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
                 AddressW = TextureAddressMode.Wrap,
-                BorderColor = Color.Black,
-                ComparisonFunction = Comparison.Always,
+                BorderColor = Color.Black.ToVortice(),
+                ComparisonFunc = ComparisonFunction.Always,
                 Filter = Filter.MinMagMipLinear,
-                MaximumAnisotropy = 1,
-                MaximumLod = float.MaxValue,
-                MinimumLod = 0,
-                MipLodBias = 0,
+                MaxAnisotropy = 1,
+                MaxLOD = float.MaxValue,
+                MinLOD = 0,
+                MipLODBias = 0,
             });
-            texsamplerc = new SamplerState(device, new SamplerStateDescription()
+            texsamplerc = device.CreateSamplerState(new SamplerDescription()
             {
                 AddressU = TextureAddressMode.Clamp,
                 AddressV = TextureAddressMode.Clamp,
                 AddressW = TextureAddressMode.Clamp,
-                BorderColor = Color.Black,
-                ComparisonFunction = Comparison.Always,
+                BorderColor = Color.Black.ToVortice(),
+                ComparisonFunc = ComparisonFunction.Always,
                 Filter = Filter.MinMagMipPoint,
-                MaximumAnisotropy = 1,
-                MaximumLod = float.MaxValue,
-                MinimumLod = 0,
-                MipLodBias = 0,
+                MaxAnisotropy = 1,
+                MaxLOD = float.MaxValue,
+                MinLOD = 0,
+                MipLODBias = 0,
             });
 
 
@@ -174,17 +173,17 @@ namespace CodeWalker.Rendering
 
 
 
-        public override void SetShader(DeviceContext context)
+        public override void SetShader(ID3D11DeviceContext context)
         {
-            context.PixelShader.Set(shadowps);
+            context.PSSetShader(shadowps);
         }
 
-        public override bool SetInputLayout(DeviceContext context, VertexType type)
+        public override bool SetInputLayout(ID3D11DeviceContext context, VertexType type)
         {
-            InputLayout l;
+            ID3D11InputLayout l;
             if (layouts.TryGetValue(type, out l))
             {
-                VertexShader vs = shadowvs;
+                ID3D11VertexShader vs = shadowvs;
                 switch (type)
                 {
                     case VertexType.PBBNCT:
@@ -201,27 +200,27 @@ namespace CodeWalker.Rendering
                         break;
                 }
 
-                context.VertexShader.Set(vs);
+                context.VSSetShader(vs);
 
 
-                context.InputAssembler.InputLayout = l;
+                context.IASetInputLayout(l);
                 return true;
             }
             return false;
         }
 
-        public override void SetSceneVars(DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
+        public override void SetSceneVars(ID3D11DeviceContext context, Camera camera, Shadowmap shadowmap, ShaderGlobalLights lights)
         {
         }
-        public void SetSceneVars(DeviceContext context, Matrix shadowviewproj)
+        public void SetSceneVars(ID3D11DeviceContext context, Matrix4x4 shadowviewproj)
         {
-            VSSceneVars.Vars.ViewProj = Matrix.Transpose(shadowviewproj);
+            VSSceneVars.Vars.ViewProj = Matrix4x4.Transpose(shadowviewproj);
             VSSceneVars.Vars.WindVector = WindVector;
             VSSceneVars.Update(context);
             VSSceneVars.SetVSCBuffer(context, 0);
         }
 
-        public override void SetEntityVars(DeviceContext context, ref RenderableInst rend)
+        public override void SetEntityVars(ID3D11DeviceContext context, ref RenderableInst rend)
         {
             VSEntityVars.Vars.CamRel = new Vector4(rend.CamRel, 0.0f);
             VSEntityVars.Vars.Orientation = rend.Orientation;
@@ -233,7 +232,7 @@ namespace CodeWalker.Rendering
             VSEntityVars.SetVSCBuffer(context, 1);
         }
 
-        public override void SetModelVars(DeviceContext context, RenderableModel model)
+        public override void SetModelVars(ID3D11DeviceContext context, RenderableModel model)
         {
             if ((model.Owner.Skeleton?.BoneTransforms != null) && (model.Owner.Skeleton.BoneTransforms.Length > 0))
             {
@@ -251,12 +250,12 @@ namespace CodeWalker.Rendering
             }
 
             if (!model.UseTransform) return;
-            VSModelVars.Vars.Transform = Matrix.Transpose(model.Transform);
+            VSModelVars.Vars.Transform = Matrix4x4.Transpose(model.Transform);
             VSModelVars.Update(context);
             VSModelVars.SetVSCBuffer(context, 2);
         }
 
-        public override void SetGeomVars(DeviceContext context, RenderableGeometry geom)
+        public override void SetGeomVars(ID3D11DeviceContext context, RenderableGeometry geom)
         {
             RenderableTexture texture = null; // ((geom.Textures != null) && (geom.Textures.Length > 0)) ? geom.Textures[0] : null;
             //RenderableTexture tintpal = null;
@@ -361,9 +360,9 @@ namespace CodeWalker.Rendering
             GeomVars.SetPSCBuffer(context, 0);
             GeomVars.SetVSCBuffer(context, 3);
 
-            context.VertexShader.SetSampler(0, texsamplerc);
-            context.PixelShader.SetSampler(0, texsampler);
-            //context.PixelShader.SetSampler(1, texsamplerc);
+            context.VSSetSampler(0, texsamplerc);
+            context.PSSetSampler(0, texsampler);
+            //context.PSSetSampler(1, texsamplerc);
             if (usediff)
             {
                 texture.SetPSResource(context, 0);
@@ -378,31 +377,31 @@ namespace CodeWalker.Rendering
 
         }
 
-        public void SetBoneMatrices(DeviceContext context, Matrix3_s[] matrices)
+        public void SetBoneMatrices(ID3D11DeviceContext context, Matrix3_s[] matrices)
         {
             BoneMatrices.Update(context, matrices);
             BoneMatrices.SetVSCBuffer(context, 7);
         }
 
-        public void SetClothVertices(DeviceContext context, Vector4[] vertices)
+        public void SetClothVertices(ID3D11DeviceContext context, Vector4[] vertices)
         {
             ClothVertices.Update(context, vertices);
             ClothVertices.SetVSCBuffer(context, 8);
         }
 
 
-        public override void UnbindResources(DeviceContext context)
+        public override void UnbindResources(ID3D11DeviceContext context)
         {
-            context.VertexShader.SetConstantBuffer(0, null);
-            context.VertexShader.SetConstantBuffer(1, null);
-            context.VertexShader.SetConstantBuffer(2, null);
-            context.VertexShader.SetConstantBuffer(3, null);
-            context.PixelShader.SetConstantBuffer(0, null);
-            context.VertexShader.SetSampler(0, null);
-            context.PixelShader.SetSampler(0, null);
-            context.PixelShader.SetShaderResource(0, null);
-            context.VertexShader.Set(null);
-            context.PixelShader.Set(null);
+            context.VSSetConstantBuffer(0, null);
+            context.VSSetConstantBuffer(1, null);
+            context.VSSetConstantBuffer(2, null);
+            context.VSSetConstantBuffer(3, null);
+            context.PSSetConstantBuffer(0, null);
+            context.VSSetSampler(0, null);
+            context.PSSetSampler(0, null);
+            context.PSSetShaderResource(0, null);
+            context.VSSetShader(null);
+            context.PSSetShader(null);
         }
 
 
@@ -421,7 +420,7 @@ namespace CodeWalker.Rendering
                 texsamplerc = null;
             }
 
-            foreach (InputLayout layout in layouts.Values)
+            foreach (ID3D11InputLayout layout in layouts.Values)
             {
                 layout.Dispose();
             }

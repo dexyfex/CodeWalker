@@ -1,7 +1,8 @@
-﻿using CodeWalker.GameFiles;
-using SharpDX;
-using SharpDX.Direct3D11;
-using SharpDX.DXGI;
+using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -51,9 +52,9 @@ namespace CodeWalker.Rendering
             }
         }
 
-        public static InputElement[] GetLayout(VertexType componentsFlags, VertexDeclarationTypes componentsTypes = VertexDeclarationTypes.GTAV1)
+        public static InputElementDescription[] GetLayout(VertexType componentsFlags, VertexDeclarationTypes componentsTypes = VertexDeclarationTypes.GTAV1)
         {
-            List<InputElement> inputElements = new List<InputElement>();
+            List<InputElementDescription> inputElements = new List<InputElementDescription>();
 
             var types = (ulong)componentsTypes;
             var flags = (uint)componentsFlags;
@@ -74,7 +75,7 @@ namespace CodeWalker.Rendering
                     if (componentTypeSize == 0 || format == Format.Unknown) continue;
 
                     int index = inputElements.Where(e => e.SemanticName.Equals(Semantics[k])).Count();
-                    inputElements.Add(new InputElement(Semantics[k], index, format, offset, 0));
+                    inputElements.Add(new InputElementDescription(Semantics[k], (uint)index, format, (uint)offset, 0));
 
                     offset += componentTypeSize;
                 }

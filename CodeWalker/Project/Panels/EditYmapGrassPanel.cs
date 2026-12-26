@@ -1,10 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Windows.Forms;
 using CodeWalker.GameFiles;
 using CodeWalker.Utils;
 using CodeWalker.World;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 
 // TODO
 // - COMPLETED -- Optimization feature.
@@ -31,6 +33,7 @@ namespace CodeWalker.Project.Panels
             InitializeComponent();
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YmapGrassInstanceBatch CurrentBatch { get; set; }
 
         #region Form

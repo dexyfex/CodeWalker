@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CCreatureMetaData>
+ <shaderVariableComponents itemType="CShaderVariableComponent">
+  <Item>
+   <pedcompID value="3" />
+   <maskID value="1" />
+   <shaderVariableHashString>cw_test_shadervar</shaderVariableHashString>
+   <tracks>1 2</tracks>
+   <ids>100 65535</ids>
+   <components>0 1</components>
+  </Item>
+ </shaderVariableComponents>
+ <pedPropExpressions itemType="CPedPropExpressionData">
+  <Item>
+   <pedPropID value="0" />
+   <pedPropVarIndex value="-1" />
+   <pedPropExpressionIndex value="2" />
+   <tracks>33</tracks>
+   <ids>12345</ids>
+   <types>2</types>
+   <components>3</components>
+  </Item>
+ </pedPropExpressions>
+ <pedCompExpressions itemType="CPedCompExpressionData">
+  <Item>
+   <pedCompID value="1" />
+   <pedCompVarIndex value="4" />
+   <pedCompExpressionIndex value="0" />
+   <tracks>33 33 33</tracks>
+   <ids>1 2 3</ids>
+   <types>2 2 2</types>
+   <components>0 1 2</components>
+  </Item>
+ </pedCompExpressions>
+</CCreatureMetaData>

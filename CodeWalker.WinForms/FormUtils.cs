@@ -1,10 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+
+using Microsoft.Win32;
+
 using WeifenLuo.WinFormsUI.Docking;
 using Point = System.Drawing.Point;
 
@@ -240,34 +243,18 @@ namespace CodeWalker
         {
             if (Environment.OSVersion.Version.Major >= 6)
             {
-                var ofd = new OpenFileDialog();
-                ofd.Filter = "Folders|\n";
-                ofd.AddExtension = false;
-                ofd.CheckFileExists = false;
+                var ofd = new OpenFolderDialog();
                 ofd.DereferenceLinks = true;
                 ofd.Multiselect = false;
                 ofd.InitialDirectory = fbd.SelectedPath;
 
-                int result = 0;
-                var ns = "System.Windows.Forms";
-                var asmb = Assembly.GetAssembly(typeof(OpenFileDialog));
-                var dialogint = GetType(asmb, ns, "FileDialogNative.IFileDialog");
-                var dialog = Call(typeof(OpenFileDialog), ofd, "CreateVistaDialog");
-                Call(typeof(OpenFileDialog), ofd, "OnBeforeVistaDialog", dialog);
-                var options = Convert.ToUInt32(Call(typeof(FileDialog), ofd, "GetOptions"));
-                options |= Convert.ToUInt32(GetEnumValue(asmb, ns, "FileDialogNative.FOS", "FOS_PICKFOLDERS"));
-                Call(dialogint, dialog, "SetOptions", options);
-                var pfde = New(asmb, ns, "FileDialog.VistaDialogEvents", ofd);
-                var parameters = new object[] { pfde, (uint)0 };
-                Call(dialogint, dialog, "Advise", parameters);
-                var adviseres = Convert.ToUInt32(parameters[1]);
-                try { result = Convert.ToInt32(Call(dialogint, dialog, "Show", hWndOwner)); }
-                finally { Call(dialogint, dialog, "Unadvise", adviseres); }
-                GC.KeepAlive(pfde);
+                ofd.ValidateNames = true;
 
-                fbd.SelectedPath = ofd.FileName;
+                var result = ofd.ShowDialog() ?? false;
 
-                return (result == 0) ? DialogResult.OK : DialogResult.Cancel;
+                fbd.SelectedPath = ofd.FolderName;
+
+                return result ? DialogResult.OK : DialogResult.Cancel;
             }
             else
             {
@@ -276,9 +263,9 @@ namespace CodeWalker
         }
 
 
-        private static Type GetType(Assembly asmb, string ns, string name)
+        private static Type? GetType(Assembly asmb, string ns, string name)
         {
-            Type type = null;
+            Type? type = null;
             string[] names = name.Split('.');
             if (names.Length > 0)
             {
@@ -286,26 +273,26 @@ namespace CodeWalker
             }
             for (int i = 1; i < names.Length; i++)
             {
-                type = type.GetNestedType(names[i], BindingFlags.NonPublic);
+                type = type?.GetNestedType(names[i], BindingFlags.NonPublic);
             }
             return type;
         }
-        private static object Call(Type type, object obj, string func, params object[] parameters)
+        private static object? Call(Type type, object? obj, string func, params object?[]? parameters)
         {
             var mi = type.GetMethod(func, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             if (mi == null) return null;
             return mi.Invoke(obj, parameters);
         }
-        private static object GetEnumValue(Assembly asmb, string ns, string typeName, string name)
+        private static object? GetEnumValue(Assembly asmb, string ns, string typeName, string name)
         {
             var type = GetType(asmb, ns, typeName);
-            var fieldInfo = type.GetField(name);
-            return fieldInfo.GetValue(null);
+            var fieldInfo = type?.GetField(name);
+            return fieldInfo?.GetValue(null);
         }
-        private static object New(Assembly asmb, string ns, string name, params object[] parameters)
+        private static object? New(Assembly asmb, string ns, string name, params object?[]? parameters)
         {
             var type = GetType(asmb, ns, name);
-            var ctorInfos = type.GetConstructors();
+            var ctorInfos = type?.GetConstructors() ?? [];
             foreach (ConstructorInfo ci in ctorInfos)
             {
                 try { return ci.Invoke(parameters); }
@@ -352,7 +339,27 @@ namespace CodeWalker
 
     public static class FormTheme
     {
+        /// <summary>The theme setting that follows Windows' app mode: Dark when it's dark, otherwise the window's usual light theme.</summary>
+        public const string SystemThemeName = "System";
+
+        public static string ResolveTheme(string theme, string lightTheme)
+        {
+            if (theme != SystemThemeName) return theme;
+            return (Application.SystemColorMode == SystemColorMode.Dark) ? "Dark" : lightTheme;
+        }
+
         public static void SetTheme(Control form, ThemeBase theme)
+        {
+            SetColors(form, (theme is VS2015DarkTheme) ? theme.ColorPalette.MainWindowActive.Background : null);
+        }
+
+        /// <summary>Colours the form's controls for the theme, or for Windows when theme is null.</summary>
+        public static void SetTheme(Control form, WindowTheme? theme)
+        {
+            SetColors(form, (theme?.IsDark == true) ? theme.Background : null);
+        }
+
+        private static void SetColors(Control form, Color? darkBackground)
         {
             form.BackColor = SystemColors.Control;
             form.ForeColor = SystemColors.ControlText;
@@ -362,12 +369,12 @@ namespace CodeWalker
             var disfore = form.ForeColor;
             var btnback = Color.Transparent;
 
-            if (theme is VS2015DarkTheme)
+            if (darkBackground is Color dark)
             {
-                form.BackColor = theme.ColorPalette.MainWindowActive.Background;
+                form.BackColor = dark;
                 form.ForeColor = Color.White;
                 txtback = Color.FromArgb(72, 75, 82);// form.BackColor;
-                wndback = theme.ColorPalette.MainWindowActive.Background;
+                wndback = dark;
                 disback = form.BackColor;// Color.FromArgb(32,32,32);
                 disfore = Color.DarkGray;
                 btnback = form.BackColor;
@@ -395,7 +402,7 @@ namespace CodeWalker
                 }
                 else if ((c is TextBox))
                 {
-                    var txtbox = c as TextBox;
+                    var txtbox = (TextBox)c;
                     c.ForeColor = txtbox.ReadOnly ? disfore : form.ForeColor;
                     c.BackColor = txtbox.ReadOnly ? disback : txtback;
                 }
@@ -408,7 +415,7 @@ namespace CodeWalker
                 {
                     c.ForeColor = form.ForeColor;
                     c.BackColor = wndback;
-                    (c as TreeView).LineColor = form.ForeColor;
+                    ((TreeView)c).LineColor = form.ForeColor;
                 }
 
             }

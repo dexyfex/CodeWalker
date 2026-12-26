@@ -1,4 +1,5 @@
-﻿using System;
+using CodeWalker.Core.GameFiles.Utils;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -7,154 +8,153 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml;
 
-namespace CodeWalker.GameFiles
+namespace CodeWalker.GameFiles;
+
+[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class GtxdFile : GameFile, PackedFile
 {
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class GtxdFile : GameFile, PackedFile
+
+    public RbfFile Rbf { get; set; }
+
+
+    public Dictionary<string, string> TxdRelationships { get; set; }
+
+
+
+
+    public GtxdFile() : base(null, GameFileType.Gtxd)
+    {
+    }
+    public GtxdFile(RpfFileEntry entry) : base(entry, GameFileType.Gtxd)
+    {
+    }
+
+
+
+    public void Load(byte[] data, RpfFileEntry entry)
+    {
+        RpfFileEntry = entry;
+        Name = entry.Name;
+        FilePath = Name;
+
+
+        if (entry.NameLower.EndsWith(".ymt"))
+        {
+            MemoryStream ms = new MemoryStream(data);
+            if (RbfFile.IsRBF(ms))
+            {
+                Rbf = new RbfFile();
+                var rbfstruct = Rbf.Load(ms);
+
+                if (rbfstruct.Name == "CMapParentTxds")
+                {
+                    LoadTxdRelationships(rbfstruct);
+                }
+
+                Loaded = true;
+                return;
+            }
+            else
+            {
+                //not an RBF file...
+            }
+        }
+        else if (entry.NameLower.EndsWith(".meta"))
+        {
+            //required for update\x64\dlcpacks\mpheist\dlc.rpf\common\data\gtxd.meta and update\x64\dlcpacks\mpluxe\dlc.rpf\common\data\gtxd.meta
+            string xml = TextUtil.GetUTF8Text(data);
+
+            LoadTxdRelationships(xml);
+            Loaded = true;
+        }
+
+
+    }
+
+
+    private void LoadTxdRelationships(RbfStructure rbfstruct)
     {
 
-        public RbfFile Rbf { get; set; }
-
-
-        public Dictionary<string, string> TxdRelationships { get; set; }
-
-
-
-
-        public GtxdFile() : base(null, GameFileType.Gtxd)
+        TxdRelationships = new Dictionary<string, string>();
+        //StringBuilder sblist = new StringBuilder();
+        foreach (var child in rbfstruct.Children)
         {
-        }
-        public GtxdFile(RpfFileEntry entry) : base(entry, GameFileType.Gtxd)
-        {
-        }
-
-
-
-        public void Load(byte[] data, RpfFileEntry entry)
-        {
-            RpfFileEntry = entry;
-            Name = entry.Name;
-            FilePath = Name;
-
-
-            if (entry.NameLower.EndsWith(".ymt"))
+            var childstruct = child as RbfStructure;
+            if ((childstruct != null) && (childstruct.Name == "txdRelationships"))
             {
-                MemoryStream ms = new MemoryStream(data);
-                if (RbfFile.IsRBF(ms))
+                foreach (var txdrel in childstruct.Children)
                 {
-                    Rbf = new RbfFile();
-                    var rbfstruct = Rbf.Load(ms);
-
-                    if (rbfstruct.Name == "CMapParentTxds")
+                    var txdrelstruct = txdrel as RbfStructure;
+                    if ((txdrelstruct != null) && (txdrelstruct.Name == "item"))
                     {
-                        LoadTxdRelationships(rbfstruct);
-                    }
-
-                    Loaded = true;
-                    return;
-                }
-                else
-                {
-                    //not an RBF file...
-                }
-            }
-            else if (entry.NameLower.EndsWith(".meta"))
-            {
-                //required for update\x64\dlcpacks\mpheist\dlc.rpf\common\data\gtxd.meta and update\x64\dlcpacks\mpluxe\dlc.rpf\common\data\gtxd.meta
-                string xml = TextUtil.GetUTF8Text(data);
-
-                LoadTxdRelationships(xml);
-                Loaded = true;
-            }
-
-
-        }
-
-
-        private void LoadTxdRelationships(RbfStructure rbfstruct)
-        {
-
-            TxdRelationships = new Dictionary<string, string>();
-            //StringBuilder sblist = new StringBuilder();
-            foreach (var child in rbfstruct.Children)
-            {
-                var childstruct = child as RbfStructure;
-                if ((childstruct != null) && (childstruct.Name == "txdRelationships"))
-                {
-                    foreach (var txdrel in childstruct.Children)
-                    {
-                        var txdrelstruct = txdrel as RbfStructure;
-                        if ((txdrelstruct != null) && (txdrelstruct.Name == "item"))
+                        string parentstr = string.Empty;
+                        string childstr = string.Empty;
+                        foreach (var item in txdrelstruct.Children)
                         {
-                            string parentstr = string.Empty;
-                            string childstr = string.Empty;
-                            foreach (var item in txdrelstruct.Children)
+                            var itemstruct = item as RbfStructure;
+                            if ((itemstruct != null))
                             {
-                                var itemstruct = item as RbfStructure;
-                                if ((itemstruct != null))
+                                var strbytes = itemstruct.Children[0] as RbfBytes;
+                                string thisstr = string.Empty;
+                                if (strbytes != null)
                                 {
-                                    var strbytes = itemstruct.Children[0] as RbfBytes;
-                                    string thisstr = string.Empty;
-                                    if (strbytes != null)
-                                    {
-                                        thisstr = Encoding.ASCII.GetString(strbytes.Value).Replace("\0", "");
-                                    }
-                                    switch (item.Name)
-                                    {
-                                        case "parent":
-                                            parentstr = thisstr;
-                                            break;
-                                        case "child":
-                                            childstr = thisstr;
-                                            break;
-                                    }
+                                    thisstr = Encoding.ASCII.GetString(strbytes.Value).Replace("\0", "");
                                 }
+                                switch (item.Name)
+                                {
+                                    case "parent":
+                                        parentstr = thisstr;
+                                        break;
+                                    case "child":
+                                        childstr = thisstr;
+                                        break;
+                                }
+                            }
 
-                            }
-                            if ((!string.IsNullOrEmpty(parentstr)) && (!string.IsNullOrEmpty(childstr)))
+                        }
+                        if ((!string.IsNullOrEmpty(parentstr)) && (!string.IsNullOrEmpty(childstr)))
+                        {
+                            if (!TxdRelationships.ContainsKey(childstr))
                             {
-                                if (!TxdRelationships.ContainsKey(childstr))
-                                {
-                                    TxdRelationships.Add(childstr, parentstr);
-                                }
-                                else
-                                {
-                                }
-                                //sblist.AppendLine(childstr + ": " + parentstr);
+                                TxdRelationships.Add(childstr, parentstr);
                             }
+                            else
+                            {
+                            }
+                            //sblist.AppendLine(childstr + ": " + parentstr);
                         }
                     }
                 }
             }
-            //string alltxdmap = sblist.ToString();
-            //if (!string.IsNullOrEmpty(alltxdmap))
-            //{
-            //}
-
         }
+        //string alltxdmap = sblist.ToString();
+        //if (!string.IsNullOrEmpty(alltxdmap))
+        //{
+        //}
+
+    }
 
 
 
-        private void LoadTxdRelationships(string xml)
+    private void LoadTxdRelationships(string xml)
+    {
+        XmlDocument xmldoc = new XmlDocument(XmlUtils.NameTable);
+        xmldoc.LoadXml(xml); //maybe better load xml.ToLower() and use "cmapparenttxds/txdrelationships/item" as xpath?
+        XmlNodeList items = xmldoc.SelectNodesFast("CMapParentTxds/txdRelationships/Item | CMapParentTxds/txdRelationships/item");
+
+        TxdRelationships = new Dictionary<string, string>();
+        for (int i = 0; i < items.Count; i++)
         {
-            XmlDocument xmldoc = new XmlDocument();
-            xmldoc.LoadXml(xml); //maybe better load xml.ToLower() and use "cmapparenttxds/txdrelationships/item" as xpath?
-            XmlNodeList items = xmldoc.SelectNodes("CMapParentTxds/txdRelationships/Item | CMapParentTxds/txdRelationships/item");
+            string parentstr = Xml.GetChildInnerText(items[i], "parent");
+            string childstr = Xml.GetChildInnerText(items[i], "child");
 
-            TxdRelationships = new Dictionary<string, string>();
-            for (int i = 0; i < items.Count; i++)
+            if ((!string.IsNullOrEmpty(parentstr)) && (!string.IsNullOrEmpty(childstr)))
             {
-                string parentstr = Xml.GetChildInnerText(items[i], "parent");
-                string childstr = Xml.GetChildInnerText(items[i], "child");
-
-                if ((!string.IsNullOrEmpty(parentstr)) && (!string.IsNullOrEmpty(childstr)))
+                if (!TxdRelationships.ContainsKey(childstr))
                 {
-                    if (!TxdRelationships.ContainsKey(childstr))
-                    {
-                        TxdRelationships.Add(childstr, parentstr);
-                    }
+                    TxdRelationships.Add(childstr, parentstr);
                 }
             }
         }
-
     }
+
 }

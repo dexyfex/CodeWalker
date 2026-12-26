@@ -1,22 +1,19 @@
-﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
 using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
-using WeifenLuo.WinFormsUI.Docking;
 
 namespace CodeWalker.Project.Panels
 {
     public partial class EditYmapPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YmapFile Ymap { get; set; }
 
         private bool populatingui = false;
@@ -497,7 +494,7 @@ namespace CodeWalker.Project.Panels
             Vector3 v = FloatUtil.ParseVector3String(YmapEntitiesExtentsMinTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (Ymap._CMapData.entitiesExtentsMin != v)
+                if (!Vector3.NearEqual(Ymap._CMapData.entitiesExtentsMin, v))
                 {
                     Ymap._CMapData.entitiesExtentsMin = v;
                     SetYmapHasChanged(true);
@@ -512,7 +509,7 @@ namespace CodeWalker.Project.Panels
             Vector3 v = FloatUtil.ParseVector3String(YmapEntitiesExtentsMaxTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (Ymap._CMapData.entitiesExtentsMax != v)
+                if (!Vector3.NearEqual(Ymap._CMapData.entitiesExtentsMax, v))
                 {
                     Ymap._CMapData.entitiesExtentsMax = v;
                     SetYmapHasChanged(true);
@@ -527,7 +524,7 @@ namespace CodeWalker.Project.Panels
             Vector3 v = FloatUtil.ParseVector3String(YmapStreamingExtentsMinTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (Ymap._CMapData.streamingExtentsMin != v)
+                if (!Vector3.NearEqual(Ymap._CMapData.streamingExtentsMin, v))
                 {
                     Ymap._CMapData.streamingExtentsMin = v;
                     SetYmapHasChanged(true);
@@ -542,7 +539,7 @@ namespace CodeWalker.Project.Panels
             Vector3 v = FloatUtil.ParseVector3String(YmapStreamingExtentsMaxTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (Ymap._CMapData.streamingExtentsMax != v)
+                if (!Vector3.NearEqual(Ymap._CMapData.streamingExtentsMax, v))
                 {
                     Ymap._CMapData.streamingExtentsMax = v;
                     SetYmapHasChanged(true);

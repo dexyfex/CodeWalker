@@ -1,4 +1,4 @@
-﻿using CodeWalker.WinForms;
+using CodeWalker.WinForms;
 
 namespace CodeWalker
 {
@@ -233,6 +233,7 @@ namespace CodeWalker
             this.ToolsMenuExtractTextures = new System.Windows.Forms.ToolStripMenuItem();
             this.ToolsMenuExtractRawFiles = new System.Windows.Forms.ToolStripMenuItem();
             this.ToolsMenuExtractShaders = new System.Windows.Forms.ToolStripMenuItem();
+            this.ToolsMenuConsole = new System.Windows.Forms.ToolStripMenuItem();
             this.ToolsMenuOptions = new System.Windows.Forms.ToolStripMenuItem();
             this.ToolbarPanel = new System.Windows.Forms.Panel();
             this.Toolbar = new CodeWalker.WinForms.ToolStripFix();
@@ -2762,6 +2763,7 @@ namespace CodeWalker
             this.ToolsMenuExtractTextures,
             this.ToolsMenuExtractRawFiles,
             this.ToolsMenuExtractShaders,
+            this.ToolsMenuConsole,
             this.ToolsMenuOptions});
             this.ToolsMenu.Name = "ToolsMenu";
             this.ToolsMenu.Size = new System.Drawing.Size(171, 356);
@@ -2876,6 +2878,13 @@ namespace CodeWalker
             this.ToolsMenuExtractShaders.Size = new System.Drawing.Size(170, 22);
             this.ToolsMenuExtractShaders.Text = "Extract shaders...";
             this.ToolsMenuExtractShaders.Click += new System.EventHandler(this.ToolsMenuExtractShaders_Click);
+            // 
+            // ToolsMenuConsole
+            // 
+            this.ToolsMenuConsole.Name = "ToolsMenuConsole";
+            this.ToolsMenuConsole.Size = new System.Drawing.Size(170, 22);
+            this.ToolsMenuConsole.Text = "Console...";
+            this.ToolsMenuConsole.Click += new System.EventHandler(this.ToolsMenuConsole_Click);
             // 
             // ToolsMenuOptions
             // 
@@ -3903,6 +3912,7 @@ namespace CodeWalker
         private System.Windows.Forms.CheckBox EnableModsCheckBox;
         private System.Windows.Forms.Button AdvancedSettingsButton;
         private System.Windows.Forms.Button ControlSettingsButton;
+        private System.Windows.Forms.ToolStripMenuItem ToolsMenuConsole;
         private System.Windows.Forms.ToolStripMenuItem ToolsMenuOptions;
         private ToolStripSplitButtonFix ToolbarSelectButton;
         private System.Windows.Forms.ToolStripMenuItem ToolbarSelectEntityButton;

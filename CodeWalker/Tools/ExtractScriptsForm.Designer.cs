@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.Tools
+namespace CodeWalker.Tools
 {
     partial class ExtractScriptsForm
     {

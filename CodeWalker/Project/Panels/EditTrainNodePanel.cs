@@ -1,21 +1,16 @@
-﻿using CodeWalker.GameFiles;
 using CodeWalker.World;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace CodeWalker.Project.Panels
 {
     public partial class EditTrainNodePanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public TrainTrackNode TrainNode { get; set; }
 
         private bool populatingui = false;
@@ -74,7 +69,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (TrainNode.Position != v)
+                if (!Vector3.NearEqual(TrainNode.Position, v))
                 {
                     TrainNode.SetPosition(v);
                     ProjectForm.SetTrainTrackHasChanged(true);

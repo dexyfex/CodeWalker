@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -15,6 +15,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditAudioInteriorRoomPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Dat151InteriorRoom CurrentRoom { get; set; }
 
         private bool populatingui = false;

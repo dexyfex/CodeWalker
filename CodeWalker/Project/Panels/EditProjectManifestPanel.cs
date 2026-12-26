@@ -1,4 +1,5 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.Core.GameFiles.Utils;
+using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -16,7 +17,10 @@ namespace CodeWalker.Project.Panels
 {
     public partial class EditProjectManifestPanel : ProjectPanel
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectForm ProjectForm { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectFile CurrentProjectFile { get; set; }
 
         public EditProjectManifestPanel(ProjectForm projectForm)
@@ -26,23 +30,6 @@ namespace CodeWalker.Project.Panels
             Tag = "_manifest.ymf";
         }
 
-        public override void SetTheme(ThemeBase theme)
-        {
-            base.SetTheme(theme);
-
-            var txtback = SystemColors.Window;
-            var indback = Color.WhiteSmoke;
-
-            if (theme is VS2015DarkTheme)
-            {
-                txtback = theme.ColorPalette.MainWindowActive.Background;
-                indback = theme.ColorPalette.MainWindowActive.Background;
-            }
-
-            ProjectManifestTextBox.BackColor = txtback;
-            ProjectManifestTextBox.IndentBackColor = indback;
-
-        }
 
 
         public void SetProject(ProjectFile project)
@@ -303,7 +290,7 @@ namespace CodeWalker.Project.Panels
             {
                 var filename = SaveFileDialog.FileName;
                 var xml = ProjectManifestTextBox.Text;
-                var xmldoc = new XmlDocument();
+                var xmldoc = new XmlDocument(XmlUtils.NameTable);
                 xmldoc.LoadXml(xml);
                 var pso = XmlPso.GetPso(xmldoc);
                 var bytes = pso.Save();

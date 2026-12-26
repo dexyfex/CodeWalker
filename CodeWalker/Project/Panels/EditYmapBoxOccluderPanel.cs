@@ -1,5 +1,6 @@
-﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -15,6 +16,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditYmapBoxOccluderPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YmapBoxOccluder CurrentBoxOccluder { get; set; }
 
         private bool populatingui = false;
@@ -110,7 +113,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(CenterTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentBoxOccluder.Position != v)
+                if (!Vector3.NearEqual(CurrentBoxOccluder.Position, v))
                 {
                     CurrentBoxOccluder.Position = v;
                     UpdateGraphics();
@@ -130,7 +133,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(SizeTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentBoxOccluder.Size != v)
+                if (!Vector3.NearEqual(CurrentBoxOccluder.Size, v))
                 {
                     CurrentBoxOccluder.SetSize(v);
                     UpdateGraphics();
@@ -149,7 +152,7 @@ namespace CodeWalker.Project.Panels
             var q = Quaternion.RotationYawPitchRoll(0.0f, 0.0f, angl);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentBoxOccluder.Orientation != q)
+                if (!Quaternion.NearEqual(CurrentBoxOccluder.Orientation, q))
                 {
                     CurrentBoxOccluder.Orientation = q;
                     UpdateGraphics();

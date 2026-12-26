@@ -149,23 +149,17 @@ float ShadowAmount(float4 shadowcoord, float shadowdepth)//, inout float4 colour
 
     float4 vShadowMapTextureCoordViewSpace = shadowcoord;
 
-    if (CascadeCount == 1)
+    // A single cascade goes through the same search, so it is found when the pixel lies inside it.
+    for (int iCascadeIndex = 0; iCascadeIndex < CascadeCount && iCascadeFound == 0; ++iCascadeIndex)
     {
-        vShadowMapTextureCoord = vShadowMapTextureCoordViewSpace * CascadeScales[0];
-        vShadowMapTextureCoord += CascadeOffsets[0];
-    }
-    if (CascadeCount > 1) {
-        for (int iCascadeIndex = 0; iCascadeIndex < CascadeCount && iCascadeFound == 0; ++iCascadeIndex)
-        {
-            vShadowMapTextureCoord = vShadowMapTextureCoordViewSpace * CascadeScales[iCascadeIndex];
-            vShadowMapTextureCoord += CascadeOffsets[iCascadeIndex];
+        vShadowMapTextureCoord = vShadowMapTextureCoordViewSpace * CascadeScales[iCascadeIndex];
+        vShadowMapTextureCoord += CascadeOffsets[iCascadeIndex];
 
-            if (min(vShadowMapTextureCoord.x, vShadowMapTextureCoord.y) > BorderPaddingMin
-                && max(vShadowMapTextureCoord.x, vShadowMapTextureCoord.y) < BorderPaddingMax)
-            {
-                iCurrentCascadeIndex = iCascadeIndex;
-                iCascadeFound = 1;
-            }
+        if (min(vShadowMapTextureCoord.x, vShadowMapTextureCoord.y) > BorderPaddingMin
+            && max(vShadowMapTextureCoord.x, vShadowMapTextureCoord.y) < BorderPaddingMax)
+        {
+            iCurrentCascadeIndex = iCascadeIndex;
+            iCascadeFound = 1;
         }
     }
 
@@ -176,45 +170,39 @@ float ShadowAmount(float4 shadowcoord, float shadowdepth)//, inout float4 colour
     }
     else
     {
-        ShadowComputeCoordinatesTransform(iCurrentCascadeIndex, vShadowMapTextureCoord);    
-
-
         vVisualizeCascadeColor = vCascadeColorsMultiplier[iCurrentCascadeIndex];
         //colour = vVisualizeCascadeColor;
 
-        // Repeat texcoord calculations for the next cascade. 
+        // Repeat texcoord calculations for the next cascade.
         // The next cascade index is used for blurring between maps.
         iNextCascadeIndex = min(CascadeCount - 1, iCurrentCascadeIndex + 1);
 
         float fBlendBetweenCascadesAmount = 1.0f;
         float fCurrentPixelsBlendBandLocation = 1.0f;
 
+        // The blend band is measured in the cascade's own 0-1 texture space, so it has to be
+        // calculated before the coordinates are moved into the cascade's slice of the atlas.
         ShadowmapCalculateBlendAmountForMap(vShadowMapTextureCoord, fCurrentPixelsBlendBandLocation, fBlendBetweenCascadesAmount);
 
+        ShadowComputeCoordinatesTransform(iCurrentCascadeIndex, vShadowMapTextureCoord);
 
         ShadowmapCalculatePCFPercentLit(vShadowMapTextureCoord, fRightTextDepthWeight, fUpTextDepthWeight, fBlurRowSize, (float)iCurrentCascadeIndex, fPercentLit);
 
-        if (CascadeCount > 1)
-        {
-            if (fCurrentPixelsBlendBandLocation < BlurBetweenCascades)
-            {  // the current pixel is within the blend band.
+        // The last cascade has no next cascade to blend into.
+        if ((iNextCascadeIndex != iCurrentCascadeIndex) && (fCurrentPixelsBlendBandLocation < BlurBetweenCascades))
+        {  // the current pixel is within the blend band.
 
-               // Repeat texcoord calculations for the next cascade. 
-               // The next cascade index is used for blurring between maps.
-                vShadowMapTextureCoord_blend = vShadowMapTextureCoordViewSpace * CascadeScales[iNextCascadeIndex];
-                vShadowMapTextureCoord_blend += CascadeOffsets[iNextCascadeIndex];
+           // Repeat texcoord calculations for the next cascade.
+           // The next cascade index is used for blurring between maps.
+            vShadowMapTextureCoord_blend = vShadowMapTextureCoordViewSpace * CascadeScales[iNextCascadeIndex];
+            vShadowMapTextureCoord_blend += CascadeOffsets[iNextCascadeIndex];
 
-                ShadowComputeCoordinatesTransform(iNextCascadeIndex, vShadowMapTextureCoord_blend);
+            ShadowComputeCoordinatesTransform(iNextCascadeIndex, vShadowMapTextureCoord_blend);
 
-                // We repeat the calcuation for the next cascade layer, when blending between maps.
-                if (fCurrentPixelsBlendBandLocation < BlurBetweenCascades)
-                {  
-                    // the current pixel is within the blend band.
-                    ShadowmapCalculatePCFPercentLit(vShadowMapTextureCoord_blend, fRightTextDepthWeight_blend, fUpTextDepthWeight_blend, fBlurRowSize, (float)iNextCascadeIndex, fPercentLit_blend);
-                    fPercentLit = lerp(fPercentLit_blend, fPercentLit, fBlendBetweenCascadesAmount);
-                    // Blend the two calculated shadows by the blend amount.
-                }
-            }
+            // We repeat the calcuation for the next cascade layer, when blending between maps.
+            ShadowmapCalculatePCFPercentLit(vShadowMapTextureCoord_blend, fRightTextDepthWeight_blend, fUpTextDepthWeight_blend, fBlurRowSize, (float)iNextCascadeIndex, fPercentLit_blend);
+            // Blend the two calculated shadows by the blend amount.
+            fPercentLit = lerp(fPercentLit_blend, fPercentLit, fBlendBetweenCascadesAmount);
         }
 
         return fPercentLit;

@@ -1,9 +1,10 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -203,7 +204,10 @@ namespace CodeWalker.Tools
                     DumpStatusLabel.Text = text;
                 }
             }
-            catch { }
+            catch(Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
 
         private void UpdateExtractStatus(string text)
@@ -219,7 +223,10 @@ namespace CodeWalker.Tools
                     ExtractStatusLabel.Text = text;
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
 
     }

@@ -1,17 +1,15 @@
-﻿using CodeWalker.Properties;
-using SharpDX;
+using CodeWalker.Properties;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using Color = System.Drawing.Color;
 using Rectangle = System.Drawing.Rectangle;
@@ -20,6 +18,7 @@ namespace CodeWalker.Utils
 {
     public partial class ColourPicker : UserControl
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Color SelectedColour
         {
             get => Colour;

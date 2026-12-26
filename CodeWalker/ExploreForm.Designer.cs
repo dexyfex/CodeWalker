@@ -1,4 +1,4 @@
-﻿namespace CodeWalker
+namespace CodeWalker
 {
     partial class ExploreForm
     {
@@ -13,6 +13,9 @@
         /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
         protected override void Dispose(bool disposing)
         {
+            this.SuspendLayout();
+            MainTreeView.BeginUpdate();
+            MainTreeView.Nodes.Clear();
             if (disposing && (components != null))
             {
                 components.Dispose();
@@ -65,6 +68,9 @@
             this.ViewDetailsMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator11 = new System.Windows.Forms.ToolStripSeparator();
             this.ViewThemeMenu = new System.Windows.Forms.ToolStripMenuItem();
+            this.ViewConsoleSeparator = new System.Windows.Forms.ToolStripSeparator();
+            this.ViewConsoleMenu = new System.Windows.Forms.ToolStripMenuItem();
+            this.ViewThemeSystemMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewThemeWindowsMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewThemeBlueMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewThemeLightMenu = new System.Windows.Forms.ToolStripMenuItem();
@@ -161,7 +167,6 @@
             this.SaveFileDialog = new System.Windows.Forms.SaveFileDialog();
             this.OpenFileDialog = new System.Windows.Forms.OpenFileDialog();
             this.FolderBrowserDialog = new System.Windows.Forms.FolderBrowserDialog();
-            this.VSExtender = new WeifenLuo.WinFormsUI.Docking.VisualStudioToolStripExtender(this.components);
             this.MainMenu.SuspendLayout();
             this.MainToolbar.SuspendLayout();
             this.MainStatusBar.SuspendLayout();
@@ -428,7 +433,9 @@
             this.ViewListMenu,
             this.ViewDetailsMenu,
             this.toolStripSeparator11,
-            this.ViewThemeMenu});
+            this.ViewThemeMenu,
+            this.ViewConsoleSeparator,
+            this.ViewConsoleMenu});
             this.ViewMenu.Name = "ViewMenu";
             this.ViewMenu.Size = new System.Drawing.Size(44, 20);
             this.ViewMenu.Text = "View";
@@ -471,6 +478,7 @@
             // ViewThemeMenu
             // 
             this.ViewThemeMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.ViewThemeSystemMenu,
             this.ViewThemeWindowsMenu,
             this.ViewThemeBlueMenu,
             this.ViewThemeLightMenu,
@@ -479,10 +487,29 @@
             this.ViewThemeMenu.Size = new System.Drawing.Size(134, 22);
             this.ViewThemeMenu.Text = "Theme";
             // 
+            // ViewConsoleSeparator
+            // 
+            this.ViewConsoleSeparator.Name = "ViewConsoleSeparator";
+            this.ViewConsoleSeparator.Size = new System.Drawing.Size(131, 6);
+            // 
+            // ViewConsoleMenu
+            // 
+            this.ViewConsoleMenu.Name = "ViewConsoleMenu";
+            this.ViewConsoleMenu.Size = new System.Drawing.Size(134, 22);
+            this.ViewConsoleMenu.Text = "Console...";
+            this.ViewConsoleMenu.Click += new System.EventHandler(this.ViewConsoleMenu_Click);
+            // 
+            // ViewThemeSystemMenu
+            // 
+            this.ViewThemeSystemMenu.Checked = true;
+            this.ViewThemeSystemMenu.CheckState = System.Windows.Forms.CheckState.Checked;
+            this.ViewThemeSystemMenu.Name = "ViewThemeSystemMenu";
+            this.ViewThemeSystemMenu.Size = new System.Drawing.Size(123, 22);
+            this.ViewThemeSystemMenu.Text = "System";
+            this.ViewThemeSystemMenu.Click += new System.EventHandler(this.ViewThemeSystemMenu_Click);
+            // 
             // ViewThemeWindowsMenu
             // 
-            this.ViewThemeWindowsMenu.Checked = true;
-            this.ViewThemeWindowsMenu.CheckState = System.Windows.Forms.CheckState.Checked;
             this.ViewThemeWindowsMenu.Name = "ViewThemeWindowsMenu";
             this.ViewThemeWindowsMenu.Size = new System.Drawing.Size(123, 22);
             this.ViewThemeWindowsMenu.Text = "Windows";
@@ -877,6 +904,7 @@
             this.MainTreeView.ShowNodeToolTips = true;
             this.MainTreeView.Size = new System.Drawing.Size(305, 513);
             this.MainTreeView.TabIndex = 0;
+            this.MainTreeView.BeforeExpand += new System.Windows.Forms.TreeViewCancelEventHandler(this.MainTreeView_BeforeExpand);
             this.MainTreeView.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(this.MainTreeView_AfterSelect);
             this.MainTreeView.MouseUp += new System.Windows.Forms.MouseEventHandler(this.MainTreeView_MouseUp);
             // 
@@ -1344,10 +1372,6 @@
             // 
             this.OpenFileDialog.Multiselect = true;
             // 
-            // VSExtender
-            // 
-            this.VSExtender.DefaultRenderer = null;
-            // 
             // ExploreForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -1491,11 +1515,13 @@
         private System.Windows.Forms.ToolStripSeparator ListContextDefragmentSeparator;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator11;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeMenu;
+        private System.Windows.Forms.ToolStripSeparator ViewConsoleSeparator;
+        private System.Windows.Forms.ToolStripMenuItem ViewConsoleMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeBlueMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeLightMenu;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeDarkMenu;
-        private WeifenLuo.WinFormsUI.Docking.VisualStudioToolStripExtender VSExtender;
         private System.Windows.Forms.ToolStripMenuItem ViewThemeWindowsMenu;
+        private System.Windows.Forms.ToolStripMenuItem ViewThemeSystemMenu;
         private System.Windows.Forms.ToolStripMenuItem ListContextImportFbxMenu;
         private System.Windows.Forms.ToolStripMenuItem EditImportFbxMenu;
         private System.Windows.Forms.ToolStripMenuItem FileOpenFolderMenu;

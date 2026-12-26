@@ -1,21 +1,20 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using CodeWalker.GameFiles;
 using CodeWalker.World;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
 using System.Globalization;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace CodeWalker.Project.Panels
 {
     public partial class EditAudioAmbientRulePanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public AudioPlacement CurrentRule { get; set; }
 
         private bool populatingui = false;
@@ -171,7 +170,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentRule?.AmbientRule == null) return;
 
             var vec = FloatUtil.ParseVector3String(PositionTextBox.Text);
-            if (CurrentRule.AmbientRule.Position != vec)
+            if (!Vector3.NearEqual(CurrentRule.AmbientRule.Position, vec))
             {
                 CurrentRule.AmbientRule.Position = vec;
 
@@ -470,7 +469,7 @@ namespace CodeWalker.Project.Panels
             if (populatingui) return;
             if (CurrentRule?.AmbientRule == null) return;
 
-            var paramstrs = ConditionsTextBox.Text.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
+            var paramstrs = ConditionsTextBox.Text.Split(["\r\n"], StringSplitOptions.RemoveEmptyEntries);
             if (paramstrs?.Length > 0)
             {
                 var paramlist = new List<Dat151AmbientRule.Condition>();
@@ -509,7 +508,7 @@ namespace CodeWalker.Project.Panels
         {
             if (CurrentRule == null) return;
             if (ProjectForm.WorldForm == null) return;
-            ProjectForm.WorldForm.GoToPosition(CurrentRule.Position, SharpDX.Vector3.One * CurrentRule.OuterRadius);
+            ProjectForm.WorldForm.GoToPosition(CurrentRule.Position, System.Numerics.Vector3.One * CurrentRule.OuterRadius);
         }
 
         private void AddToProjectButton_Click(object sender, EventArgs e)

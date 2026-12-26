@@ -1,5 +1,6 @@
-﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -15,6 +16,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditYtypMloPortalPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public MCMloPortalDef CurrentPortal { get; set; }
 
         private bool populatingui = false;

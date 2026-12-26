@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
@@ -7,8 +7,8 @@ namespace CodeWalker.WinForms
     public partial class TextBoxFix : TextBox
     {
         bool ignoreChange = true;
-        List<string> storageUndo;
-        List<string> storageRedo;
+        List<string> storageUndo = null!;
+        List<string> storageRedo = null!;
 
         public TextBoxFix()
         {

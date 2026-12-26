@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <!-- Only for BC7DecoderTests, which checks CodeWalker's BC7 decoder against BCnEncoder.Net's. -->
+    <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CodeWalker.Core\CodeWalker.Core.csproj" />
+    <!-- For LinuxParserTests. Not in the baseline harness: older Cores don't have the APIs it uses. -->
+    <ProjectReference Include="..\CodeWalker.LinuxParser\CodeWalker.LinuxParser.csproj" Condition="'$(BaselineHarness)' != 'true'" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Cap the GC heap at 8 GB, so a format bug that reads garbage lengths (as AwcFile.Save() did
+         before it was fixed, and still does in older baselines) fails that file instead of eating RAM. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="8589934592" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="testsettings.local.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('testsettings.local.json')" />
+    <Content Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- CodeWalker.Core moved from SharpDX to System.Numerics. The harness compiles against either, so it can run
+       on older baselines, which bring SharpDX in through their own CodeWalker.Core. -->
+  <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)..\CodeWalker.Core\Mathematics')">
+    <DefineConstants>$(DefineConstants);CORE_NUMERICS</DefineConstants>
+  </PropertyGroup>
+  <!-- compare-versions.ps1 builds this project against an older CodeWalker.Core (BaselineHarness=true) to record
+       a baseline snapshot. That only needs the game-data harness, and the other tests can use APIs the older
+       Core doesn't have yet (such as CodeWalker.Mathematics), so leave them out there. -->
+  <ItemGroup Condition="'$(BaselineHarness)' == 'true'">
+    <Compile Remove="@(Compile)" />
+    <Compile Include="GameFileTests.cs;FormatRun.cs;GameData.cs;GameFormats.cs;RoundTrip.cs;TestSettings.cs;BoundsEquivalence.cs" />
+  </ItemGroup>
+</Project>

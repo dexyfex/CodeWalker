@@ -1,9 +1,10 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Utils;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -66,8 +67,8 @@ namespace CodeWalker.Forms
             }
 
 
-            if ((TexDict.Textures == null) || (TexDict.Textures.data_items == null)) return;
-            var texs = TexDict.Textures.data_items;
+            if ((TexDict.Textures == null) || (TexDict.Textures.DataItems == null)) return;
+            var texs = TexDict.Textures.DataItems;
             List<Texture> texlist = new List<Texture>(texs);
             texlist.Sort((a, b) => { return a.Name?.CompareTo(b.Name) ?? 0; });
 
@@ -92,7 +93,7 @@ namespace CodeWalker.Forms
 
         private string GetTexCountStr()
         {
-            var texs = TexDict?.Textures?.data_items;
+            var texs = TexDict?.Textures?.DataItems;
             if (texs == null) return "";
             return texs.Length.ToString() + " texture" + ((texs.Length != 1) ? "s" : "");
         }
@@ -195,15 +196,15 @@ namespace CodeWalker.Forms
 
         private void AddTextures(string[] filenames = null)
         {
-            if (TexDict.Textures?.data_items == null) return;
+            if (TexDict.Textures?.DataItems == null) return;
 
             var texs = (filenames != null) ? OpenDDSFiles(filenames) : OpenDDSFiles();
             if (texs == null) return;
 
             var textures = new List<Texture>();
-            if (TexDict.Textures.data_items != null)
+            if (TexDict.Textures.DataItems != null)
             {
-                textures.AddRange(TexDict.Textures.data_items);
+                textures.AddRange(TexDict.Textures.DataItems);
             }
             var errors = new List<string>();
             var anyok = false;
@@ -241,11 +242,11 @@ namespace CodeWalker.Forms
 
         private void RemoveTexture()
         {
-            if (TexDict?.Textures?.data_items == null) return;
+            if (TexDict?.Textures?.DataItems == null) return;
             if (CurrentTexture == null) return;
 
             var textures = new List<Texture>();
-            foreach (var tex in TexDict.Textures.data_items)
+            foreach (var tex in TexDict.Textures.DataItems)
             {
                 if (tex != CurrentTexture)
                 {
@@ -266,7 +267,7 @@ namespace CodeWalker.Forms
 
         private void ReplaceTexture()
         {
-            if (TexDict?.Textures?.data_items == null) return;
+            if (TexDict?.Textures?.DataItems == null) return;
             if (CurrentTexture == null) return;
 
             var tex = OpenDDSFiles(true)?.FirstOrDefault();
@@ -279,7 +280,7 @@ namespace CodeWalker.Forms
             tex.Unknown_32h = CurrentTexture.Unknown_32h;
 
             var textures = new List<Texture>();
-            foreach (var t in TexDict.Textures.data_items)
+            foreach (var t in TexDict.Textures.DataItems)
             {
                 if (t != CurrentTexture)
                 {
@@ -302,7 +303,7 @@ namespace CodeWalker.Forms
         private void RenameTexture(string name)
         {
             if (string.IsNullOrEmpty(name)) return;
-            if (TexDict?.Textures?.data_items == null) return;
+            if (TexDict?.Textures?.DataItems == null) return;
             if (CurrentTexture == null) return;
             if (CurrentTexture.Name == name) return;
 
@@ -312,7 +313,7 @@ namespace CodeWalker.Forms
             tex.NameHash = JenkHash.GenHash(name.ToLowerInvariant());
 
             var textures = new List<Texture>();
-            textures.AddRange(TexDict.Textures.data_items);
+            textures.AddRange(TexDict.Textures.DataItems);
 
             TexDict.BuildFromTextureList(textures);
 
@@ -380,6 +381,11 @@ namespace CodeWalker.Forms
 
         private void UpdateFormTitle()
         {
+            if (InvokeRequired)
+            {
+                Invoke(UpdateFormTitle);
+                return;
+            }
             Text = FileName + (Modified ? "*" : "") + " - Texture Dictionary - CodeWalker by dexyfex";
             GTAFolder.UpdateEnhancedFormTitle(this);
         }
@@ -473,74 +479,96 @@ namespace CodeWalker.Forms
 
         private void SaveYTD(bool saveas = false)
         {
-            if (Ytd == null) return;
-            if (!(ExploreForm?.EditMode ?? false))
+            try
             {
-                saveas = true;
-            }
-
-            var isinrpf = false;
-            var rpfFileEntry = Ytd.RpfFileEntry;
-            if (rpfFileEntry == null)
-            {
-                saveas = true;
-            }
-            else
-            {
-                if (rpfFileEntry?.Parent != null)
+                if (Ytd == null) return;
+                if (!(ExploreForm?.EditMode ?? false))
                 {
-                    if (!saveas)
-                    {
-                        isinrpf = true;
-                        if (!rpfFileEntry.Path.ToLowerInvariant().StartsWith("mods"))
-                        {
-                            if (MessageBox.Show("This file is NOT located in the mods folder - Are you SURE you want to save this file?\r\nWARNING: This could cause permanent damage to your game!!!", "WARNING: Are you sure about this?", MessageBoxButtons.YesNo) != DialogResult.Yes)
-                            {
-                                saveas = true;//that was a close one
-                                isinrpf = false;
-                            }
-                        }
-                    }
+                    saveas = true;
                 }
-                else if (!string.IsNullOrEmpty(rpfFileEntry?.Path))
+
+                var isinrpf = false;
+                var rpfFileEntry = Ytd.RpfFileEntry;
+                if (rpfFileEntry == null)
                 {
-                    isinrpf = false; //saving direct to filesystem in RPF explorer...
+                    saveas = true;
                 }
                 else
                 {
-                    saveas = true;//this probably shouldn't happen
+                    if (rpfFileEntry?.Parent != null)
+                    {
+                        if (!saveas)
+                        {
+                            isinrpf = true;
+                            if (!rpfFileEntry.Path.StartsWith("mods", StringComparison.InvariantCultureIgnoreCase))
+                            {
+                                if (MessageBox.Show("This file is NOT located in the mods folder - Are you SURE you want to save this file?\r\nWARNING: This could cause permanent damage to your game!!!", "WARNING: Are you sure about this?", MessageBoxButtons.YesNo) != DialogResult.Yes)
+                                {
+                                    saveas = true;//that was a close one
+                                    isinrpf = false;
+                                }
+                            }
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(rpfFileEntry?.Path))
+                    {
+                        isinrpf = false; //saving direct to filesystem in RPF explorer...
+                    }
+                    else
+                    {
+                        saveas = true;//this probably shouldn't happen
+                    }
                 }
-            }
 
-            var data = Ytd.Save();
-
-            if (saveas) //save direct to filesystem in external location
-            {
-                SaveYTDFileDialog.FileName = FileName;
-                if (SaveYTDFileDialog.ShowDialog() != DialogResult.OK) return;
-                string fpath = SaveYTDFileDialog.FileName;
-                File.WriteAllBytes(fpath, data);
-            }
-            else if (!isinrpf) //save direct to filesystem in RPF explorer
-            {
-                File.WriteAllBytes(rpfFileEntry.Path, data);
-                ExploreForm?.RefreshMainListViewInvoke(); //update the file details in explorer...
-            }
-            else //save to RPF...
-            {
-                if (!(ExploreForm?.EnsureRpfValidEncryption(rpfFileEntry.File) ?? false))
+                Invoke(() =>
                 {
-                    MessageBox.Show("Unable to save file, RPF encryption needs to be OPEN for this operation!");
-                    return;
+                    Application.UseWaitCursor = true;
+                    Cursor = Cursors.WaitCursor;
+                });
+
+                var data = Ytd.Save();
+
+                if (saveas) //save direct to filesystem in external location
+                {
+                    SaveYTDFileDialog.FileName = FileName;
+                    if (SaveYTDFileDialog.ShowDialog() != DialogResult.OK) return;
+                    string fpath = SaveYTDFileDialog.FileName;
+                    File.WriteAllBytes(fpath, data);
+                }
+                else if (!isinrpf) //save direct to filesystem in RPF explorer
+                {
+                    File.WriteAllBytes(rpfFileEntry.Path, data);
+                    ExploreForm?.RefreshMainListViewInvoke(); //update the file details in explorer...
+                }
+                else //save to RPF...
+                {
+                    if (!(ExploreForm?.EnsureRpfValidEncryption(rpfFileEntry.File) ?? false))
+                    {
+                        MessageBox.Show("Unable to save file, RPF encryption needs to be OPEN for this operation!");
+                        return;
+                    }
+
+                    Ytd.RpfFileEntry = RpfFile.CreateFile(rpfFileEntry.Parent, rpfFileEntry.Name, data);
+                    ExploreForm?.RefreshMainListViewInvoke(); //update the file details in explorer...
                 }
 
-                Ytd.RpfFileEntry = RpfFile.CreateFile(rpfFileEntry.Parent, rpfFileEntry.Name, data);
-                ExploreForm?.RefreshMainListViewInvoke(); //update the file details in explorer...
+                Modified = false;
+                UpdateStatus("YTD file saved successfully at " + DateTime.Now.ToString());
+                UpdateFormTitle();
             }
-
-            Modified = false;
-            UpdateStatus("YTD file saved successfully at " + DateTime.Now.ToString());
-            UpdateFormTitle();
+            catch(Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
+            finally
+            {
+                Invoke(() =>
+                {
+                    Application.UseWaitCursor = false;
+                    Cursor = Cursors.Default;
+                });
+            }
+            
         }
 
         private void SaveTextureAs()
@@ -556,10 +584,10 @@ namespace CodeWalker.Forms
 
         private void SaveAllTextures()
         {
-            if (TexDict?.Textures?.data_items == null) return;
+            if (TexDict?.Textures?.DataItems == null) return;
             if (FolderBrowserDialog.ShowDialogNew() != DialogResult.OK) return;
             var folder = FolderBrowserDialog.SelectedPath;
-            foreach (var tex in TexDict.Textures.data_items)
+            foreach (var tex in TexDict.Textures.DataItems)
             {
                 byte[] dds = DDSIO.GetDDSFile(tex);
                 string bpath = folder + "\\" + tex.Name;
@@ -610,7 +638,7 @@ namespace CodeWalker.Forms
             {
                 return;
             }
-            if (TexDict.Textures?.data_items == null)
+            if (TexDict.Textures?.DataItems == null)
             {
                 return;
             }

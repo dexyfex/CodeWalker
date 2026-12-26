@@ -1,0 +1,79 @@
+name: Release
+
+# Pushing a version tag builds CodeWalker and publishes it as a GitHub release:
+#   git tag v1.2.3
+#   git push origin v1.2.3
+# A tag with a suffix (v1.2.3-beta1) becomes a pre-release.
+#
+# A manual run only builds: the zip ends up as an artifact on the workflow run, without a release.
+# GitHub only offers manual runs once this file is on the default branch.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          # Not global-json-file: the action rejects the "11.0.0" in global.json, as it isn't a full SDK version.
+          dotnet-version: 11.0.x
+
+      - name: Determine version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME is not a version like v1.2.3 or v1.2.3-beta1"
+              exit 1
+            fi
+          else
+            version="0.0.0-dev.$GITHUB_RUN_NUMBER"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Publish
+        run: dotnet publish Publish.proj "-p:Version=$env:VERSION"
+
+      - name: Zip
+        run: Compress-Archive -Path publish\* -DestinationPath "CodeWalker-$env:VERSION-win-x64.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CodeWalker
+          path: CodeWalker-*.zip
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: CodeWalker
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          args=(--verify-tag --title "CodeWalker $GITHUB_REF_NAME" --generate-notes)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" CodeWalker-*.zip "${args[@]}"

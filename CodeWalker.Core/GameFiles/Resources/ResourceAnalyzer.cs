@@ -1,4 +1,5 @@
-﻿using System;
+#if RESOURCE_ANALYZER
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -7,7 +8,7 @@ using System.Text;
 namespace CodeWalker.GameFiles
 {
     [TypeConverter(typeof(ExpandableObjectConverter))]
-    public class ResourceAnalyzer
+    public sealed class ResourceAnalyzer
     {
         public RpfResourceFileEntry FileEntry { get; set; }
         public ResourcePagesInfo FilePagesInfo { get; set; }
@@ -16,7 +17,7 @@ namespace CodeWalker.GameFiles
         public ResourceAnalyzerItem[] Blocks { get; set; }
 
         [TypeConverter(typeof(ExpandableObjectConverter))]
-        public class ResourceAnalyzerItem
+        public sealed class ResourceAnalyzerItem
         {
             public long Position { get; set; }
             public long Length { get; set; }
@@ -148,3 +149,4 @@ namespace CodeWalker.GameFiles
 
     }
 }
+#endif

@@ -1,7 +1,8 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Rendering;
 using CodeWalker.Utils;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -90,7 +91,7 @@ namespace CodeWalker.World
         {
             //use a temporary ymap for entities?
 
-            var renderer = WorldForm?.Renderer;
+            var renderer = WorldForm?.renderer;
             if (renderer == null) return;
 
             if (Cutscene == null) return;
@@ -627,7 +628,7 @@ namespace CodeWalker.World
                     }
                     else if (cme.Clip is ClipAnimationList alist)
                     {
-                        if (alist.Animations?.Data != null)
+                        if (alist.Animations != null)
                         {
                             foreach (var anim in alist.Animations.Data)
                             {
@@ -1450,7 +1451,7 @@ namespace CodeWalker.World
                             { }
                         }
 
-                        if (awc?.StreamDict != null)
+                        if (awc?.StreamDict is not null)
                         {
                             var chanhash = chansnd.FileName & 0x1FFFFFFF;
                             if (awc.StreamDict.TryGetValue(chanhash, out AwcStream chanstream))
@@ -1458,14 +1459,8 @@ namespace CodeWalker.World
                                 streaminfs.Add(chansnd);
                                 streamlist.Add(chanstream);
                             }
-                            else
-                            { }
                         }
-                        else
-                        { }
                     }
-                    else
-                    { }
                 }
 
                 var streams = streamlist.ToArray();

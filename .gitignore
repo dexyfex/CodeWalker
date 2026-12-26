@@ -241,3 +241,16 @@ ModelManifest.xml
 # FAKE - F# Make
 .fake/
 /Toolbar/cammodes.psd
+
+# Local game-data test settings and snapshots
+CodeWalker.Core.Tests/testsettings.local.json
+.test-baselines/
+.bench-results/
+BenchmarkDotNet.Artifacts/
+
+# JetBrains Rider
+.idea/
+
+# MSBuild solution metaprojects (written when MSBUILDEMITSOLUTION is set)
+*.metaproj
+*.metaproj.tmp

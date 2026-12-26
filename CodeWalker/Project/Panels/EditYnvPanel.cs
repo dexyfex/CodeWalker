@@ -1,20 +1,17 @@
-﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace CodeWalker.Project.Panels
 {
     public partial class EditYnvPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YnvFile Ynv { get; set; }
 
         private bool populatingui = false;
@@ -195,7 +192,7 @@ namespace CodeWalker.Project.Panels
             Vector3 v = FloatUtil.ParseVector3String(YnvAABBSizeTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (Ynv.Nav.AABBSize != v)
+                if (!Vector3.NearEqual(Ynv.Nav.AABBSize, v))
                 {
                     Ynv.Nav.AABBSize = v;
                     ProjectForm.SetYnvHasChanged(true);

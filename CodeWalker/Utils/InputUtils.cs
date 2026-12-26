@@ -1,6 +1,7 @@
-﻿using CodeWalker.Properties;
-using SharpDX;
-using SharpDX.XInput;
+using CodeWalker.Properties;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.XInput;
 using System;
 using System.Collections.Specialized;
 using System.Windows.Forms;
@@ -12,7 +13,7 @@ namespace CodeWalker
 
     public class InputManager
     {
-        public Controller xbcontroller = null;
+        private uint? controllerIndex; // XInput user index of the controller in use
         public State xbcontrollerstate;
         public State xbcontrollerstateprev;
         public Vector4 xbmainaxes = Vector4.Zero;
@@ -52,25 +53,16 @@ namespace CodeWalker
 
         public void Init()
         {
-            xbcontroller = new Controller(UserIndex.One);
-            if (!xbcontroller.IsConnected)
+            controllerIndex = null;
+            for (uint index = 0; index < 4; index++) // the first connected controller
             {
-                var controllers = new[] { new Controller(UserIndex.Two), new Controller(UserIndex.Three), new Controller(UserIndex.Four) };
-                foreach (var selectControler in controllers)
+                if (XInput.GetState(index, out var state))
                 {
-                    if (selectControler.IsConnected)
-                    {
-                        xbcontroller = selectControler;
-                        xbcontrollerstate = xbcontroller.GetState();
-                        xbcontrollerstateprev = xbcontrollerstate;
-                        break;
-                    }
+                    controllerIndex = index;
+                    xbcontrollerstate = state;
+                    xbcontrollerstateprev = state;
+                    break;
                 }
-            }
-            else
-            {
-                xbcontrollerstate = xbcontroller.GetState();
-                xbcontrollerstateprev = xbcontrollerstate;
             }
 
         }
@@ -85,13 +77,14 @@ namespace CodeWalker
 
             var s = Settings.Default;
 
-            xbenable = (xbcontroller != null) && (xbcontroller.IsConnected);
+            State state = default;
+            xbenable = (controllerIndex is uint index) && XInput.GetState(index, out state);
             xblx = 0; xbly = 0; xbrx = 0; xbry = 0; xblt = 0; xbrt = 0; //input axes
 
             if (xbenable)
             {
                 xbcontrollerstateprev = xbcontrollerstate;
-                xbcontrollerstate = xbcontroller.GetState();
+                xbcontrollerstate = state;
                 xbmainaxesprev = xbmainaxes;
                 xbtrigsprev = xbtrigs;
                 xbmainaxes = ControllerMainAxes();
@@ -227,11 +220,11 @@ namespace CodeWalker
             float rt = Math.Max((gp.RightTrigger - tt) / trng, 0);
             return new Vector2(lt, rt);
         }
-        public bool ControllerButtonPressed(GamepadButtonFlags b)
+        public bool ControllerButtonPressed(GamepadButtons b)
         {
             return ((xbcontrollerstate.Gamepad.Buttons & b) != 0);
         }
-        public bool ControllerButtonJustPressed(GamepadButtonFlags b)
+        public bool ControllerButtonJustPressed(GamepadButtons b)
         {
             return (((xbcontrollerstate.Gamepad.Buttons & b) != 0) && ((xbcontrollerstateprev.Gamepad.Buttons & b) == 0));
         }

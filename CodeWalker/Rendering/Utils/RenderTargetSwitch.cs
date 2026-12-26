@@ -1,6 +1,7 @@
-﻿using SharpDX;
-using SharpDX.Direct3D11;
-using SharpDX.Mathematics.Interop;
+using Viewport = Vortice.Mathematics.Viewport;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,10 +13,10 @@ namespace CodeWalker.Rendering
     public class RenderTargetSwitch
     {
 
-        RenderTargetView[] OrigRenderTargetViewArr;
-        DepthStencilView OrigDepthStencilView;
-        RasterizerState OrigRasterizerState;
-        RawViewportF[] OrigViewports;
+        ID3D11RenderTargetView[] OrigRenderTargetViewArr;
+        ID3D11DepthStencilView OrigDepthStencilView;
+        ID3D11RasterizerState OrigRasterizerState;
+        Viewport[] OrigViewports;
         bool IsReset = true;
         //bool ResetOnDestroy = false;
         int RenderTargetCount = 1;
@@ -46,15 +47,16 @@ namespace CodeWalker.Rendering
             }
         }
 
-        public void Set(DeviceContext context)
+        public void Set(ID3D11DeviceContext context)
         {
             Dispose();
 
-            OrigRenderTargetViewArr = context.OutputMerger.GetRenderTargets(RenderTargetCount, out OrigDepthStencilView);
-            OrigViewports = context.Rasterizer.GetViewports<RawViewportF>();
-            OrigRasterizerState = context.Rasterizer.State;
+            OrigRenderTargetViewArr = new ID3D11RenderTargetView[RenderTargetCount];
+            context.OMGetRenderTargets((uint)RenderTargetCount, OrigRenderTargetViewArr, out OrigDepthStencilView);
+            OrigViewports = context.RSGetViewports<Viewport>().ToArray();
+            OrigRasterizerState = context.RSGetState();
 
-            //OrigRenderTargetViewArr = new RenderTargetView[RenderTargetCount];
+            //OrigRenderTargetViewArr = new ID3D11RenderTargetView[RenderTargetCount];
             //uint origNumViewports = 1;
             //dc->OMGetRenderTargets(RenderTargetCount, OrigRenderTargetViewArr, &OrigDepthStencilView);
             //dc->RSGetViewports(&origNumViewports, &OrigViewport);
@@ -62,13 +64,13 @@ namespace CodeWalker.Rendering
 
             IsReset = false;
         }
-        public void Reset(DeviceContext context)
+        public void Reset(ID3D11DeviceContext context)
         {
             if (IsReset) return;
 
-            context.OutputMerger.SetRenderTargets(OrigDepthStencilView, OrigRenderTargetViewArr);
-            context.Rasterizer.State = OrigRasterizerState;
-            context.Rasterizer.SetViewports(OrigViewports);
+            context.OMSetRenderTargets(OrigRenderTargetViewArr, OrigDepthStencilView);
+            context.RSSetState(OrigRasterizerState);
+            context.RSSetViewports(OrigViewports);
 
             //auto dc = DXManager::GetDeviceContext();
             //dc->OMSetRenderTargets(RenderTargetCount, OrigRenderTargetViewArr, OrigDepthStencilView);

@@ -1,24 +1,20 @@
-using CodeWalker.Tools;
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows.Forms;
+using CodeWalker.Tools;
 
-namespace CodeWalker.Gen9Converter
+namespace CodeWalker.Gen9Converter;
+
+internal static class Program
 {
-    static class Program
+    /// <summary>
+    /// The main entry point for the application.
+    /// </summary>
+    [STAThread]
+    private static void Main()
     {
-        /// <summary>
-        /// The main entry point for the application.
-        /// </summary>
-        [STAThread]
-        static void Main()
-        {
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new ConvertAssetsForm());
-        }
+        Application.SetColorMode(SystemColorMode.System);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Application.Run(new ConvertAssetsForm());
     }
 }

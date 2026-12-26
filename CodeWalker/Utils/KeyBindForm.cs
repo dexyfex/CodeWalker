@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -13,6 +13,8 @@ namespace CodeWalker.Utils
     public partial class KeyBindForm : Form
     {
         private Keys _SelectedKey = Keys.None;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Keys SelectedKey
         {
             get

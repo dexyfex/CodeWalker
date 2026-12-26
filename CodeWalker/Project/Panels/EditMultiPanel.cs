@@ -1,4 +1,5 @@
-﻿using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -14,6 +15,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditMultiPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public MapSelection[] Items { get; set; }
         public MapSelection MultiItem;
 

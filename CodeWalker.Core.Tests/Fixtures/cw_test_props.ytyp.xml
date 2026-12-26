@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CMapTypes>
+ <extensions />
+ <archetypes>
+  <Item type="CBaseArchetypeDef">
+   <lodDist value="150" />
+   <flags value="32" />
+   <specialAttribute value="0" />
+   <bbMin x="-1.5" y="-0.75" z="0" />
+   <bbMax x="1.5" y="0.75" z="2.25" />
+   <bsCentre x="0" y="0" z="1.125" />
+   <bsRadius value="2.0156834" />
+   <hdTextureDist value="15" />
+   <name>cw_test_crate_01</name>
+   <textureDictionary>cw_test_txd</textureDictionary>
+   <clipDictionary />
+   <drawableDictionary />
+   <physicsDictionary>cw_test_props</physicsDictionary>
+   <assetType>ASSET_TYPE_DRAWABLE</assetType>
+   <assetName>cw_test_crate_01</assetName>
+   <extensions />
+  </Item>
+  <Item type="CBaseArchetypeDef">
+   <lodDist value="80.5" />
+   <flags value="0" />
+   <specialAttribute value="0" />
+   <bbMin x="-0.25" y="-0.25" z="0" />
+   <bbMax x="0.25" y="0.25" z="1" />
+   <bsCentre x="0" y="0" z="0.5" />
+   <bsRadius value="0.61237246" />
+   <hdTextureDist value="5" />
+   <name>cw_test_post_01</name>
+   <textureDictionary>cw_test_txd</textureDictionary>
+   <clipDictionary />
+   <drawableDictionary />
+   <physicsDictionary />
+   <assetType>ASSET_TYPE_DRAWABLE</assetType>
+   <assetName>cw_test_post_01</assetName>
+   <extensions />
+  </Item>
+ </archetypes>
+ <name>cw_test_props</name>
+ <dependencies />
+ <compositeEntityTypes itemType="CCompositeEntityType" />
+</CMapTypes>

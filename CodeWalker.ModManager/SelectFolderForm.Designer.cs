@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.ModManager
+namespace CodeWalker.ModManager
 {
     partial class SelectFolderForm
     {

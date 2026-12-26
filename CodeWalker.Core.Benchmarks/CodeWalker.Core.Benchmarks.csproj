@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- SkipLocalsInit, so copies of Core code compare fairly. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CodeWalker.Core\CodeWalker.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Same GTA path/key settings as the tests. -->
+    <Compile Include="..\CodeWalker.Core.Tests\TestSettings.cs" Link="TestSettings.cs" />
+    <None Include="..\CodeWalker.Core.Tests\testsettings.local.json" Link="testsettings.local.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\CodeWalker.Core.Tests\testsettings.local.json')" />
+  </ItemGroup>
+</Project>

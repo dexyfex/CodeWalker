@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -17,6 +17,8 @@ namespace CodeWalker.Forms
 
         private string fileName;
         private YvrFile yvr;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FileName
         {
             get { return fileName; }
@@ -26,6 +28,8 @@ namespace CodeWalker.Forms
                 UpdateFormTitle();
             }
         }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string FilePath { get; set; }
 
 
@@ -54,7 +58,7 @@ namespace CodeWalker.Forms
 
             UpdateFormTitle();
 
-            if ((yvr != null) && (yvr.Records != null) && (yvr.Records.Entries != null) && (yvr.Records.Entries.data_items != null))
+            if ((yvr != null) && (yvr.Records != null) && (yvr.Records.Entries != null) && (yvr.Records.Entries.DataItems != null))
             {
                 ExportButton.Enabled = true;
                 CopyClipboardButton.Enabled = true;
@@ -67,7 +71,7 @@ namespace CodeWalker.Forms
         {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("PositionX, PositionY, PositionZ, Time, VelocityX, VelocityY, VelocityZ, RightX, RightY, RightZ, ForwardX, ForwardY, ForwardZ, SteeringAngle, GasPedalPower, BrakePedalPower, HandbrakeUsed");
-            foreach (var entry in yvr.Records.Entries.data_items)
+            foreach (var entry in yvr.Records.Entries.DataItems)
             {
                 sb.Append(FloatUtil.ToString(entry.Position.X));
                 sb.Append(", ");
@@ -110,7 +114,7 @@ namespace CodeWalker.Forms
         public void LoadListView()
         {
             MainListView.BeginUpdate(); // performance
-            foreach (var entry in yvr.Records.Entries.data_items)
+            foreach (var entry in yvr.Records.Entries.DataItems)
             {
                 string[] row =
                 {

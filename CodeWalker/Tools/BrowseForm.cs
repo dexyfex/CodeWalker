@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.Utils;
 using System;
@@ -139,15 +139,13 @@ namespace CodeWalker.Tools
 
                     UpdateStatus("Scanning " + rf.Name + "...");
 
-                    rf.ScanStructure(UpdateStatus, UpdateStatus);
+                    rf.ScanStructure();
 
                     totrpfs += rf.GrandTotalRpfCount;
                     totfiles += rf.GrandTotalFileCount;
                     totfolders += rf.GrandTotalFolderCount;
                     totresfiles += rf.GrandTotalResourceCount;
                     totbinfiles += rf.GrandTotalBinaryFileCount;
-
-                    AddScannedFile(rf, null, true);
 
                     RootFiles.Add(rf);
                 }
@@ -611,8 +609,8 @@ namespace CodeWalker.Tools
             }
 
 
-            if ((td.Textures == null) || (td.Textures.data_items == null)) return;
-            var texs = td.Textures.data_items;
+            if ((td.Textures == null) || (td.Textures.DataItems == null)) return;
+            var texs = td.Textures.DataItems;
 
             for (int i = 0; i < texs.Length; i++)
             {

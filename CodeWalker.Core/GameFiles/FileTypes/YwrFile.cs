@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -6,106 +6,103 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml;
 
-namespace CodeWalker.GameFiles
+namespace CodeWalker.GameFiles;
+
+public sealed class YwrFile : GameFile, PackedFile
 {
-    public class YwrFile : GameFile, PackedFile
+    public WaypointRecordList Waypoints { get; set; }
+
+    public YwrFile() : base(null, GameFileType.Ywr)
     {
-        public WaypointRecordList Waypoints { get; set; }
+    }
+    public YwrFile(RpfFileEntry entry) : base(entry, GameFileType.Ywr)
+    {
+    }
 
-        public YwrFile() : base(null, GameFileType.Ywr)
+    public void Load(byte[] data, RpfFileEntry entry)
+    {
+        Name = entry.Name;
+        RpfFileEntry = entry;
+
+
+        RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
+        if (resentry == null)
         {
-        }
-        public YwrFile(RpfFileEntry entry) : base(entry, GameFileType.Ywr)
-        {
-        }
-
-        public void Load(byte[] data, RpfFileEntry entry)
-        {
-            Name = entry.Name;
-            RpfFileEntry = entry;
-
-
-            RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
-            if (resentry == null)
-            {
-                throw new Exception("File entry wasn't a resource! (is it binary data?)");
-            }
-
-            ResourceDataReader rd = new ResourceDataReader(resentry, data);
-
-            //MemoryUsage = 0;
-
-            try
-            {
-                Waypoints = rd.ReadBlock<WaypointRecordList>();
-
-            }
-            catch (Exception ex)
-            {
-                string err = ex.ToString();
-            }
-
-
-
-            Loaded = true;
-
+            throw new Exception("File entry wasn't a resource! (is it binary data?)");
         }
 
-        public byte[] Save()
-        {
-            byte[] data = ResourceBuilder.Build(Waypoints, 1); //ywr is type/version 1...
+        ResourceDataReader rd = new ResourceDataReader(resentry, data);
 
-            return data;
+        //MemoryUsage = 0;
+
+        try
+        {
+            Waypoints = rd.ReadBlock<WaypointRecordList>();
+
+        }
+        catch (Exception ex)
+        {
+            string err = ex.ToString();
         }
 
+
+
+        Loaded = true;
 
     }
 
-
-    public class YwrXml : MetaXmlBase
+    public byte[] Save()
     {
+        byte[] data = ResourceBuilder.Build(Waypoints, 1); //ywr is type/version 1...
 
-        public static string GetXml(YwrFile ywr)
-        {
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine(XmlHeader);
-
-            if (ywr?.Waypoints != null)
-            {
-                WaypointRecordList.WriteXmlNode(ywr.Waypoints, sb, 0);
-            }
-
-            return sb.ToString();
-        }
-
+        return data;
     }
 
-    public class XmlYwr
+
+}
+
+
+public sealed class YwrXml : MetaXmlBase
+{
+
+    public static string GetXml(YwrFile ywr)
     {
+        StringBuilder sb = new StringBuilder();
+        sb.AppendLine(XmlHeader);
 
-        public static YwrFile GetYwr(string xml, string inputFolder = "")
+        if (ywr?.Waypoints != null)
         {
-            XmlDocument doc = new XmlDocument();
-            doc.LoadXml(xml);
-            return GetYwr(doc, inputFolder);
+            WaypointRecordList.WriteXmlNode(ywr.Waypoints, sb, 0);
         }
 
-        public static YwrFile GetYwr(XmlDocument doc, string inputFolder = "")
-        {
-            YwrFile r = new YwrFile();
-
-            var node = doc.DocumentElement;
-            if (node != null)
-            {
-                r.Waypoints = WaypointRecordList.ReadXmlNode(node);
-            }
-
-            r.Name = Path.GetFileName(inputFolder);
-
-            return r;
-        }
-
+        return sb.ToString();
     }
 
+}
+
+public sealed class XmlYwr
+{
+
+    public static YwrFile GetYwr(string xml, string inputFolder = "")
+    {
+        XmlDocument doc = new XmlDocument();
+        doc.LoadXml(xml);
+        return GetYwr(doc, inputFolder);
+    }
+
+    public static YwrFile GetYwr(XmlDocument doc, string inputFolder = "")
+    {
+        YwrFile r = new YwrFile();
+
+        var node = doc.DocumentElement;
+        if (node != null)
+        {
+            r.Waypoints = WaypointRecordList.ReadXmlNode(node);
+        }
+
+        r.Name = Path.GetFileName(inputFolder);
+
+        return r;
+    }
 
 }

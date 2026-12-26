@@ -1,5 +1,6 @@
-﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -45,9 +46,9 @@ namespace CodeWalker.Forms
                 if (fdrawable != null)
                 {
                     var plod1 = fdrawable.OwnerFragment?.PhysicsLODGroup?.PhysicsLOD1;
-                    if ((plod1 != null) && (plod1.Children?.data_items != null))
+                    if ((plod1 != null) && (plod1.Children?.DataItems != null))
                     {
-                        foreach (var child in plod1.Children.data_items)
+                        foreach (var child in plod1.Children.DataItems)
                         {
                             var cdrwbl = child.Drawable1;
                             if ((cdrwbl != null) && (cdrwbl.AllModels?.Length > 0))
@@ -63,10 +64,10 @@ namespace CodeWalker.Forms
                         }
                     }
 
-                    var fdarr = fdrawable.OwnerFragment?.DrawableArray?.data_items;
+                    var fdarr = fdrawable.OwnerFragment?.DrawableArray?.DataItems;
                     if (fdarr != null)
                     {
-                        var fdnames = fdrawable.OwnerFragment?.DrawableArrayNames?.data_items;
+                        var fdnames = fdrawable.OwnerFragment?.DrawableArrayNames?.DataItems;
                         for (int i = 0; i < fdarr.Length; i++)
                         {
                             var arrd = fdarr[i];

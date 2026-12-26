@@ -17,9 +17,22 @@ float4 main(VS_Output input) : SV_TARGET
 {
     uint2 ssloc = uint2(input.Pos.xy); //pixel location
     float2 spos = float2(input.Screen.xy / input.Screen.w);
+    int sc = min(SampleCount, 8);
+    
+    float3 mCamRel;
+    float mDepthSum;
+    float4 mDiffuse, mNormal, mSpecular, mIrradiance;
+    [branch]
+    if (MergeSamples(DepthTex, DiffuseTex, NormalTex, SpecularTex, IrradianceTex, ssloc, spos, sc,
+        mCamRel, mDepthSum, mDiffuse, mNormal, mSpecular, mIrradiance))
+    {
+        float w = sc * SampleMult; //weight of all the samples together
+        if (mDepthSum * SampleMult <= 0) discard;
+        return DeferredLight(mCamRel, mNormal.xyz * 2 - 1, mDiffuse, mSpecular, mIrradiance) * w;
+    }
+    
     float4 c = 0;
     float d = 0;
-    int sc = min(SampleCount, 8);
     
     [unroll]
     for (int i = 0; i < sc; i++)

@@ -1,7 +1,10 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using CodeWalker.GameFiles;
 using CodeWalker.World;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 
@@ -10,6 +13,8 @@ namespace CodeWalker.Project.Panels
     public partial class EditAudioAmbientZonePanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public AudioPlacement CurrentZone { get; set; }
 
         private bool populatingui = false;
@@ -206,7 +211,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentZone?.AmbientZone == null) return;
 
             var vec = FloatUtil.ParseVector3String(PositioningCentreTextBox.Text);
-            if (CurrentZone.AmbientZone.PositioningZoneCentre != vec)
+            if (!Vector3.NearEqual(CurrentZone.AmbientZone.PositioningZoneCentre, vec))
             {
                 CurrentZone.AmbientZone.PositioningZoneCentre = vec;
 
@@ -221,7 +226,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentZone?.AmbientZone == null) return;
 
             var vec = FloatUtil.ParseVector3String(PositioningCentreTextBox.Text);
-            if (CurrentZone.AmbientZone.ActivationZoneCentre != vec)
+            if (!Vector3.NearEqual(CurrentZone.AmbientZone.ActivationZoneCentre, vec))
             {
                 CurrentZone.AmbientZone.ActivationZoneCentre = vec;
 
@@ -499,7 +504,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentZone?.AmbientZone == null) return;
 
             var vec = FloatUtil.ParseVector3String(PositioningSizeTextBox.Text);
-            if (CurrentZone.AmbientZone.PositioningZoneSize != vec)
+            if (!Vector3.NearEqual(CurrentZone.AmbientZone.PositioningZoneSize, vec))
             {
                 CurrentZone.AmbientZone.PositioningZoneSize = vec;
 
@@ -530,7 +535,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentZone?.AmbientZone == null) return;
 
             var vec = FloatUtil.ParseVector3String(PositioningRotationOffsetTextBox.Text);
-            if (CurrentZone.AmbientZone.PositioningZonePostRotationOffset != vec)
+            if (!Vector3.NearEqual(CurrentZone.AmbientZone.PositioningZonePostRotationOffset, vec))
             {
                 CurrentZone.AmbientZone.PositioningZonePostRotationOffset = vec;
 
@@ -544,7 +549,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentZone?.AmbientZone == null) return;
 
             var vec = FloatUtil.ParseVector3String(PositioningSizeTextBox.Text);
-            if (CurrentZone.AmbientZone.PositioningZoneSizeScale != vec)
+            if (!Vector3.NearEqual(CurrentZone.AmbientZone.PositioningZoneSizeScale, vec))
             {
                 CurrentZone.AmbientZone.PositioningZoneSizeScale = vec;
 
@@ -558,7 +563,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentZone?.AmbientZone == null) return;
 
             var vec = FloatUtil.ParseVector3String(ActivationSizeTextBox.Text);
-            if (CurrentZone.AmbientZone.ActivationZoneSize != vec)
+            if (!Vector3.NearEqual(CurrentZone.AmbientZone.ActivationZoneSize, vec))
             {
                 CurrentZone.AmbientZone.ActivationZoneSize = vec;
 
@@ -572,7 +577,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentZone?.AmbientZone == null) return;
 
             var vec = FloatUtil.ParseVector3String(ActivationRotationOffsetTextBox.Text);
-            if (CurrentZone.AmbientZone.ActivationZonePostRotationOffset != vec)
+            if (!Vector3.NearEqual(CurrentZone.AmbientZone.ActivationZonePostRotationOffset, vec))
             {
                 CurrentZone.AmbientZone.ActivationZonePostRotationOffset = vec;
 
@@ -586,7 +591,7 @@ namespace CodeWalker.Project.Panels
             if (CurrentZone?.AmbientZone == null) return;
 
             var vec = FloatUtil.ParseVector3String(ActivationSizeScaleTextBox.Text);
-            if (CurrentZone.AmbientZone.ActivationZoneSizeScale != vec)
+            if (!Vector3.NearEqual(CurrentZone.AmbientZone.ActivationZoneSizeScale, vec))
             {
                 CurrentZone.AmbientZone.ActivationZoneSizeScale = vec;
 

@@ -1,12 +1,7 @@
-﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -15,7 +10,10 @@ namespace CodeWalker.Project.Panels
 {
     public partial class GenerateLODLightsPanel : ProjectPanel
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectForm ProjectForm { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectFile CurrentProjectFile { get; set; }
 
 
@@ -110,16 +108,16 @@ namespace CodeWalker.Project.Panels
                         {
                             (dwbl, waiting) = await gameFileCache.TryGetDrawableAsync(ent.Archetype);
 
-                            UpdateStatus("Waiting for " + ent.Archetype.AssetName + " to load...");
+                            UpdateStatus($"Waiting for {ent.Archetype.AssetName} to load...");
                         }
-                        UpdateStatus("Adding lights from " + ent.Archetype.Name + "...");
-                        if (dwbl != null)
+                        UpdateStatus($"Adding lights from {ent.Archetype.Name}...");
+                        if (dwbl is not null)
                         {
-                            var fphys = (dwbl as FragDrawable)?.OwnerFragmentPhys;
+                            //var fphys = (dwbl as FragDrawable)?.OwnerFragmentPhys;
 
                             ent.EnsureLights(dwbl);
                             var elights = ent.Lights;
-                            if (elights != null)
+                            if (elights is not null)
                             {
 
                                 for (int li = 0; li<elights.Length;li++)
@@ -269,12 +267,10 @@ namespace CodeWalker.Project.Panels
                 lodymap._CMapData.name = JenkHash.GenHash(lodname);
                 lodymap.RpfFileEntry = new RpfResourceFileEntry();
                 lodymap.RpfFileEntry.Name = lodname + ".ymap";
-                lodymap.RpfFileEntry.NameLower = lodname + ".ymap";
                 distymap.Name = distname;
                 distymap._CMapData.name = JenkHash.GenHash(distname);
                 distymap.RpfFileEntry = new RpfResourceFileEntry();
                 distymap.RpfFileEntry.Name = distname + ".ymap";
-                distymap.RpfFileEntry.NameLower = distname + ".ymap";
 
                 lodymap._CMapData.parent = distymap._CMapData.name;
                 lodymap.Loaded = true;

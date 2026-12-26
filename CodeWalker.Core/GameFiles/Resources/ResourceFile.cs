@@ -1,4 +1,4 @@
-﻿/*
+/*
     Copyright(c) 2015 Neodymium
 
     Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -23,7 +23,8 @@
 //shamelessly stolen and mangled
 
 
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -32,118 +33,111 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace CodeWalker.GameFiles
+namespace CodeWalker.GameFiles;
+
+[TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceFileBase : ResourceSystemBlock
 {
+    public override long BlockLength => 16;
 
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourceFileBase : ResourceSystemBlock
+    // structure data
+    public uint FileVFT { get; set; }
+    public uint FileUnknown { get; set; } = 1;
+    public ulong FilePagesInfoPointer { get; set; }
+
+    // reference data
+    public ResourcePagesInfo FilePagesInfo { get; set; }
+
+    /// <summary>
+    /// Reads the data-block from a stream.
+    /// </summary>
+    public override void Read(ResourceDataReader reader)
     {
-        public override long BlockLength
-        {
-            get { return 16; }
-        }
+        // read structure data
+        this.FileVFT = reader.ReadUInt32();
+        this.FileUnknown = reader.ReadUInt32();
+        this.FilePagesInfoPointer = reader.ReadUInt64();
 
-        // structure data
-        public uint FileVFT { get; set; }
-        public uint FileUnknown { get; set; } = 1;
-        public ulong FilePagesInfoPointer { get; set; }
-
-        // reference data
-        public ResourcePagesInfo FilePagesInfo { get; set; }
-
-        /// <summary>
-        /// Reads the data-block from a stream.
-        /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
-        {
-            // read structure data
-            this.FileVFT = reader.ReadUInt32();
-            this.FileUnknown = reader.ReadUInt32();
-            this.FilePagesInfoPointer = reader.ReadUInt64();
-
-            // read reference data
-            this.FilePagesInfo = reader.ReadBlockAt<ResourcePagesInfo>(
-                this.FilePagesInfoPointer // offset
-            );
-        }
-
-        /// <summary>
-        /// Writes the data-block to a stream.
-        /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
-        {
-            // update structure data
-            this.FilePagesInfoPointer = (ulong)(this.FilePagesInfo != null ? this.FilePagesInfo.FilePosition : 0);
-
-            // write structure data
-            writer.Write(this.FileVFT);
-            writer.Write(this.FileUnknown);
-            writer.Write(this.FilePagesInfoPointer);
-        }
-
-        /// <summary>
-        /// Returns a list of data blocks which are referenced by this block.
-        /// </summary>
-        public override IResourceBlock[] GetReferences()
-        {
-            var list = new List<IResourceBlock>();
-            if (FilePagesInfo != null) list.Add(FilePagesInfo);
-            return list.ToArray();
-        }
+        // read reference data
+        this.FilePagesInfo = reader.ReadBlockAt<ResourcePagesInfo>(
+            this.FilePagesInfoPointer // offset
+        );
     }
 
-
-    [TypeConverter(typeof(ExpandableObjectConverter))] public class ResourcePagesInfo : ResourceSystemBlock
+    /// <summary>
+    /// Writes the data-block to a stream.
+    /// </summary>
+    public override void Write(ResourceDataWriter writer)
     {
-        public override long BlockLength
-        {
-            get { return 16 + (8 * (SystemPagesCount + GraphicsPagesCount)); }
-        }
+        // update structure data
+        this.FilePagesInfoPointer = (ulong)(this.FilePagesInfo != null ? this.FilePagesInfo.FilePosition : 0);
 
-        // structure data
-        public uint Unknown_0h { get; set; }
-        public uint Unknown_4h { get; set; }
-        public byte SystemPagesCount { get; set; } = 128;//default sizing to ensure there is enough space allocated when writing files
-        public byte GraphicsPagesCount { get; set; }
-        public ushort Unknown_Ah { get; set; }
-        public uint Unknown_Ch { get; set; }
-
-        /// <summary>
-        /// Reads the data-block from a stream.
-        /// </summary>
-        public override void Read(ResourceDataReader reader, params object[] parameters)
-        {
-            // read structure data
-            this.Unknown_0h = reader.ReadUInt32();
-            this.Unknown_4h = reader.ReadUInt32();
-            this.SystemPagesCount = reader.ReadByte();
-            this.GraphicsPagesCount = reader.ReadByte();
-            this.Unknown_Ah = reader.ReadUInt16();
-            this.Unknown_Ch = reader.ReadUInt32();
-            reader.Position += 8 * (SystemPagesCount + GraphicsPagesCount);
-        }
-
-        /// <summary>
-        /// Writes the data-block to a stream.
-        /// </summary>
-        public override void Write(ResourceDataWriter writer, params object[] parameters)
-        {
-            // write structure data
-            writer.Write(this.Unknown_0h);
-            writer.Write(this.Unknown_4h);
-            writer.Write(this.SystemPagesCount);
-            writer.Write(this.GraphicsPagesCount);
-            writer.Write(this.Unknown_Ah);
-            writer.Write(this.Unknown_Ch);
-
-            var pad = 8 * (SystemPagesCount + GraphicsPagesCount);
-            writer.Write(new byte[pad]);
-        }
-
-        public override string ToString()
-        {
-            return SystemPagesCount.ToString() + ", " + GraphicsPagesCount.ToString();
-        }
+        // write structure data
+        writer.Write(this.FileVFT);
+        writer.Write(this.FileUnknown);
+        writer.Write(this.FilePagesInfoPointer);
     }
 
+    /// <summary>
+    /// Returns a list of data blocks which are referenced by this block.
+    /// </summary>
+    public override IResourceBlock[] GetReferences()
+    {
+        var list = new List<IResourceBlock>();
+        if (FilePagesInfo != null) list.Add(FilePagesInfo);
+        return list.ToArray();
+    }
+}
 
+
+[TypeConverter(typeof(ExpandableObjectConverter))] public sealed class ResourcePagesInfo : ResourceSystemBlock
+{
+    public override long BlockLength
+    {
+        get { return 16 + (8 * (SystemPagesCount + GraphicsPagesCount)); }
+    }
+
+    // structure data
+    public uint Unknown_0h { get; set; }
+    public uint Unknown_4h { get; set; }
+    public byte SystemPagesCount { get; set; } = 128;//default sizing to ensure there is enough space allocated when writing files
+    public byte GraphicsPagesCount { get; set; }
+    public ushort Unknown_Ah { get; set; }
+    public uint Unknown_Ch { get; set; }
+
+    /// <summary>
+    /// Reads the data-block from a stream.
+    /// </summary>
+    public override void Read(ResourceDataReader reader)
+    {
+        // read structure data
+        this.Unknown_0h = reader.ReadUInt32();
+        this.Unknown_4h = reader.ReadUInt32();
+        this.SystemPagesCount = reader.ReadByte();
+        this.GraphicsPagesCount = reader.ReadByte();
+        this.Unknown_Ah = reader.ReadUInt16();
+        this.Unknown_Ch = reader.ReadUInt32();
+        reader.Position += 8 * (SystemPagesCount + GraphicsPagesCount);
+    }
+
+    /// <summary>
+    /// Writes the data-block to a stream.
+    /// </summary>
+    public override void Write(ResourceDataWriter writer)
+    {
+        // write structure data
+        writer.Write(this.Unknown_0h);
+        writer.Write(this.Unknown_4h);
+        writer.Write(this.SystemPagesCount);
+        writer.Write(this.GraphicsPagesCount);
+        writer.Write(this.Unknown_Ah);
+        writer.Write(this.Unknown_Ch);
+
+        var pad = 8 * (SystemPagesCount + GraphicsPagesCount);
+        writer.Write(new byte[pad]);
+    }
+
+    public override string ToString()
+    {
+        return SystemPagesCount.ToString() + ", " + GraphicsPagesCount.ToString();
+    }
 }

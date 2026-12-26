@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <SettingsFile xmlns="http://schemas.microsoft.com/VisualStudio/2004/01/settings" CurrentProfile="(Default)" GeneratedClassNamespace="CodeWalker.Properties" GeneratedClassName="Settings">
   <Profiles />
   <Settings>
@@ -168,10 +168,10 @@
       <Value Profile="(Default)">True</Value>
     </Setting>
     <Setting Name="ProjectWindowTheme" Type="System.String" Scope="User">
-      <Value Profile="(Default)">Blue</Value>
+      <Value Profile="(Default)">System</Value>
     </Setting>
     <Setting Name="ExplorerWindowTheme" Type="System.String" Scope="User">
-      <Value Profile="(Default)">Windows</Value>
+      <Value Profile="(Default)">System</Value>
     </Setting>
     <Setting Name="Deferred" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>

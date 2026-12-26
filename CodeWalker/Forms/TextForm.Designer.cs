@@ -1,4 +1,4 @@
-﻿namespace CodeWalker.Forms
+namespace CodeWalker.Forms
 {
     partial class TextForm
     {
@@ -30,7 +30,7 @@
         {
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(TextForm));
-            this.MainTextBox = new FastColoredTextBoxNS.FastColoredTextBox();
+            this.MainTextBox = new CodeWalker.Utils.CodeTextBox();
             this.MainStatusStrip = new System.Windows.Forms.StatusStrip();
             this.StatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.MainMenu = new System.Windows.Forms.MenuStrip();
@@ -49,7 +49,6 @@
             this.SaveButton = new System.Windows.Forms.ToolStripSplitButton();
             this.OpenFileDialog = new System.Windows.Forms.OpenFileDialog();
             this.SaveFileDialog = new System.Windows.Forms.SaveFileDialog();
-            ((System.ComponentModel.ISupportInitialize)(this.MainTextBox)).BeginInit();
             this.MainStatusStrip.SuspendLayout();
             this.MainMenu.SuspendLayout();
             this.MainToolbar.SuspendLayout();
@@ -60,43 +59,12 @@
             this.MainTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.MainTextBox.AutoCompleteBracketsList = new char[] {
-        '(',
-        ')',
-        '{',
-        '}',
-        '[',
-        ']',
-        '\"',
-        '\"',
-        '\'',
-        '\''};
-            this.MainTextBox.AutoIndentChars = false;
-            this.MainTextBox.AutoIndentCharsPatterns = "";
-            this.MainTextBox.AutoIndentExistingLines = false;
-            this.MainTextBox.AutoScrollMinSize = new System.Drawing.Size(27, 14);
-            this.MainTextBox.BackBrush = null;
-            this.MainTextBox.CharHeight = 14;
-            this.MainTextBox.CharWidth = 8;
-            this.MainTextBox.CommentPrefix = null;
-            this.MainTextBox.Cursor = System.Windows.Forms.Cursors.IBeam;
-            this.MainTextBox.DelayedEventsInterval = 10;
-            this.MainTextBox.DisabledColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))), ((int)(((byte)(180)))));
             this.MainTextBox.Font = new System.Drawing.Font("Courier New", 9.75F);
-            this.MainTextBox.IsReplaceMode = false;
-            this.MainTextBox.LeftBracket = '<';
-            this.MainTextBox.LeftBracket2 = '(';
             this.MainTextBox.Location = new System.Drawing.Point(0, 52);
             this.MainTextBox.Name = "MainTextBox";
-            this.MainTextBox.Paddings = new System.Windows.Forms.Padding(0);
-            this.MainTextBox.RightBracket = '>';
-            this.MainTextBox.RightBracket2 = ')';
-            this.MainTextBox.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.MainTextBox.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("MainTextBox.ServiceColors")));
             this.MainTextBox.Size = new System.Drawing.Size(823, 461);
             this.MainTextBox.TabIndex = 0;
-            this.MainTextBox.Zoom = 100;
-            this.MainTextBox.TextChanged += new System.EventHandler<FastColoredTextBoxNS.TextChangedEventArgs>(this.MainTextBox_TextChanged);
+            this.MainTextBox.TextChanged += new System.EventHandler(this.MainTextBox_TextChanged);
             // 
             // MainStatusStrip
             // 
@@ -260,7 +228,6 @@
             this.Name = "TextForm";
             this.Text = "Text Editor - CodeWalker by dexyfex";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.TextForm_FormClosing);
-            ((System.ComponentModel.ISupportInitialize)(this.MainTextBox)).EndInit();
             this.MainStatusStrip.ResumeLayout(false);
             this.MainStatusStrip.PerformLayout();
             this.MainMenu.ResumeLayout(false);
@@ -274,7 +241,7 @@
 
         #endregion
 
-        private FastColoredTextBoxNS.FastColoredTextBox MainTextBox;
+        private CodeWalker.Utils.CodeTextBox MainTextBox;
         private System.Windows.Forms.StatusStrip MainStatusStrip;
         private System.Windows.Forms.ToolStripStatusLabel StatusLabel;
         private System.Windows.Forms.MenuStrip MainMenu;

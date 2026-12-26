@@ -1,13 +1,15 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Project.Panels;
 using CodeWalker.Properties;
 using CodeWalker.Utils;
 using CodeWalker.World;
-using SharpDX;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -21,13 +23,25 @@ namespace CodeWalker.Project
 {
     public partial class ProjectForm : Form
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public WorldForm WorldForm { get; private set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ThemeBase Theme { get; private set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectExplorerPanel ProjectExplorer { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ProjectPanel PreviewPanel { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public DeleteGrassPanel DeleteGrassPanel { get; set; }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public GameFileCache GameFileCache { get; private set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public RpfManager RpfMan { get; private set; }
 
 
@@ -49,7 +63,7 @@ namespace CodeWalker.Project
         private YmapGrassInstanceBatch CurrentGrassBatch;
 
         private YtypFile CurrentYtypFile;
-        private Archetype CurrentArchetype;
+        private BaseArchetype CurrentArchetype;
         private MCEntityDef CurrentMloEntity;
         private MCMloRoomDef CurrentMloRoom;
         private MCMloPortalDef CurrentMloPortal;
@@ -134,11 +148,11 @@ namespace CodeWalker.Project
             }
             else
             {
-                GameFileCache = GameFileCacheFactory.Create();
+                GameFileCache = GameFileCacheFactory.Create(UpdateStatus);
                 new Thread(new ThreadStart(() =>
                 {
                     GTA5Keys.LoadFromPath(GTAFolder.CurrentGTAFolder, GTAFolder.IsGen9, Settings.Default.Key);
-                    GameFileCache.Init(UpdateStatus, UpdateError);
+                    GameFileCache.Init();
                     RpfMan = GameFileCache.RpfMan;
                 })).Start();
             }
@@ -156,22 +170,6 @@ namespace CodeWalker.Project
                 {
                     //TODO: status text
                     //StatusLabel.Text = text;
-                }
-            }
-            catch { }
-        }
-        private void UpdateError(string text)
-        {
-            try
-            {
-                if (InvokeRequired)
-                {
-                    BeginInvoke(new Action(() => { UpdateError(text); }));
-                }
-                else
-                {
-                    //TODO: error text
-                    //ErrorLabel.Text = text;
                 }
             }
             catch { }
@@ -206,7 +204,7 @@ namespace CodeWalker.Project
 
             Theme = null;
 
-            switch (themestr)
+            switch (FormTheme.ResolveTheme(themestr, "Blue"))
             {
                 default:
                 case "Blue":
@@ -221,6 +219,14 @@ namespace CodeWalker.Project
                     Theme = new VS2015DarkTheme();
                     ViewThemeDarkMenu.Checked = true;
                     break;
+            }
+            if (themestr == FormTheme.SystemThemeName)
+            {
+                foreach (ToolStripMenuItem menu in ViewThemeMenu.DropDownItems)
+                {
+                    menu.Checked = false;
+                }
+                ViewThemeSystemMenu.Checked = true;
             }
 
             if (changing)
@@ -851,7 +857,7 @@ namespace CodeWalker.Project
             CurrentOccludeModel = (item as YmapOccludeModel) ?? CurrentOccludeModelTri?.Model;
             CurrentGrassBatch = item as YmapGrassInstanceBatch;
             CurrentYtypFile = item as YtypFile;
-            CurrentArchetype = item as Archetype;
+            CurrentArchetype = item as BaseArchetype;
             CurrentYbnFile = item as YbnFile;
             CurrentCollisionBounds = item as Bounds;
             CurrentCollisionPoly = item as BoundPolygon;
@@ -1040,7 +1046,7 @@ namespace CodeWalker.Project
             }
 
         }
-        public void SetCurrentArchetype(Archetype arch)
+        public void SetCurrentArchetype(BaseArchetype arch)
         {
             CurrentArchetype = arch;
             if (CurrentArchetype != null)
@@ -1676,8 +1682,9 @@ namespace CodeWalker.Project
                             break;
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
+                    Trace.TraceError(ex.ToString());
                     errorFiles.Add(file);
                 }
             }
@@ -2473,7 +2480,7 @@ namespace CodeWalker.Project
             if (WorldForm == null) return;
             lock (WorldForm.RenderSyncRoot)
             {
-                foreach (var ymap in WorldForm.Renderer.VisibleYmaps)
+                foreach (var ymap in WorldForm.renderer.VisibleYmaps)
                 {
                     if (ymap.GrassInstanceBatches == null) continue;
                     if (!ymapFilter(ymap)) continue;
@@ -2646,7 +2653,7 @@ namespace CodeWalker.Project
             {
                 yll.TimeAndStateFlags = 0x00FFFFFF;
                 yll.Type = LightType.Point;
-                yll.Colour = new SharpDX.Color(255, 255, 255, 127);
+                yll.Colour = new CodeWalker.Mathematics.Color(255, 255, 255, 127);
                 yll.Direction = Vector3.ForwardRH;
                 yll.Falloff = 10.0f;
                 //...
@@ -3186,7 +3193,7 @@ namespace CodeWalker.Project
                 else if (placement.Type == 2)
                 {
                     CCarGen ccg = new CCarGen();
-                    var rotq = Quaternion.Invert(new Quaternion(placement.Rotation));
+                    var rotq = Quaternion.Invert(placement.Rotation.ToQuaternion());
                     Vector3 cdir = rotq.Multiply(new Vector3(0, 5, 0));
                     ccg.flags = 3680;
                     ccg.orientX = cdir.X;
@@ -3425,21 +3432,22 @@ namespace CodeWalker.Project
             return CurrentProjectFile.ContainsYtyp(ytyp);
         }
 
-        public Archetype NewArchetype(Archetype copy = null)
+        public BaseArchetype? NewArchetype(BaseArchetype copy = null)
         {
-            if (CurrentYtypFile == null) return null;
+            if (CurrentYtypFile is null)
+                return null;
             var archetype = CurrentYtypFile.AddArchetype();
-            var archetypeDef = archetype._BaseArchetypeDef;
+            var archetypeDef = archetype.BaseArchetypeDef;
             if (copy == null)
             {
                 copy = CurrentArchetype;
-                archetype._BaseArchetypeDef.name = JenkHash.GenHash("prop_alien_egg_01");
+                archetype.BaseArchetypeDef.name = JenkHash.GenHash("prop_alien_egg_01");
             }
-            if (copy != null)
+            if (copy is not null)
             {
-                archetype.Init(CurrentYtypFile, ref copy._BaseArchetypeDef);
+                archetype.Init(CurrentYtypFile, in copy.BaseArchetypeDef);
             }
-            archetype._BaseArchetypeDef = archetypeDef;
+            archetype.BaseArchetypeDef = archetypeDef;
 
             LoadProjectTree();
             ProjectExplorer?.TrySelectArchetypeTreeNode(archetype);
@@ -3457,7 +3465,7 @@ namespace CodeWalker.Project
             if (files == null) return;
             if (files.Length == 0) return;
 
-            Archetype archetype = null;
+            BaseArchetype archetype = null;
             foreach (var file in files)
             {
                 archetype = CurrentYtypFile.AddArchetype();
@@ -3465,19 +3473,19 @@ namespace CodeWalker.Project
                 RpfFile.LoadResourceFile(ydr, File.ReadAllBytes(file), 165);
                 var name = Path.GetFileNameWithoutExtension(file);
                 var hash = JenkHash.GenHash(name);
-                archetype._BaseArchetypeDef.name = hash;
-                archetype._BaseArchetypeDef.assetName = hash;
-                archetype._BaseArchetypeDef.assetType = rage__fwArchetypeDef__eAssetType.ASSET_TYPE_DRAWABLE;
-                archetype._BaseArchetypeDef.specialAttribute = 0;
-                archetype._BaseArchetypeDef.flags = 32;
-                archetype._BaseArchetypeDef.bbMin = ydr.Drawable.BoundingBoxMin;
-                archetype._BaseArchetypeDef.bbMax = ydr.Drawable.BoundingBoxMax;
-                archetype._BaseArchetypeDef.bsCentre = ydr.Drawable.BoundingCenter;
-                archetype._BaseArchetypeDef.bsRadius = ydr.Drawable.BoundingSphereRadius;
-                archetype._BaseArchetypeDef.hdTextureDist = 60.0f;
-                archetype._BaseArchetypeDef.lodDist = 60.0f;
-                if (ydr.Drawable.ShaderGroup.TextureDictionary != null) archetype._BaseArchetypeDef.textureDictionary = hash;
-                if (ydr.Drawable.Bound != null) archetype._BaseArchetypeDef.physicsDictionary = hash;
+                archetype.BaseArchetypeDef.name = hash;
+                archetype.BaseArchetypeDef.assetName = hash;
+                archetype.BaseArchetypeDef.assetType = rage__fwArchetypeDef__eAssetType.ASSET_TYPE_DRAWABLE;
+                archetype.BaseArchetypeDef.specialAttribute = 0;
+                archetype.BaseArchetypeDef.flags = 32;
+                archetype.BaseArchetypeDef.bbMin = ydr.Drawable.BoundingBoxMin;
+                archetype.BaseArchetypeDef.bbMax = ydr.Drawable.BoundingBoxMax;
+                archetype.BaseArchetypeDef.bsCentre = ydr.Drawable.BoundingCenter;
+                archetype.BaseArchetypeDef.bsRadius = ydr.Drawable.BoundingSphereRadius;
+                archetype.BaseArchetypeDef.hdTextureDist = 60.0f;
+                archetype.BaseArchetypeDef.lodDist = 60.0f;
+                if (ydr.Drawable.ShaderGroup.TextureDictionary != null) archetype.BaseArchetypeDef.textureDictionary = hash;
+                if (ydr.Drawable.Bound != null) archetype.BaseArchetypeDef.physicsDictionary = hash;
 
                 AddProjectArchetype(archetype);
             }
@@ -3746,7 +3754,7 @@ namespace CodeWalker.Project
             if (CurrentArchetype == null) return false;
             if (CurrentArchetype.Ytyp != CurrentYtypFile) return false;
 
-            if (MessageBox.Show("Are you sure you want to delete this archetype?\n" + CurrentArchetype._BaseArchetypeDef.name.ToString() + "\n\nThis operation cannot be undone. Continue?", "Confirm delete", MessageBoxButtons.YesNo) != DialogResult.Yes)
+            if (MessageBox.Show("Are you sure you want to delete this archetype?\n" + CurrentArchetype.BaseArchetypeDef.name.ToString() + "\n\nThis operation cannot be undone. Continue?", "Confirm delete", MessageBoxButtons.YesNo) != DialogResult.Yes)
             {
                 return true;
             }
@@ -3951,7 +3959,7 @@ namespace CodeWalker.Project
                 AddProjectArchetype(arch);
             }
         }
-        private void AddProjectArchetype(Archetype arch)
+        private void AddProjectArchetype(BaseArchetype arch)
         {
             lock (projectsyncroot)
             {
@@ -3966,7 +3974,7 @@ namespace CodeWalker.Project
                 RemoveProjectArchetype(arch);
             }
         }
-        private void RemoveProjectArchetype(Archetype arch)
+        private void RemoveProjectArchetype(BaseArchetype arch)
         {
             lock (projectsyncroot)
             {
@@ -7233,7 +7241,7 @@ namespace CodeWalker.Project
                             // make sure we're replacing ymaps that have been added by the end-user.
                             if (ymap.RpfFileEntry.ShortNameHash == 0)
                             {
-                                ymap.RpfFileEntry.ShortNameHash = JenkHash.GenHash(ymap.RpfFileEntry.GetShortNameLower());
+                                ymap.RpfFileEntry.ShortNameHash = JenkHash.GenHashLower(ymap.RpfFileEntry.GetShortNameSpan());
                             }
 
                             ymaps[ymap.RpfFileEntry.ShortNameHash] = ymap;
@@ -7248,7 +7256,7 @@ namespace CodeWalker.Project
                         {
                             foreach (var ent in ymap.AllEntities)//WHYYYY - maybe only do this after loading/editing ytyp!
                             {
-                                Archetype arch = GameFileCache.GetArchetype(ent._CEntityDef.archetypeName);
+                                BaseArchetype arch = GameFileCache.GetArchetype(ent._CEntityDef.archetypeName);
                                 if ((arch != null) && (ent.Archetype != arch))
                                 {
                                     ent.SetArchetype(arch); //swap archetype to project one...
@@ -7265,7 +7273,7 @@ namespace CodeWalker.Project
                             foreach (var mloDef in ymap.MloEntities)
                             {
                                 if (mloDef.Archetype == null) continue; // archetype was changed from an mlo to a regular archetype
-                                visiblemloentities[mloDef.Archetype._BaseArchetypeDef.name] = mloDef;
+                                visiblemloentities[mloDef.Archetype.BaseArchetypeDef.name] = mloDef;
                             }
                         }
                     }
@@ -7317,7 +7325,7 @@ namespace CodeWalker.Project
                     var ybn = CurrentProjectFile.YbnFiles[i];
                     if (ybn.Loaded)
                     {
-                        projectybns[ybn.RpfFileEntry?.ShortNameHash ?? JenkHash.GenHash(ybn.Name)] = ybn;
+                        projectybns[ybn.RpfFileEntry?.ShortNameHash ?? JenkHash.GenHashLower(ybn.Name)] = ybn;
                     }
                 }
                 interiorslist.Clear();
@@ -7601,7 +7609,7 @@ namespace CodeWalker.Project
             lock (projectsyncroot)
             {
                 if (arch == null) return null;
-                MetaHash name = arch._BaseArchetypeDef.name;
+                MetaHash name = arch.BaseArchetypeDef.name;
                 if (name == 0) return null;
                 if (!visiblemloentities.ContainsKey(name)) return null;
                 return visiblemloentities[name]?.MloInstance;
@@ -7658,7 +7666,7 @@ namespace CodeWalker.Project
                 var scenariond = sel.ScenarioNode;
                 var scenarioedge = sel.ScenarioEdge;
                 var audiopl = sel.Audio;
-                Archetype arch = mlo?.Archetype ?? ent?.MloParent?.Archetype ?? ent?.Archetype;
+                BaseArchetype arch = mlo?.Archetype ?? ent?.MloParent?.Archetype ?? ent?.Archetype;
                 YtypFile ytyp = mlo?.Archetype?.Ytyp ?? ent?.MloParent?.Archetype?.Ytyp ?? ent?.Archetype?.Ytyp ?? room?.OwnerMlo?.Ytyp;
                 YmapFile ymap = ent?.Ymap ?? cargen?.Ymap ?? lodlight?.Ymap ?? boxoccluder?.Ymap ?? occludetri?.Ymap ?? grassbatch?.Ymap ?? mlo?.Ymap;
                 YbnFile ybn = collbound?.GetRootYbn();
@@ -8829,7 +8837,6 @@ namespace CodeWalker.Project
             track.Name = fname;
             track.FilePath = filename;
             track.RpfFileEntry.Name = fname;
-            track.RpfFileEntry.NameLower = fname.ToLowerInvariant();
 
             if (WorldForm != null)
             {
@@ -9533,6 +9540,10 @@ namespace CodeWalker.Project
         private void ViewProjectExplorerMenu_Click(object sender, EventArgs e)
         {
             ShowProjectExplorer();
+        }
+        private void ViewThemeSystemMenu_Click(object sender, EventArgs e)
+        {
+            SetTheme(FormTheme.SystemThemeName);
         }
         private void ViewThemeBlueMenu_Click(object sender, EventArgs e)
         {

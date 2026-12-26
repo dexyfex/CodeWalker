@@ -1,4 +1,4 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.World;
 using System;
 using System.Collections.Generic;
@@ -151,7 +151,7 @@ namespace CodeWalker.Project
             var ymapselem = Xml.GetChild(projelem, "YmapFilenames");
             if (ymapselem != null)
             {
-                foreach (var node in ymapselem.SelectNodes("Item"))
+                foreach (var node in ymapselem.SelectNodesFast("Item"))
                 {
                     XmlElement ymapel = node as XmlElement;
                     if (ymapel != null)
@@ -167,7 +167,7 @@ namespace CodeWalker.Project
             var ytypselem = Xml.GetChild(projelem, "YtypFilenames");
             if (ytypselem != null)
             {
-                foreach (var node in ytypselem.SelectNodes("Item"))
+                foreach (var node in ytypselem.SelectNodesFast("Item"))
                 {
                     XmlElement ytypel = node as XmlElement;
                     if (ytypel != null)
@@ -183,7 +183,7 @@ namespace CodeWalker.Project
             var ybnselem = Xml.GetChild(projelem, "YbnFilenames");
             if (ybnselem != null)
             {
-                foreach (var node in ybnselem.SelectNodes("Item"))
+                foreach (var node in ybnselem.SelectNodesFast("Item"))
                 {
                     XmlElement ybnel = node as XmlElement;
                     if (ybnel != null)
@@ -199,7 +199,7 @@ namespace CodeWalker.Project
             var yndselem = Xml.GetChild(projelem, "YndFilenames");
             if (yndselem != null)
             {
-                foreach (var node in yndselem.SelectNodes("Item"))
+                foreach (var node in yndselem.SelectNodesFast("Item"))
                 {
                     XmlElement yndel = node as XmlElement;
                     if (yndel != null)
@@ -216,7 +216,7 @@ namespace CodeWalker.Project
             var ynvselem = Xml.GetChild(projelem, "YnvFilenames");
             if (ynvselem != null)
             {
-                foreach (var node in ynvselem.SelectNodes("Item"))
+                foreach (var node in ynvselem.SelectNodesFast("Item"))
                 {
                     XmlElement ynvel = node as XmlElement;
                     if (ynvel != null)
@@ -232,7 +232,7 @@ namespace CodeWalker.Project
             var trainsselem = Xml.GetChild(projelem, "TrainsFilenames");
             if (trainsselem != null)
             {
-                foreach (var node in trainsselem.SelectNodes("Item"))
+                foreach (var node in trainsselem.SelectNodesFast("Item"))
                 {
                     XmlElement trainel = node as XmlElement;
                     if (trainel != null)
@@ -249,7 +249,7 @@ namespace CodeWalker.Project
             var scenarioselem = Xml.GetChild(projelem, "ScenarioFilenames");
             if (scenarioselem != null)
             {
-                foreach (var node in scenarioselem.SelectNodes("Item"))
+                foreach (var node in scenarioselem.SelectNodesFast("Item"))
                 {
                     XmlElement scenarioel = node as XmlElement;
                     if (scenarioel != null)
@@ -266,7 +266,7 @@ namespace CodeWalker.Project
             var audiorelselem = Xml.GetChild(projelem, "AudioRelFilenames");
             if (audiorelselem != null)
             {
-                foreach (var node in audiorelselem.SelectNodes("Item"))
+                foreach (var node in audiorelselem.SelectNodesFast("Item"))
                 {
                     XmlElement audiorelel = node as XmlElement;
                     if (audiorelel != null)
@@ -282,7 +282,7 @@ namespace CodeWalker.Project
             var ydrselem = Xml.GetChild(projelem, "YdrFilenames");
             if (ydrselem != null)
             {
-                foreach (var node in ydrselem.SelectNodes("Item"))
+                foreach (var node in ydrselem.SelectNodesFast("Item"))
                 {
                     XmlElement ydrel = node as XmlElement;
                     if (ydrel != null)
@@ -298,7 +298,7 @@ namespace CodeWalker.Project
             var yddselem = Xml.GetChild(projelem, "YddFilenames");
             if (yddselem != null)
             {
-                foreach (var node in yddselem.SelectNodes("Item"))
+                foreach (var node in yddselem.SelectNodesFast("Item"))
                 {
                     XmlElement yddel = node as XmlElement;
                     if (yddel != null)
@@ -314,7 +314,7 @@ namespace CodeWalker.Project
             var yftselem = Xml.GetChild(projelem, "YftFilenames");
             if (yftselem != null)
             {
-                foreach (var node in yftselem.SelectNodes("Item"))
+                foreach (var node in yftselem.SelectNodesFast("Item"))
                 {
                     XmlElement yftel = node as XmlElement;
                     if (yftel != null)
@@ -330,7 +330,7 @@ namespace CodeWalker.Project
             var ytdselem = Xml.GetChild(projelem, "YtdFilenames");
             if (ytdselem != null)
             {
-                foreach (var node in ytdselem.SelectNodes("Item"))
+                foreach (var node in ytdselem.SelectNodesFast("Item"))
                 {
                     XmlElement ytdel = node as XmlElement;
                     if (ytdel != null)

@@ -25,10 +25,27 @@ PS_OUTPUT main(VS_Output input)
     
     uint2 ssloc = uint2(input.Pos.xy); //pixel location
     float2 spos = float2(input.Screen.xy / input.Screen.w);
+    int sc = min(SampleCount, 8);
+    PS_OUTPUT output;
+    
+    float3 mCamRel;
+    float mDepthSum;
+    float4 mDiffuse, mNormal, mSpecular, mIrradiance;
+    [branch]
+    if (MergeSamples(DepthTex, DiffuseTex, NormalTex, SpecularTex, IrradianceTex, ssloc, spos, sc,
+        mCamRel, mDepthSum, mDiffuse, mNormal, mSpecular, mIrradiance))
+    {
+        float w = sc * SampleMult; //weight of all the samples together
+        if (mDepthSum * SampleMult <= 0) discard;
+        float3 colour = DeferredDirectionalLight(mCamRel, mNormal.xyz * 2 - 1, mDiffuse, mSpecular, mIrradiance);
+        output.Colour = float4(colour * w, w);
+        output.Depth = mDepthSum * SampleMult;
+        return output;
+    }
+    
     float3 c = 0;
     float d = 0;
     float a = 0;
-    int sc = min(SampleCount, 8);
     
     [unroll]
     for (int i = 0; i < sc; i++)
@@ -58,7 +75,6 @@ PS_OUTPUT main(VS_Output input)
     
     if (d <= 0) discard;
     
-    PS_OUTPUT output;
     output.Colour = float4(c, a);
     output.Depth = d;
     return output;

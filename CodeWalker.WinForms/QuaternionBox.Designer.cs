@@ -1,4 +1,4 @@
-﻿
+
 namespace CodeWalker.WinForms
 {
     partial class QuaternionBox

@@ -1,19 +1,13 @@
-﻿using CodeWalker.GameFiles;
-using System;
-using System.Collections.Generic;
+using CodeWalker.GameFiles;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace CodeWalker.Project.Panels
 {
     public partial class EditYtypPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YtypFile Ytyp { get; set; }
 
         //private bool populatingui = false;

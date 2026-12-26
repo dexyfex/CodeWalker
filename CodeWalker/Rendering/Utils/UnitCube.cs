@@ -1,29 +1,28 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using SharpDX;
-using SharpDX.Direct3D;
-using SharpDX.Direct3D11;
-using Device = SharpDX.Direct3D11.Device;
-using Buffer = SharpDX.Direct3D11.Buffer;
-using SharpDX.DXGI;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
 
 namespace CodeWalker.Rendering
 {
     public class UnitCube
     {
-        private Buffer VertexBuffer { get; set; }
-        private Buffer IndexBuffer { get; set; }
-        private InputLayout InputLayout { get; set; }
+        private ID3D11Buffer VertexBuffer { get; set; }
+        private ID3D11Buffer IndexBuffer { get; set; }
+        private ID3D11InputLayout InputLayout { get; set; }
         private VertexBufferBinding vbbinding;
         private bool issigned;
         private bool islines;
         private bool isnormals;
         private int indexcount;
 
-        public UnitCube(Device device, byte[] vsbytes, bool signed, bool lines, bool normals)
+        public UnitCube(ID3D11Device device, byte[] vsbytes, bool signed, bool lines, bool normals)
         {
             issigned = signed;
             islines = lines;
@@ -31,18 +30,18 @@ namespace CodeWalker.Rendering
 
             if (normals)
             {
-                InputLayout = new InputLayout(device, vsbytes, new[]
+                InputLayout = device.CreateInputLayout(new[]
                 {
-                    new InputElement("POSITION", 0, Format.R32G32B32A32_Float, 0, 0),
-                    new InputElement("NORMAL", 0, Format.R32G32B32A32_Float, 16, 0),
-                });
+                    new InputElementDescription("POSITION", 0, Format.R32G32B32A32_Float, 0, 0),
+                    new InputElementDescription("NORMAL", 0, Format.R32G32B32A32_Float, 16, 0),
+                }, vsbytes);
             }
             else
             {
-                InputLayout = new InputLayout(device, vsbytes, new[]
+                InputLayout = device.CreateInputLayout(new[]
                 {
-                    new InputElement("POSITION", 0, Format.R32G32B32A32_Float, 0, 0),
-                });
+                    new InputElementDescription("POSITION", 0, Format.R32G32B32A32_Float, 0, 0),
+                }, vsbytes);
             }
 
 
@@ -50,7 +49,7 @@ namespace CodeWalker.Rendering
             {
                 if (normals)
                 {
-                    VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, new[]
+                    VertexBuffer = device.CreateBuffer(new[]
                     {
                         //position (x4), normal (x3)
                         //-Z face
@@ -71,19 +70,19 @@ namespace CodeWalker.Rendering
                         //+X face
                          1.0f, -1.0f, -1.0f, 1.0f,  1.0f,0.0f,0.0f,0.0f,        1.0f,  1.0f, -1.0f, 1.0f,  1.0f,0.0f,0.0f,0.0f,
                          1.0f, -1.0f,  1.0f, 1.0f,  1.0f,0.0f,0.0f,0.0f,        1.0f,  1.0f,  1.0f, 1.0f,  1.0f,0.0f,0.0f,0.0f,
-                    });
+                    }, BindFlags.VertexBuffer);
                     vbbinding = new VertexBufferBinding(VertexBuffer, 32, 0);
                 }
                 else
                 {
-                    VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, new[]
+                    VertexBuffer = device.CreateBuffer(new[]
                     {
                         //position (x4)
                         -1.0f, -1.0f, -1.0f, 1.0f,       1.0f, -1.0f, -1.0f, 1.0f,
                         -1.0f,  1.0f, -1.0f, 1.0f,       1.0f,  1.0f, -1.0f, 1.0f,
                         -1.0f, -1.0f,  1.0f, 1.0f,       1.0f, -1.0f,  1.0f, 1.0f,
                         -1.0f,  1.0f,  1.0f, 1.0f,       1.0f,  1.0f,  1.0f, 1.0f,
-                    });
+                    }, BindFlags.VertexBuffer);
                     vbbinding = new VertexBufferBinding(VertexBuffer, 16, 0);
                 }
             }
@@ -91,7 +90,7 @@ namespace CodeWalker.Rendering
             {
                 if (normals)
                 {
-                    VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, new[]
+                    VertexBuffer = device.CreateBuffer(new[]
                     {
                         //position (x4), normal (x3)
                         //-Z face
@@ -112,37 +111,37 @@ namespace CodeWalker.Rendering
                         //+X face
                         1.0f, 0.0f, 0.0f, 1.0f,  1.0f,0.0f,0.0f,0.0f,       1.0f, 1.0f, 0.0f, 1.0f,  1.0f,0.0f,0.0f,0.0f,
                         1.0f, 0.0f, 1.0f, 1.0f,  1.0f,0.0f,0.0f,0.0f,       1.0f, 1.0f, 1.0f, 1.0f,  1.0f,0.0f,0.0f,0.0f,
-                    });
+                    }, BindFlags.VertexBuffer);
                     vbbinding = new VertexBufferBinding(VertexBuffer, 32, 0);
                 }
                 else
                 {
-                    VertexBuffer = Buffer.Create(device, BindFlags.VertexBuffer, new[]
+                    VertexBuffer = device.CreateBuffer(new[]
                     {
                         //position (x4)
                         0.0f, 0.0f, 0.0f, 1.0f,       1.0f, 0.0f, 0.0f, 1.0f,
                         0.0f, 1.0f, 0.0f, 1.0f,       1.0f, 1.0f, 0.0f, 1.0f,
                         0.0f, 0.0f, 1.0f, 1.0f,       1.0f, 0.0f, 1.0f, 1.0f,
                         0.0f, 1.0f, 1.0f, 1.0f,       1.0f, 1.0f, 1.0f, 1.0f,
-                    });
+                    }, BindFlags.VertexBuffer);
                     vbbinding = new VertexBufferBinding(VertexBuffer, 16, 0);
                 }
             }
             if (lines)
             {
-                IndexBuffer = Buffer.Create(device, BindFlags.IndexBuffer, new uint[]
+                IndexBuffer = device.CreateBuffer(new uint[]
                 {
                     0,1,1,3,3,2,2,0,
                     4,5,5,7,7,6,6,4,
                     0,4,1,5,3,7,2,6,
-                });
+                }, BindFlags.IndexBuffer);
                 indexcount = 24;
             }
             else
             {
                 if (normals)
                 {
-                    IndexBuffer = Buffer.Create(device, BindFlags.IndexBuffer, new uint[]
+                    IndexBuffer = device.CreateBuffer(new uint[]
                     {
                         0,2,1,1,2,3,
                         4,5,6,5,7,6,
@@ -150,17 +149,17 @@ namespace CodeWalker.Rendering
                         12,14,13,13,14,15,
                         16,18,17,17,18,19,
                         20,21,22,21,23,22
-                    });
+                    }, BindFlags.IndexBuffer);
                     indexcount = 36;
                 }
                 else
                 {
-                    IndexBuffer = Buffer.Create(device, BindFlags.IndexBuffer, new uint[]
+                    IndexBuffer = device.CreateBuffer(new uint[]
                     {
                         0,2,1,1,2,3,
                         4,5,6,5,7,6,
                         //todo: other faces
-                    });
+                    }, BindFlags.IndexBuffer);
                     indexcount = 12; //36..
                 }
            }
@@ -168,40 +167,40 @@ namespace CodeWalker.Rendering
         }
 
 
-        public void Draw(DeviceContext context)
+        public void Draw(ID3D11DeviceContext context)
         {
-            context.InputAssembler.InputLayout = InputLayout;
+            context.IASetInputLayout(InputLayout);
 
             if (islines)
             {
-                context.InputAssembler.PrimitiveTopology = PrimitiveTopology.LineList;
+                context.IASetPrimitiveTopology(PrimitiveTopology.LineList);
             }
             else
             {
-                context.InputAssembler.PrimitiveTopology = PrimitiveTopology.TriangleList;
+                context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
             }
-            context.InputAssembler.SetVertexBuffers(0, vbbinding);
-            context.InputAssembler.SetIndexBuffer(IndexBuffer, SharpDX.DXGI.Format.R32_UInt, 0);
+            context.IASetVertexBuffer(0, vbbinding);
+            context.IASetIndexBuffer(IndexBuffer, Vortice.DXGI.Format.R32_UInt, 0);
 
-            context.DrawIndexed(indexcount, 0, 0);
+            context.DrawIndexed((uint)indexcount, 0, 0);
         }
 
-        public void DrawInstanced(DeviceContext context, int count)
+        public void DrawInstanced(ID3D11DeviceContext context, int count)
         {
-            context.InputAssembler.InputLayout = InputLayout;
+            context.IASetInputLayout(InputLayout);
 
             if (islines)
             {
-                context.InputAssembler.PrimitiveTopology = PrimitiveTopology.LineList;
+                context.IASetPrimitiveTopology(PrimitiveTopology.LineList);
             }
             else
             {
-                context.InputAssembler.PrimitiveTopology = PrimitiveTopology.TriangleList;
+                context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
             }
-            context.InputAssembler.SetVertexBuffers(0, vbbinding);
-            context.InputAssembler.SetIndexBuffer(IndexBuffer, SharpDX.DXGI.Format.R32_UInt, 0);
+            context.IASetVertexBuffer(0, vbbinding);
+            context.IASetIndexBuffer(IndexBuffer, Vortice.DXGI.Format.R32_UInt, 0);
 
-            context.DrawIndexedInstanced(indexcount, count, 0, 0, 0);
+            context.DrawIndexedInstanced((uint)indexcount, (uint)count, 0, 0, 0);
         }
 
 

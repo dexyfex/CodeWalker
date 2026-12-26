@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CMapData>
+ <name>cw_test_arrays_pso</name>
+ <parent />
+ <flags value="0" />
+ <contentFlags value="1" />
+ <streamingExtentsMin x="-160" y="-160" z="-150" />
+ <streamingExtentsMax x="170.5" y="162.25" z="162.5" />
+ <entitiesExtentsMin x="-1.5" y="-0.75" z="10" />
+ <entitiesExtentsMax x="10.5" y="2.25" z="12.5" />
+ <entities>
+  <Item type="CEntityDef">
+   <archetypeName>cw_test_crate_01</archetypeName>
+   <flags value="1572864" />
+   <guid value="12345" />
+   <position x="0" y="0" z="10" />
+   <rotation x="0" y="0" z="0" w="1" />
+   <scaleXY value="1" />
+   <scaleZ value="1" />
+   <parentIndex value="-1" />
+   <lodDist value="150" />
+   <lodLevel>LODTYPES_DEPTH_ORPHANHD</lodLevel>
+   <numChildren value="0" />
+   <priorityLevel>PRI_REQUIRED</priorityLevel>
+   <extensions itemType="" />
+   <ambientOcclusionMultiplier value="255" />
+   <artificialAmbientOcclusion value="255" />
+   <tintValue value="0" />
+   <lightGroup value="0" />
+  </Item>
+  <Item type="CEntityDef">
+   <archetypeName>cw_test_post_01</archetypeName>
+   <flags value="1572864" />
+   <guid value="67890" />
+   <position x="10.25" y="2" z="11.5" />
+   <rotation x="0" y="0" z="0.70710677" w="0.70710677" />
+   <scaleXY value="1.5" />
+   <scaleZ value="0.5" />
+   <parentIndex value="-1" />
+   <lodDist value="80.5" />
+   <lodLevel>LODTYPES_DEPTH_ORPHANHD</lodLevel>
+   <numChildren value="0" />
+   <priorityLevel>PRI_OPTIONAL_HIGH</priorityLevel>
+   <extensions itemType="" />
+   <ambientOcclusionMultiplier value="255" />
+   <artificialAmbientOcclusion value="255" />
+   <tintValue value="3" />
+   <lightGroup value="0" />
+  </Item>
+ </entities>
+ <containerLods itemType="rage__fwContainerLodDef" />
+ <boxOccluders itemType="BoxOccluder" />
+ <occludeModels itemType="OccludeModel" />
+ <physicsDictionaries>
+  <Item>cw_test_physdict_01</Item>
+  <Item>cw_test_physdict_02</Item>
+ </physicsDictionaries>
+ <timeCycleModifiers itemType="CTimeCycleModifier">
+  <Item>
+   <name>cw_test_tcmod</name>
+   <minExtents x="-5" y="-5" z="0" />
+   <maxExtents x="5" y="5" z="10" />
+   <percentage value="50" />
+   <range value="20" />
+   <startHour value="6" />
+   <endHour value="18" />
+  </Item>
+ </timeCycleModifiers>
+ <carGenerators itemType="CCarGen">
+  <Item>
+   <position x="1" y="2" z="10" />
+   <orientX value="0" />
+   <orientY value="1" />
+   <perpendicularLength value="2.5" />
+   <carModel>cw_test_car</carModel>
+   <flags value="3680" />
+   <hash_90E9116E value="0" />
+   <hash_169CDAA7 value="0" />
+   <bodyColorRemap1 value="-1" />
+   <bodyColorRemap2 value="-1" />
+   <bodyColorRemap3 value="-1" />
+   <bodyColorRemap4 value="-1" />
+  </Item>
+ </carGenerators>
+ <LODLights itemType="CLODLight">
+  <Item>
+   <direction itemType="FloatXYZ" />
+   <falloff>8 12.5</falloff>
+   <falloffExponent>16 32</falloffExponent>
+   <timeAndStateFlags>16777215 8388607</timeAndStateFlags>
+   <hash>1234567 7654321</hash>
+   <coneInnerAngle>10 20</coneInnerAngle>
+   <coneOuterAngleOrCapExt>30 40</coneOuterAngleOrCapExt>
+   <coronaIntensity>64 128</coronaIntensity>
+  </Item>
+ </LODLights>
+ <block>
+  <version value="0" />
+  <flags value="0" />
+  <name>cw_test_arrays_pso</name>
+  <exportedBy>CodeWalker.Core.Tests</exportedBy>
+  <owner />
+  <time />
+ </block>
+</CMapData>

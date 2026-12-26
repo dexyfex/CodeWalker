@@ -1,5 +1,6 @@
-﻿using CodeWalker.GameFiles;
-using SharpDX;
+using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -15,8 +16,14 @@ namespace CodeWalker.Project.Panels
     public partial class EditYndNodePanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YndNode CurrentPathNode { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YndLink CurrentPathLink { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public YndFile CurrentYndFile { get; set; }
 
         private bool populatingui = false;
@@ -110,12 +117,12 @@ namespace CodeWalker.Project.Panels
 
                 if (PathNodesSpeedComboBox.Items.Count == 0)
                 {
-                    PathNodesSpeedComboBox.Items.AddRange(Enum.GetValues(typeof(YndNodeSpeed)).Cast<object>().ToArray());
+                    PathNodesSpeedComboBox.Items.AddRange(Enum.GetValues<YndNodeSpeed>().Cast<object>().ToArray());
                 }
 
                 if (PathNodeSpecialTypeComboBox.Items.Count == 0)
                 {
-                    PathNodeSpecialTypeComboBox.Items.AddRange(Enum.GetValues(typeof(YndNodeSpecialType)).Cast<object>().ToArray());
+                    PathNodeSpecialTypeComboBox.Items.AddRange(Enum.GetValues<YndNodeSpecialType>().Cast<object>().ToArray());
                 }
 
                 PathNodeSpecialTypeComboBox.SelectedItem = CurrentPathNode.Special;
@@ -720,7 +727,7 @@ namespace CodeWalker.Project.Panels
             bool change = false;
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CurrentPathNode.Position != v)
+                if (!Vector3.NearEqual(CurrentPathNode.Position, v))
                 {
                     CurrentPathNode.SetYndNodePosition(ProjectForm.WorldForm.Space, v, out var affectedFiles);
 

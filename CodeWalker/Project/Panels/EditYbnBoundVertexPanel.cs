@@ -1,19 +1,16 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using CodeWalker.GameFiles;
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace CodeWalker.Project.Panels
 {
     public partial class EditYbnBoundVertexPanel : ProjectPanel
     {
         public ProjectForm ProjectForm;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public BoundVertex CollisionVertex { get; set; }
 
         private bool populatingui = false;
@@ -86,7 +83,7 @@ namespace CodeWalker.Project.Panels
             var v = FloatUtil.ParseVector3String(PositionTextBox.Text);
             lock (ProjectForm.ProjectSyncRoot)
             {
-                if (CollisionVertex.Position != v)
+                if (!Vector3.NearEqual(CollisionVertex.Position, v))
                 {
                     CollisionVertex.Position = v;
                     ProjectForm.SetYbnHasChanged(true);

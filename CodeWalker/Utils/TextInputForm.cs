@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -20,6 +20,8 @@ namespace CodeWalker.Utils
 
 
         private string _MainText = string.Empty;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string MainText
         {
             get
@@ -33,6 +35,7 @@ namespace CodeWalker.Utils
             }
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string PromptText
         {
             get
@@ -46,6 +49,8 @@ namespace CodeWalker.Utils
         }
 
         private string _TitleText = string.Empty;
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string TitleText
         {
             get
@@ -80,7 +85,7 @@ namespace CodeWalker.Utils
             Close();
         }
 
-        private void MainTextBox_TextChanged(object sender, FastColoredTextBoxNS.TextChangedEventArgs e)
+        private void MainTextBox_TextChanged(object sender, EventArgs e)
         {
             _MainText = MainTextBox.Text;
         }

@@ -1,4 +1,4 @@
-﻿using SharpDX;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -19,7 +19,7 @@ namespace CodeWalker.WinForms
             InitializeComponent();
         }
 
-
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Quaternion Value
         {
             get
@@ -32,23 +32,17 @@ namespace CodeWalker.WinForms
                 UpdateFromValue();
             }
         }
-        public Vector3 EulerDeg
-        {
-            get
-            {
-                return new Vector3((float)EulerXUpDown.Value, (float)EulerYUpDown.Value, (float)EulerZUpDown.Value);
-            }
-        }
+        public Vector3 EulerDeg => new Vector3((float)EulerXUpDown.Value, (float)EulerYUpDown.Value, (float)EulerZUpDown.Value);
 
         private Quaternion _Value = Quaternion.Identity;
         private bool suppressEvents = false;
 
-        public event EventHandler ValueChanged;
+        public event EventHandler? ValueChanged;
         private void RaiseValueChanged()
         {
             if (suppressEvents) return;
             if (ValueChanged == null) return;
-            ValueChanged(this, null);
+            ValueChanged(this, EventArgs.Empty);
         }
 
 
@@ -96,7 +90,9 @@ namespace CodeWalker.WinForms
 
         private void Normalize()
         {
-            _Value.Normalize();
+            // Leave a zero quaternion as it is; Quaternion.Normalize would make it NaN.
+            var length = _Value.Length();
+            if (length >= 1e-6f) _Value *= 1f / length;
             UpdateFromValue();
             RaiseValueChanged();
         }
@@ -178,7 +174,7 @@ namespace CodeWalker.WinForms
         {
             var deg = new Vector3((float)x, (float)y, (float)z);
             var rads = deg * (float)(Math.PI / 180.0);
-            return Quaternion.RotationYawPitchRoll(rads.Y, rads.X, rads.Z);
+            return Quaternion.CreateFromYawPitchRoll(rads.Y, rads.X, rads.Z);
         }
 
 

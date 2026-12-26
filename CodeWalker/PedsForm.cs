@@ -1,10 +1,12 @@
-﻿using CodeWalker.GameFiles;
+using CodeWalker.GameFiles;
 using CodeWalker.Properties;
 using CodeWalker.Rendering;
 using CodeWalker.World;
-using SharpDX;
-using SharpDX.Direct3D11;
-using SharpDX.XInput;
+using CodeWalker.Utils;
+using CodeWalker.Mathematics;
+using System.Numerics;
+using Vortice.Direct3D11;
+using Vortice.XInput;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -16,16 +18,17 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using Color = SharpDX.Color;
+using Color = CodeWalker.Mathematics.Color;
 
 namespace CodeWalker
 {
     public partial class PedsForm : Form, DXForm
     {
-        public Form Form { get { return this; } } //for DXForm/DXManager use
+        public Form Form => this; //for DXForm/DXManager use
+        private readonly Renderer renderer;
 
-        public Renderer Renderer = null;
-        public object RenderSyncRoot { get { return Renderer.RenderSyncRoot; } }
+        public Renderer Renderer => renderer;
+        public Lock RenderSyncRoot => renderer.RenderSyncRoot;
 
         volatile bool formopen = false;
         volatile bool running = false;
@@ -49,7 +52,7 @@ namespace CodeWalker
         System.Drawing.Point MouseLastPoint;
 
 
-        public GameFileCache GameFileCache { get; } = GameFileCacheFactory.Create();
+        public GameFileCache GameFileCache { get; }
 
 
         InputManager Input = new InputManager();
@@ -68,49 +71,44 @@ namespace CodeWalker
         bool enableGrid = false;
         float gridSize = 1.0f;
         int gridCount = 40;
-        List<VertexTypePC> gridVerts = new List<VertexTypePC>();
-        object gridSyncRoot = new object();
+        private readonly List<VertexTypePC> _gridVerts = [];
+        Lock gridSyncRoot = new ();
 
 
+        readonly Ped _selectedPed = new Ped();
 
 
+        private readonly ComboBox[] _componentComboBoxes; //drawable per component
+        private readonly ComboBox[] _componentTextureComboBoxes; //texture per component, filled from the selected drawable
+        ToolTip ComponentToolTip = new ();
+        bool populatingComponent = false;
 
-        Ped SelectedPed = new Ped();
-
-
-        ComboBox[] ComponentComboBoxes = null;
-        public class ComponentComboItem
+        public class ComponentComboItem(
+            PedVariationCollection collection,
+            MCPVDrawblData drawableData,
+            int altIndex,
+            int globalIndex)
         {
-            public MCPVDrawblData DrawableData { get; set; }
-            public int AlternativeIndex { get; set; }
-            public int TextureIndex { get; set; }
-            public ComponentComboItem(MCPVDrawblData drawableData, int altIndex = 0, int textureIndex = -1)
-            {
-                DrawableData = drawableData;
-                AlternativeIndex = altIndex;
-                TextureIndex = textureIndex;
-            }
+            public PedVariationCollection Collection { get; } = collection;
+            public MCPVDrawblData DrawableData { get; } = drawableData;
+            public int AlternativeIndex { get; } = altIndex;
+            public int GlobalIndex { get; } = globalIndex; //the drawable index as the game numbers them, base drawables then each DLC's
+            public int TextureCount => DrawableData?.TexData?.Length ?? 0;
+            public string DrawableName => DrawableData?.GetDrawableName(AlternativeIndex) ?? "error";
             public override string ToString()
             {
-                if (DrawableData == null) return TextureIndex.ToString();
-                var itemname = DrawableData.GetDrawableName(AlternativeIndex);
-                if (DrawableData.TexData?.Length > 0) return itemname + " + " + DrawableData.GetTextureSuffix(TextureIndex);
-                return itemname;
+                var r = $"{GlobalIndex}: {DrawableName}";
+                if (!Collection.IsBase)
+                    r += $"  [{Collection.Name}]";
+                return r;
             }
-            public string DrawableName
-            {
-                get
-                {
-                    return DrawableData?.GetDrawableName(AlternativeIndex) ?? "error";
-                }
-            }
-            public string TextureName
-            {
-                get
-                {
-                    return DrawableData?.GetTextureName(TextureIndex);
-                }
-            }
+        }
+        public class ComponentTextureItem(int textureIndex, string suffix)
+        {
+            public int TextureIndex { get; } = textureIndex;
+            public string Suffix { get; } = suffix;
+
+            public override string ToString() => $"{TextureIndex}: {Suffix}";
         }
 
 
@@ -119,8 +117,12 @@ namespace CodeWalker
         {
             InitializeComponent();
 
-            ComponentComboBoxes = new[]
-            {
+            _status = new StatusThrottle(this, text => StatusLabel.Text = text);
+            GameFileCache = GameFileCacheFactory.Create(UpdateStatus);
+            LogConsole.AppendErrorsTo(ConsoleTextBox);
+
+            _componentComboBoxes =
+            [
                 CompHeadComboBox,
                 CompBerdComboBox,
                 CompHairComboBox,
@@ -133,42 +135,43 @@ namespace CodeWalker
                 CompTaskComboBox,
                 CompDeclComboBox,
                 CompJbibComboBox
-            };
+            ];
+            _componentTextureComboBoxes = CreateComponentTextureComboBoxes();
 
 
-            Renderer = new Renderer(this, GameFileCache);
-            camera = Renderer.camera;
-            timecycle = Renderer.timecycle;
-            weather = Renderer.weather;
-            clouds = Renderer.clouds;
+            renderer = new Renderer(this, GameFileCache);
+            camera = renderer.camera;
+            timecycle = renderer.timecycle;
+            weather = renderer.weather;
+            clouds = renderer.clouds;
 
-            initedOk = Renderer.Init();
+            initedOk = renderer.Init();
 
-            Renderer.controllightdir = !Settings.Default.Skydome;
-            Renderer.rendercollisionmeshes = false;
-            Renderer.renderclouds = false;
+            renderer.controllightdir = !Settings.Default.Skydome;
+            renderer.rendercollisionmeshes = false;
+            renderer.renderclouds = false;
             //Renderer.renderclouds = true;
             //Renderer.individualcloudfrag = "Contrails";
-            Renderer.rendermoon = false;
-            Renderer.renderskeletons = false;
-            Renderer.SelectionFlagsTestAll = true;
-            Renderer.swaphemisphere = true;
+            renderer.rendermoon = false;
+            renderer.renderskeletons = false;
+            renderer.SelectionFlagsTestAll = true;
+            renderer.swaphemisphere = true;
 
             GTAFolder.UpdateEnhancedFormTitle(this);
         }
 
-        public void InitScene(Device device)
+        public void InitScene(ID3D11Device device)
         {
             int width = ClientSize.Width;
             int height = ClientSize.Height;
 
             try
             {
-                Renderer.DeviceCreated(device, width, height);
+                renderer.DeviceCreated(device, width, height);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error loading shaders!\n" + ex.ToString());
+                MessageBox.Show($"Error loading shaders!\n{ex}");
                 return;
             }
 
@@ -183,14 +186,14 @@ namespace CodeWalker
             camera.TargetRotation.X = 1.0f * (float)Math.PI;
             camera.CurrentRotation.X = 1.0f * (float)Math.PI;
 
-            Renderer.shaders.deferred = false; //no point using this here yet
+            renderer.shaders.deferred = false; //no point using this here yet
 
 
             LoadSettings();
 
 
             formopen = true;
-            new Thread(new ThreadStart(ContentThread)).Start();
+            new Thread(ContentThread).Start();
 
             frametimer.Start();
 
@@ -199,7 +202,7 @@ namespace CodeWalker
         {
             formopen = false;
 
-            Renderer.DeviceDestroyed();
+            renderer.DeviceDestroyed();
 
             int count = 0;
             while (running && (count < 5000)) //wait for the content thread to exit gracefully
@@ -208,7 +211,7 @@ namespace CodeWalker
                 count++;
             }
         }
-        public void RenderScene(DeviceContext context)
+        public void RenderScene(ID3D11DeviceContext context)
         {
             float elapsed = (float)frametimer.Elapsed.TotalSeconds;
             frametimer.Restart();
@@ -217,68 +220,76 @@ namespace CodeWalker
 
             GameFileCache.BeginFrame();
 
-            if (!Monitor.TryEnter(Renderer.RenderSyncRoot, 50))
-            { return; } //couldn't get a lock, try again next time
+            if (!renderer.RenderSyncRoot.TryEnter(50))
+            {
+                return;
+            } //couldn't get a lock, try again next time
 
-            UpdateControlInputs(elapsed);
-            //space.Update(elapsed);
+            try
+            {
+                UpdateControlInputs(elapsed);
+                //space.Update(elapsed);
 
-            Renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
-
-
-
-            //UpdateWidgets();
-            //BeginMouseHitTest();
-
+                renderer.Update(elapsed, MouseLastPoint.X, MouseLastPoint.Y);
 
 
 
-            Renderer.BeginRender(context);
-
-            Renderer.RenderSkyAndClouds();
-
-            Renderer.SelectedDrawable = null;// SelectedItem.Drawable;
+                //UpdateWidgets();
+                //BeginMouseHitTest();
 
 
-            Renderer.RenderPed(SelectedPed);
-
-            //UpdateMouseHitsFromRenderer();
-            //RenderSelection();
 
 
-            RenderGrid(context);
+                renderer.BeginRender(context);
+
+                renderer.RenderSkyAndClouds();
+
+                renderer.SelectedDrawable = null;// SelectedItem.Drawable;
 
 
-            Renderer.RenderQueued();
+                renderer.RenderPed(_selectedPed);
 
-            //Renderer.RenderBounds(MapSelectionMode.Entity);
+                //UpdateMouseHitsFromRenderer();
+                //RenderSelection();
 
-            //Renderer.RenderSelectionGeometry(MapSelectionMode.Entity);
 
-            //RenderMoused();
+                RenderGrid(context);
 
-            Renderer.RenderFinalPass();
 
-            //RenderMarkers();
-            //RenderWidgets();
+                renderer.RenderQueued();
 
-            Renderer.EndRender();
+                //Renderer.RenderBounds(MapSelectionMode.Entity);
 
-            Monitor.Exit(Renderer.RenderSyncRoot);
+                //Renderer.RenderSelectionGeometry(MapSelectionMode.Entity);
 
-            //UpdateMarkerSelectionPanelInvoke();
+                //RenderMoused();
+
+                renderer.RenderFinalPass();
+
+                //RenderMarkers();
+                //RenderWidgets();
+
+                renderer.EndRender();
+
+                
+
+                //UpdateMarkerSelectionPanelInvoke();
+            }
+            finally
+            {
+                renderer.RenderSyncRoot.Exit();
+            }
         }
+        
         public void BuffersResized(int w, int h)
         {
-            Renderer.BuffersResized(w, h);
+            renderer.BuffersResized(w, h);
         }
+        
         public bool ConfirmQuit()
         {
             return true;
         }
-
-
-
 
 
         private void Init()
@@ -319,11 +330,11 @@ namespace CodeWalker
             Input.Init();
 
 
-            Renderer.Start();
+            renderer.Start();
         }
 
 
-        private void ContentThread()
+        private async void ContentThread()
         {
             //main content loading thread.
             running = true;
@@ -348,7 +359,7 @@ namespace CodeWalker
             GameFileCache.LoadArchetypes = false;//to speed things up a little
             GameFileCache.BuildExtendedJenkIndex = false;//to speed things up a little
             GameFileCache.DoFullStringIndex = true;//to get all global text from DLC...
-            GameFileCache.Init(UpdateStatus, LogError);
+            GameFileCache.Init();
 
             //UpdateDlcListComboBox(gameFileCache.DlcNameList);
 
@@ -368,14 +379,14 @@ namespace CodeWalker
             //UpdateStatus("Ready");
 
 
-            Task.Run(() => {
+            _ = Task.Run(async () => {
                 while (formopen && !IsDisposed) //renderer content loop
                 {
-                    bool rcItemsPending = Renderer.ContentThreadProc();
+                    bool rcItemsPending = renderer.ContentThreadProc();
 
                     if (!rcItemsPending)
                     {
-                        Thread.Sleep(1); //sleep if there's nothing to do
+                        await Task.Delay(1); //sleep if there's nothing to do
                     }
                 }
             });
@@ -386,7 +397,7 @@ namespace CodeWalker
 
                 if (!fcItemsPending)
                 {
-                    Thread.Sleep(1); //sleep if there's nothing to do
+                    await Task.Delay(1); //sleep if there's nothing to do
                 }
             }
 
@@ -394,9 +405,6 @@ namespace CodeWalker
 
             running = false;
         }
-
-
-
 
         private void LoadSettings()
         {
@@ -415,23 +423,21 @@ namespace CodeWalker
             //StatusBarCheckBox.Checked = s.ShowStatusBar;
         }
 
-
-
         private void LoadWorld()
         {
             UpdateStatus("Loading timecycles...");
-            timecycle.Init(GameFileCache, UpdateStatus);
-            timecycle.SetTime(Renderer.timeofday);
+            timecycle.Init(GameFileCache);
+            timecycle.SetTime(renderer.timeofday);
 
             UpdateStatus("Loading materials...");
             BoundsMaterialTypes.Init(GameFileCache);
 
             UpdateStatus("Loading weather...");
-            weather.Init(GameFileCache, UpdateStatus, timecycle);
+            weather.Init(GameFileCache, timecycle);
             //UpdateWeatherTypesComboBox(weather);
 
             UpdateStatus("Loading clouds...");
-            clouds.Init(GameFileCache, UpdateStatus, weather);
+            clouds.Init(GameFileCache, weather);
             //UpdateCloudTypesComboBox(clouds);
 
         }
@@ -441,38 +447,11 @@ namespace CodeWalker
 
 
 
+        private readonly StatusThrottle _status;
+
         private void UpdateStatus(string text)
         {
-            try
-            {
-                if (InvokeRequired)
-                {
-                    BeginInvoke(new Action(() => { UpdateStatus(text); }));
-                }
-                else
-                {
-                    StatusLabel.Text = text;
-                }
-            }
-            catch { }
-        }
-        private void LogError(string text)
-        {
-            try
-            {
-                if (InvokeRequired)
-                {
-                    Invoke(new Action(() => { LogError(text); }));
-                }
-                else
-                {
-                    //TODO: error logging..
-                    ConsoleTextBox.AppendText(text + "\r\n");
-                    //StatusLabel.Text = text;
-                    //MessageBox.Show(text);
-                }
-            }
-            catch { }
+            _status.Set(text);
         }
 
 
@@ -544,7 +523,7 @@ namespace CodeWalker
 
                 if (!check)
                 {
-                    Renderer.SelectionModelDrawFlags[model] = false;
+                    renderer.SelectionModelDrawFlags[model] = false;
                 }
 
                 if (model.Geometries == null) continue;
@@ -597,48 +576,48 @@ namespace CodeWalker
             var model = node.Tag as DrawableModel;
             var geom = node.Tag as DrawableGeometry;
             bool rem = node.Checked;
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
                 if (drwbl != null)
                 {
                     if (rem)
                     {
-                        if (Renderer.SelectionDrawableDrawFlags.ContainsKey(drwbl))
+                        if (renderer.SelectionDrawableDrawFlags.ContainsKey(drwbl))
                         {
-                            Renderer.SelectionDrawableDrawFlags.Remove(drwbl);
+                            renderer.SelectionDrawableDrawFlags.Remove(drwbl);
                         }
                     }
                     else
                     {
-                        Renderer.SelectionDrawableDrawFlags[drwbl] = false;
+                        renderer.SelectionDrawableDrawFlags[drwbl] = false;
                     }
                 }
                 if (model != null)
                 {
                     if (rem)
                     {
-                        if (Renderer.SelectionModelDrawFlags.ContainsKey(model))
+                        if (renderer.SelectionModelDrawFlags.ContainsKey(model))
                         {
-                            Renderer.SelectionModelDrawFlags.Remove(model);
+                            renderer.SelectionModelDrawFlags.Remove(model);
                         }
                     }
                     else
                     {
-                        Renderer.SelectionModelDrawFlags[model] = false;
+                        renderer.SelectionModelDrawFlags[model] = false;
                     }
                 }
                 if (geom != null)
                 {
                     if (rem)
                     {
-                        if (Renderer.SelectionGeometryDrawFlags.ContainsKey(geom))
+                        if (renderer.SelectionGeometryDrawFlags.ContainsKey(geom))
                         {
-                            Renderer.SelectionGeometryDrawFlags.Remove(geom);
+                            renderer.SelectionGeometryDrawFlags.Remove(geom);
                         }
                     }
                     else
                     {
-                        Renderer.SelectionGeometryDrawFlags[geom] = false;
+                        renderer.SelectionGeometryDrawFlags[geom] = false;
                     }
                 }
                 //updateArchetypeStatus = true;
@@ -696,21 +675,22 @@ namespace CodeWalker
         {
             //TODO: change to go through each component and add/update/remove treeview item accordingly?
 
-            Renderer.SelectionDrawableDrawFlags.Clear();
-            Renderer.SelectionModelDrawFlags.Clear();
-            Renderer.SelectionGeometryDrawFlags.Clear();
+            renderer.SelectionDrawableDrawFlags.Clear();
+            renderer.SelectionModelDrawFlags.Clear();
+            renderer.SelectionGeometryDrawFlags.Clear();
             ModelsTreeView.Nodes.Clear();
             ModelsTreeView.ShowRootLines = true;
             TexturesTreeView.Nodes.Clear();
             TexturesTreeView.ShowRootLines = true;
 
-            if (SelectedPed == null) return;
+            if (_selectedPed is null)
+                return;
 
 
             for (int i = 0; i < 12; i++)
             {
-                var drawable = SelectedPed.Drawables[i];
-                var drawablename = SelectedPed.DrawableNames[i];
+                var drawable = _selectedPed.Drawables[i];
+                var drawablename = _selectedPed.DrawableNames[i];
 
                 if (drawable != null)
                 {
@@ -727,34 +707,30 @@ namespace CodeWalker
         {
             var pedname = PedNameComboBox.Text;
             var pedhash = JenkHash.GenHash(pedname.ToLowerInvariant());
-            var pedchange = SelectedPed.NameHash != pedhash;
+            var pedchange = _selectedPed.NameHash != pedhash;
 
             for (int i = 0; i < 12; i++)
             {
-                ClearCombo(ComponentComboBoxes[i]);
+                ClearComponentCombos(i);
             }
 
             DetailsPropertyGrid.SelectedObject = null;
 
-            SelectedPed.Init(pedname, GameFileCache);
+            _selectedPed.Init(pedname, GameFileCache);
 
-            LoadModel(SelectedPed.Yft, pedchange);
+            LoadModel(_selectedPed.Yft, pedchange);
 
 
-            var vi = SelectedPed.Ymt?.VariationInfo;
-            if (vi != null)
+            for (int i = 0; i < 12; i++)
             {
-                for (int i = 0; i < 12; i++)
-                {
-                    PopulateCompCombo(ComponentComboBoxes[i], vi.GetComponentData(i));
-                }
+                PopulateCompCombo(i);
             }
 
-            ClipDictComboBox.Text = SelectedPed.InitData?.ClipDictionaryName ?? "";
+            ClipDictComboBox.Text = _selectedPed.InitData?.ClipDictionaryName ?? "";
             ClipComboBox.Text = "idle";
 
 
-            DetailsPropertyGrid.SelectedObject = SelectedPed;
+            DetailsPropertyGrid.SelectedObject = _selectedPed;
 
             UpdateModelsUI();
 
@@ -778,54 +754,148 @@ namespace CodeWalker
 
 
 
+        private ComboBox[] CreateComponentTextureComboBoxes()
+        {
+            //each component gets a texture box to the right of its drawable box
+            var width = (int)Math.Round(66 * AutoScaleFactor.Width); //the designer controls are already scaled to the font
+            var gap = (int)Math.Round(3 * AutoScaleFactor.Width);
+            var boxes = new ComboBox[_componentComboBoxes.Length];
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                var c = _componentComboBoxes[i];
+                c.Width -= width + gap;
+                var t = new ComboBox
+                {
+                    Name = c.Name.Replace("ComboBox", "TextureComboBox"),
+                    DropDownStyle = ComboBoxStyle.DropDownList,
+                    FormattingEnabled = true,
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    Location = new System.Drawing.Point(c.Right + gap, c.Top),
+                    Size = new System.Drawing.Size(width, c.Height),
+                    TabIndex = c.TabIndex, //tabs right after its drawable box, as it's added after it
+                    Enabled = false,
+                };
+                var index = i;
+                t.SelectedIndexChanged += (s, e) => ComponentTextureComboBox_SelectedIndexChanged(index);
+                c.Parent.Controls.Add(t);
+                boxes[i] = t;
+            }
+
+            var first = boxes[0];
+            var header = new Label
+            {
+                AutoSize = true,
+                Text = "Texture:",
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Location = new System.Drawing.Point(first.Left, label4.Top),
+            };
+            first.Parent.Controls.Add(header);
+
+            return boxes;
+        }
+
         private void ClearCombo(ComboBox c)
         {
             c.Items.Clear();
             c.Items.Add("");
             c.Text = string.Empty;
         }
-        private void PopulateCompCombo(ComboBox c, MCPVComponentData compData)
+        private void ClearComponentCombos(int index)
         {
-            if (compData?.DrawblData3 == null) return;
-            foreach (var item in compData.DrawblData3)
+            populatingComponent = true;
+            ClearCombo(_componentComboBoxes[index]);
+            _componentTextureComboBoxes[index].Items.Clear();
+            _componentTextureComboBoxes[index].Enabled = false;
+            ComponentToolTip.SetToolTip(_componentComboBoxes[index], null);
+            populatingComponent = false;
+        }
+        private void PopulateCompCombo(int index)
+        {
+            var c = _componentComboBoxes[index];
+            var globalIndex = 0;
+            c.BeginUpdate();
+            foreach (var collection in _selectedPed.Collections)
             {
-                for (int alt = 0; alt <= item.NumAlternatives; alt++)
+                var drawables = collection.GetComponentData(index)?.DrawblData3;
+                if (drawables == null) continue;
+                foreach (var item in drawables)
                 {
-                    if (item.TexData?.Length > 0)
+                    for (int alt = 0; alt <= item.NumAlternatives; alt++)
                     {
-                        for (int tex = 0; tex < item.TexData.Length; tex++)
-                        {
-                            c.Items.Add(new ComponentComboItem(item, alt, tex));
-                        }
+                        if (!_selectedPed.HasDrawableFile(item, alt, collection)) continue; //listed in the ymt but never shipped, the index still counts it
+                        c.Items.Add(new ComponentComboItem(collection, item, alt, globalIndex));
                     }
-                    else
-                    {
-                        c.Items.Add(new ComponentComboItem(item));
-                    }
+                    globalIndex++;
                 }
             }
-            if (compData.DrawblData3.Length > 0)
+            c.DropDownWidth = GetDropDownWidth(c);
+            c.EndUpdate();
+            if (c.Items.Count > 1)
             {
                 c.SelectedIndex = 1;
             }
         }
+        private static int GetDropDownWidth(ComboBox c)
+        {
+            //wide enough for the longest name, as the box itself is too narrow for the DLC names
+            var width = 0;
+            foreach (var item in c.Items)
+            {
+                width = Math.Max(width, TextRenderer.MeasureText(item.ToString(), c.Font).Width);
+            }
+            return Math.Clamp(width + SystemInformation.VerticalScrollBarWidth + 4, c.Width, 480);
+        }
+        private void PopulateTextureCombo(int index, ComponentComboItem? comboItem)
+        {
+            if (comboItem is null)
+                return;
+            
+            var t = _componentTextureComboBoxes[index];
+            populatingComponent = true;
+            t.BeginUpdate();
+            t.Items.Clear();
+            var count = comboItem.TextureCount;
+            for (int i = 0; i < count; i++)
+            {
+                t.Items.Add(new ComponentTextureItem(i, comboItem.DrawableData.GetTextureSuffix(i)));
+            }
+            t.EndUpdate();
+            t.Enabled = count > 1; //nothing to choose with only one
+            if (count > 0)
+            {
+                t.SelectedIndex = 0; //like the game, a new drawable starts on its first texture
+            }
+            populatingComponent = false;
+        }
 
         private void SetComponentDrawable(int index, object comboObj)
         {
+            if (populatingComponent) return;
 
             var comboItem = comboObj as ComponentComboItem;
-            var name = comboItem?.DrawableName;
-            var tex = comboItem?.TextureName;
+            PopulateTextureCombo(index, comboItem);
+            ComponentToolTip.SetToolTip(_componentComboBoxes[index], comboItem?.ToString());
 
-            SelectedPed.SetComponentDrawable(index, name, tex, GameFileCache);
+            ApplyComponent(index);
+        }
+
+        private void ComponentTextureComboBox_SelectedIndexChanged(int index)
+        {
+            if (populatingComponent) return;
+
+            ApplyComponent(index);
+        }
+
+        private void ApplyComponent(int index)
+        {
+            if (_componentComboBoxes[index].SelectedItem is ComponentComboItem comboItem &&
+                _componentTextureComboBoxes[index].SelectedItem is ComponentTextureItem texItem)
+            {
+                _selectedPed.SetComponentDrawable(index, comboItem?.DrawableData, comboItem?.AlternativeIndex ?? 0, texItem?.TextureIndex ?? 0, comboItem?.Collection, GameFileCache);
+            }
 
             UpdateModelsUI();
         }
-
-
-
-
-
 
         private void LoadClipDict(string name)
         {
@@ -856,7 +926,7 @@ namespace CodeWalker
 
 
 
-            SelectedPed.Ycd = ycd;
+            _selectedPed.Ycd = ycd;
 
             ClipComboBox.Items.Clear();
             ClipComboBox.Items.Add("");
@@ -864,7 +934,7 @@ namespace CodeWalker
             if (ycd?.ClipMapEntries == null)
             {
                 ClipComboBox.SelectedIndex = 0;
-                SelectedPed.AnimClip = null;
+                _selectedPed.AnimClip = null;
                 return;
             }
 
@@ -888,8 +958,8 @@ namespace CodeWalker
         {
             MetaHash cliphash = JenkHash.GenHash(name);
             ClipMapEntry cme = null;
-            SelectedPed.Ycd?.ClipMap?.TryGetValue(cliphash, out cme);
-            SelectedPed.AnimClip = cme;
+            _selectedPed.Ycd?.ClipMap?.TryGetValue(cliphash, out cme);
+            _selectedPed.AnimClip = cme;
         }
 
 
@@ -920,7 +990,7 @@ namespace CodeWalker
 
             if (Input.xbenable)
             {
-                //if (ControllerButtonJustPressed(GamepadButtonFlags.Start))
+                //if (ControllerButtonJustPressed(GamepadButtons.Start))
                 //{
                 //    SetControlMode(ControlMode == WorldControlMode.Free ? WorldControlMode.Ped : WorldControlMode.Free);
                 //}
@@ -944,7 +1014,7 @@ namespace CodeWalker
                 movevec.X += Input.xblx;
                 movevec.Z -= Input.xbly;
                 moveSpeed *= (1.0f + (Math.Min(Math.Max(Input.xblt, 0.0f), 1.0f) * 15.0f)); //boost with left trigger
-                if (Input.ControllerButtonPressed(GamepadButtonFlags.A | GamepadButtonFlags.RightShoulder | GamepadButtonFlags.LeftShoulder))
+                if (Input.ControllerButtonPressed(GamepadButtons.A | GamepadButtons.RightShoulder | GamepadButtons.LeftShoulder))
                 {
                     moveSpeed *= 5.0f;
                 }
@@ -983,8 +1053,8 @@ namespace CodeWalker
                 float zoom = 0.0f;
                 float zoomspd = s.XInputZoomSpeed;
                 float zoomamt = zoomspd * elapsed;
-                if (Input.ControllerButtonPressed(GamepadButtonFlags.DPadUp)) zoom += zoomamt;
-                if (Input.ControllerButtonPressed(GamepadButtonFlags.DPadDown)) zoom -= zoomamt;
+                if (Input.ControllerButtonPressed(GamepadButtons.DPadUp)) zoom += zoomamt;
+                if (Input.ControllerButtonPressed(GamepadButtons.DPadDown)) zoom -= zoomamt;
 
                 camera.ControllerZoom(zoom);
 
@@ -1000,7 +1070,7 @@ namespace CodeWalker
         {
             lock (gridSyncRoot)
             {
-                gridVerts.Clear();
+                _gridVerts.Clear();
 
                 float s = gridSize * gridCount * 0.5f;
                 uint cblack = (uint)Color.Black.ToRgba();
@@ -1014,10 +1084,10 @@ namespace CodeWalker
                     float o = (gridSize * i) - s;
                     if ((i % interval) != 0)
                     {
-                        gridVerts.Add(new VertexTypePC() { Position = new Vector3(o, -s, 0), Colour = cgray });
-                        gridVerts.Add(new VertexTypePC() { Position = new Vector3(o, s, 0), Colour = cgray });
-                        gridVerts.Add(new VertexTypePC() { Position = new Vector3(-s, o, 0), Colour = cgray });
-                        gridVerts.Add(new VertexTypePC() { Position = new Vector3(s, o, 0), Colour = cgray });
+                        _gridVerts.Add(new VertexTypePC() { Position = new Vector3(o, -s, 0), Colour = cgray });
+                        _gridVerts.Add(new VertexTypePC() { Position = new Vector3(o, s, 0), Colour = cgray });
+                        _gridVerts.Add(new VertexTypePC() { Position = new Vector3(-s, o, 0), Colour = cgray });
+                        _gridVerts.Add(new VertexTypePC() { Position = new Vector3(s, o, 0), Colour = cgray });
                     }
                 }
                 for (int i = 0; i <= gridCount; i++) //draw main lines last, so they are on top
@@ -1027,25 +1097,25 @@ namespace CodeWalker
                     {
                         var cx = (o == 0) ? cred : cblack;
                         var cy = (o == 0) ? cgrn : cblack;
-                        gridVerts.Add(new VertexTypePC() { Position = new Vector3(o, -s, 0), Colour = cy });
-                        gridVerts.Add(new VertexTypePC() { Position = new Vector3(o, s, 0), Colour = cy });
-                        gridVerts.Add(new VertexTypePC() { Position = new Vector3(-s, o, 0), Colour = cx });
-                        gridVerts.Add(new VertexTypePC() { Position = new Vector3(s, o, 0), Colour = cx });
+                        _gridVerts.Add(new VertexTypePC() { Position = new Vector3(o, -s, 0), Colour = cy });
+                        _gridVerts.Add(new VertexTypePC() { Position = new Vector3(o, s, 0), Colour = cy });
+                        _gridVerts.Add(new VertexTypePC() { Position = new Vector3(-s, o, 0), Colour = cx });
+                        _gridVerts.Add(new VertexTypePC() { Position = new Vector3(s, o, 0), Colour = cx });
                     }
                 }
 
             }
         }
 
-        private void RenderGrid(DeviceContext context)
+        private void RenderGrid(ID3D11DeviceContext context)
         {
             if (!enableGrid) return;
 
             lock (gridSyncRoot)
             {
-                if (gridVerts.Count > 0)
+                if (_gridVerts.Count > 0)
                 {
-                    Renderer.RenderLines(gridVerts);
+                    renderer.RenderLines(_gridVerts);
                 }
             }
         }
@@ -1126,19 +1196,19 @@ namespace CodeWalker
                 }
                 if (MouseRButtonDown)
                 {
-                    if (Renderer.controllightdir)
+                    if (renderer.controllightdir)
                     {
-                        Renderer.lightdirx += (dx * camera.Sensitivity);
-                        Renderer.lightdiry += (dy * camera.Sensitivity);
+                        renderer.lightdirx += (dx * camera.Sensitivity);
+                        renderer.lightdiry += (dy * camera.Sensitivity);
                     }
-                    else if (Renderer.controltimeofday)
+                    else if (renderer.controltimeofday)
                     {
-                        float tod = Renderer.timeofday;
+                        float tod = renderer.timeofday;
                         tod += (dx - dy) / 30.0f;
                         while (tod >= 24.0f) tod -= 24.0f;
                         while (tod < 0.0f) tod += 24.0f;
                         timecycle.SetTime(tod);
-                        Renderer.timeofday = tod;
+                        renderer.timeofday = tod;
 
                         float fv = tod * 60.0f;
                         TimeOfDayTrackBar.Value = (int)fv;
@@ -1272,11 +1342,11 @@ namespace CodeWalker
 
         private void StatsUpdateTimer_Tick(object sender, EventArgs e)
         {
-            StatsLabel.Text = Renderer.GetStatusText();
+            StatsLabel.Text = renderer.GetStatusText();
 
-            if (Renderer.timerunning)
+            if (renderer.timerunning)
             {
-                float fv = Renderer.timeofday * 60.0f;
+                float fv = renderer.timeofday * 60.0f;
                 //TimeOfDayTrackBar.Value = (int)fv;
                 UpdateTimeOfDayLabel();
             }
@@ -1344,29 +1414,29 @@ namespace CodeWalker
 
         private void HDRRenderingCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.shaders.hdr = HDRRenderingCheckBox.Checked;
+                renderer.shaders.hdr = HDRRenderingCheckBox.Checked;
             }
         }
 
         private void ShadowsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.shaders.shadows = ShadowsCheckBox.Checked;
+                renderer.shaders.shadows = ShadowsCheckBox.Checked;
             }
         }
 
         private void SkydomeCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderskydome = SkydomeCheckBox.Checked;
+            renderer.renderskydome = SkydomeCheckBox.Checked;
             //Renderer.controllightdir = !Renderer.renderskydome;
         }
 
         private void ControlLightDirCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.controllightdir = ControlLightDirCheckBox.Checked;
+            renderer.controllightdir = ControlLightDirCheckBox.Checked;
         }
 
         private void TimeOfDayTrackBar_Scroll(object sender, EventArgs e)
@@ -1374,32 +1444,32 @@ namespace CodeWalker
             int v = TimeOfDayTrackBar.Value;
             float fh = v / 60.0f;
             UpdateTimeOfDayLabel();
-            lock (Renderer.RenderSyncRoot)
+            lock (renderer.RenderSyncRoot)
             {
-                Renderer.timeofday = fh;
-                timecycle.SetTime(Renderer.timeofday);
+                renderer.timeofday = fh;
+                timecycle.SetTime(renderer.timeofday);
             }
         }
 
         private void ShowCollisionMeshesCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.rendercollisionmeshes = ShowCollisionMeshesCheckBox.Checked;
-            Renderer.rendercollisionmeshlayerdrawable = ShowCollisionMeshesCheckBox.Checked;
+            renderer.rendercollisionmeshes = ShowCollisionMeshesCheckBox.Checked;
+            renderer.rendercollisionmeshlayerdrawable = ShowCollisionMeshesCheckBox.Checked;
         }
 
         private void WireframeCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.shaders.wireframe = WireframeCheckBox.Checked;
+            renderer.shaders.wireframe = WireframeCheckBox.Checked;
         }
 
         private void AnisotropicFilteringCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.shaders.AnisotropicFiltering = AnisotropicFilteringCheckBox.Checked;
+            renderer.shaders.AnisotropicFiltering = AnisotropicFilteringCheckBox.Checked;
         }
 
         private void HDTexturesCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderhdtextures = HDTexturesCheckBox.Checked;
+            renderer.renderhdtextures = HDTexturesCheckBox.Checked;
         }
 
         private void RenderModeComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -1410,42 +1480,42 @@ namespace CodeWalker
             {
                 default:
                 case "Default":
-                    Renderer.shaders.RenderMode = WorldRenderMode.Default;
+                    renderer.shaders.RenderMode = WorldRenderMode.Default;
                     break;
                 case "Single texture":
-                    Renderer.shaders.RenderMode = WorldRenderMode.SingleTexture;
+                    renderer.shaders.RenderMode = WorldRenderMode.SingleTexture;
                     TextureSamplerComboBox.Enabled = true;
                     TextureCoordsComboBox.Enabled = true;
                     break;
                 case "Vertex normals":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexNormals;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexNormals;
                     break;
                 case "Vertex tangents":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexTangents;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexTangents;
                     break;
                 case "Vertex colour 1":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
-                    Renderer.shaders.RenderVertexColourIndex = 1;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
+                    renderer.shaders.RenderVertexColourIndex = 1;
                     break;
                 case "Vertex colour 2":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
-                    Renderer.shaders.RenderVertexColourIndex = 2;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
+                    renderer.shaders.RenderVertexColourIndex = 2;
                     break;
                 case "Vertex colour 3":
-                    Renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
-                    Renderer.shaders.RenderVertexColourIndex = 3;
+                    renderer.shaders.RenderMode = WorldRenderMode.VertexColour;
+                    renderer.shaders.RenderVertexColourIndex = 3;
                     break;
                 case "Texture coord 1":
-                    Renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
-                    Renderer.shaders.RenderTextureCoordIndex = 1;
+                    renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
+                    renderer.shaders.RenderTextureCoordIndex = 1;
                     break;
                 case "Texture coord 2":
-                    Renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
-                    Renderer.shaders.RenderTextureCoordIndex = 2;
+                    renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
+                    renderer.shaders.RenderTextureCoordIndex = 2;
                     break;
                 case "Texture coord 3":
-                    Renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
-                    Renderer.shaders.RenderTextureCoordIndex = 3;
+                    renderer.shaders.RenderMode = WorldRenderMode.TextureCoord;
+                    renderer.shaders.RenderTextureCoordIndex = 3;
                     break;
             }
         }
@@ -1454,7 +1524,7 @@ namespace CodeWalker
         {
             if (TextureSamplerComboBox.SelectedItem is ShaderParamNames)
             {
-                Renderer.shaders.RenderTextureSampler = (ShaderParamNames)TextureSamplerComboBox.SelectedItem;
+                renderer.shaders.RenderTextureSampler = (ShaderParamNames)TextureSamplerComboBox.SelectedItem;
             }
         }
 
@@ -1464,13 +1534,13 @@ namespace CodeWalker
             {
                 default:
                 case "Texture coord 1":
-                    Renderer.shaders.RenderTextureSamplerCoord = 1;
+                    renderer.shaders.RenderTextureSamplerCoord = 1;
                     break;
                 case "Texture coord 2":
-                    Renderer.shaders.RenderTextureSamplerCoord = 2;
+                    renderer.shaders.RenderTextureSamplerCoord = 2;
                     break;
                 case "Texture coord 3":
-                    Renderer.shaders.RenderTextureSamplerCoord = 3;
+                    renderer.shaders.RenderTextureSamplerCoord = 3;
                     break;
             }
         }
@@ -1504,7 +1574,7 @@ namespace CodeWalker
 
         private void SkeletonsCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            Renderer.renderskeletons = SkeletonsCheckBox.Checked;
+            renderer.renderskeletons = SkeletonsCheckBox.Checked;
         }
 
         private void StatusBarCheckBox_CheckedChanged(object sender, EventArgs e)
@@ -1626,7 +1696,7 @@ namespace CodeWalker
 
         private void EnableRootMotionCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            SelectedPed.EnableRootMotion = EnableRootMotionCheckBox.Checked;
+            _selectedPed.EnableRootMotion = EnableRootMotionCheckBox.Checked;
         }
     }
 }
