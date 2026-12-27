@@ -169,7 +169,10 @@ public sealed partial class GameFileCache
     {
         IsInited = false;
 
-        mainCache.Clear();
+        lock (requestSyncRoot)
+        {
+            mainCache.Clear();
+        }
 
         textureLookup.Clear();
 
@@ -2063,7 +2066,10 @@ public sealed partial class GameFileCache
                     EnableMods = enable;
                     RpfMan.EnableMods = enable;
 
-                    mainCache.Clear();
+                    lock (requestSyncRoot)
+                    {
+                        mainCache.Clear();
+                    }
 
                     InitGlobal();
                     InitDlc();
@@ -2079,10 +2085,13 @@ public sealed partial class GameFileCache
     {
         if (AllYmapsDict != null)
         {
-            foreach (var ymap in AllYmapsDict.Values)
+            lock (requestSyncRoot)
             {
-                GameFileCacheKey k = new GameFileCacheKey(ymap.ShortNameHash, GameFileType.Ymap);
-                mainCache.Remove(k);
+                foreach (var ymap in AllYmapsDict.Values)
+                {
+                    GameFileCacheKey k = new GameFileCacheKey(ymap.ShortNameHash, GameFileType.Ymap);
+                    mainCache.Remove(k);
+                }
             }
         }
     }
@@ -2155,10 +2164,10 @@ public sealed partial class GameFileCache
 
     public void TryLoadEnqueue(GameFile gf)
     {
-        if (!gf.Loaded && requestQueue.Count < 20)// && (!gf.LoadQueued)
+        if (!gf.Loaded && !gf.LoadQueued && requestQueue.Count < 20)
         {
+            gf.LoadQueued = true; //before queueing it, as the content thread resets this when it's done
             requestQueue.Enqueue(gf);
-            gf.LoadQueued = true;
             waitHandle.Set();
         }
     }
@@ -2618,6 +2627,16 @@ public sealed partial class GameFileCache
         }
     }
 
+    /// <summary>Keeps a file cached that is used this frame without requesting it again, see <see cref="Cache{TKey, TVal}.Touch"/>.</summary>
+    public void Touch(GameFile file)
+    {
+        if (file.LastUseTime == mainCache.CurrentTime) return; //already marked this frame, no need to wait for the lock
+        lock (requestSyncRoot)
+        {
+            mainCache.Touch(file);
+        }
+    }
+
 
     public bool ContentThreadProc()
     {
@@ -2631,17 +2650,15 @@ public sealed partial class GameFileCache
         {
             //process content requests.
             if (req.Loaded)
+            {
+                req.LoadQueued = false;
                 continue; //it's already loaded... (somehow)
-
-            if ((req.LastUseTime - DateTime.Now).TotalSeconds > 0.5)
-                continue; //hasn't been requested lately..! ignore, will try again later if necessary
+            }
 
             itemcount++;
 
-#if !DEBUG
             try
             {
-#endif
                 switch (req.Type)
                 {
                     case GameFileType.Ydr:
@@ -2687,18 +2704,18 @@ public sealed partial class GameFileCache
                 {
                     Trace.TraceError($"Error loading {req}");
                 }
-#if !DEBUG
             }
+#if !DEBUG //debug builds let it through to the debugger
             catch (Exception ex)
             {
                 Trace.TraceError($"Failed to load file {req.Name}: {ex.Message}");
                 //TODO: try to stop subsequent attempts to load this!
             }
+#endif
             finally
             {
-                req.LoadQueued = false;
+                req.LoadQueued = false; //so it can be queued again if it didn't load
             }
-#endif
 
             //loadedsomething = true;
         }

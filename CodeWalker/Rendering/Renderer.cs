@@ -3691,6 +3691,13 @@ public class Renderer
             if (cacheHD) rndbl.HDtxds = tryGetRenderableHDtxds.ToArray();
         }
 
+        //the textures found in these are kept, so keep the files cached too, or the next renderable would load another copy
+        foreach (var txd in rndbl.SDtxds) _gameFileCache.Touch(txd);
+        if (renderhdtextures)
+        {
+            foreach (var txd in rndbl.HDtxds) _gameFileCache.Touch(txd);
+        }
+
 
 
 
@@ -3743,14 +3750,13 @@ public class Renderer
                                     //check the SD texture hierarchy
                                     for (int j = 0; j < rndbl.SDtxds.Length; j++)
                                     {
-                                        var txd = rndbl.SDtxds[j];
+                                        var txd = GetLoadingTxd(rndbl.SDtxds, j);
                                         if (txd.Loaded)
                                         {
                                             dtex = txd.TextureDict?.Lookup(tex.NameHash);
                                         }
                                         else
                                         {
-                                            txd = _gameFileCache.GetYtd(txd.Key.Hash);//keep trying to load it - sometimes resuests can get lost (!)
                                             waitingforload = true;
                                         }
                                         if (dtex != null) break;
@@ -3829,14 +3835,10 @@ public class Renderer
                                 {
                                     for (int j = 0; j < rndbl.HDtxds.Length; j++)
                                     {
-                                        var txd = rndbl.HDtxds[j];
+                                        var txd = GetLoadingTxd(rndbl.HDtxds, j);
                                         if (txd.Loaded)
                                         {
                                             hdtex = txd.TextureDict?.Lookup(tex.NameHash);
-                                        }
-                                        else
-                                        {
-                                            txd = _gameFileCache.GetYtd(txd.Key.Hash);//keep trying to load it - sometimes resuests can get lost (!)
                                         }
                                         if (hdtex != null) break;
                                     }
@@ -3863,6 +3865,21 @@ public class Renderer
 
 
         return rndbl;
+    }
+
+    /// <summary>
+    /// Gets a renderable's texture dictionary, requesting it again while it isn't loaded, as requests can get lost.
+    /// That can return a new file (when the cache had no room for the first one), so it replaces the one in the array.
+    /// </summary>
+    private YtdFile GetLoadingTxd(YtdFile[] txds, int index)
+    {
+        var txd = txds[index];
+        if (!txd.Loaded)
+        {
+            txd = _gameFileCache.GetYtd(txd.Key.Hash) ?? txd;
+            txds[index] = txd;
+        }
+        return txd;
     }
 
 

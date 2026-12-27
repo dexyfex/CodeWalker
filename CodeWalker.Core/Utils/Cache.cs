@@ -53,12 +53,23 @@ public sealed class Cache<TKey, TVal> where TKey : notnull where TVal : Cacheabl
         }
         return null;
     }
+
+    /// <summary>
+    /// Marks an item as used this frame, if it's still the one cached under its key. For items that are held on to
+    /// and used without a <see cref="TryGet"/>, which would otherwise expire while in use.
+    /// </summary>
+    public void Touch(TVal item)
+    {
+        if (item.Key is { } key && loadedListDict.TryGetValue(key, out var lln) && ReferenceEquals(lln.Value, item))
+        {
+            TryGet(key);
+        }
+    }
+
     public bool TryAdd(TKey key, TVal item)
     {
-        if (item.MemoryUsage == 0)
-        {
-        }
         item.Key = key;
+        item.LastUseTime = CurrentTime; //or it would count as expired, and be dropped by the next Compact
         if (CanAdd())
         {
             var lln = loadedList.AddLast(item);
