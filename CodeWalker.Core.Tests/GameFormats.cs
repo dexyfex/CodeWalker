@@ -125,5 +125,8 @@ public static partial class GameFormats
 
     public static TheoryData<string> Names => new(All.Select(f => f.Name));
 
+    /// <summary>The formats whose file type has the parameterless Save() that <see cref="RoundTrip.Save"/> calls.</summary>
+    public static TheoryData<string> SaveableNames => new(All.Where(f => f.FileType.GetMethod("Save", Type.EmptyTypes) != null).Select(f => f.Name));
+
     public static GameFormat Get(string name) => All.Single(f => f.Name == name);
 }

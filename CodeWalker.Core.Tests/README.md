@@ -17,7 +17,7 @@ For each format MetaXml can export, the game-data tests take an evenly spread sa
 | --- | --- |
 | `Export_succeeds` | The file loads and exports to XML. |
 | `Xml_round_trip_is_stable` | export → import → export gives identical XML (and identical side files such as textures). |
-| `Save_round_trip_is_stable` | load → `Save()` → load exports the same XML as the original. |
+| `Save_round_trip_is_stable` | load → `Save()` → load exports the same XML as the original. Only for formats with a `Save()`. |
 | `Export_matches_baseline` | The export is identical to a known-good version's export of the same file. |
 
 ## Setup
@@ -42,8 +42,8 @@ dotnet test --project CodeWalker.Core.Tests -- --filter-not-trait "Category=Game
 
 # Compare against a known-good version. Only regressions fail; failures the baseline
 # already had are listed in the output instead.
-./CodeWalker.Core.Tests/compare-versions.ps1                    # vs 30873a2, last .NET Framework version
-./CodeWalker.Core.Tests/compare-versions.ps1 -Baseline 7c92002  # vs the .NET 8 port
+./CodeWalker.Core.Tests/compare-versions.ps1                    # vs origin/master, as last fetched
+./CodeWalker.Core.Tests/compare-versions.ps1 -Baseline HEAD     # uncommitted changes vs the last commit
 ```
 
 To record a baseline, the script builds this project against the old revision's CodeWalker.Core with
@@ -53,4 +53,4 @@ against older Cores too: `BoundsEquivalence.cs` switches between SharpDX and Sys
 
 Snapshots end up in `.test-baselines/` (gitignored). Each format folder has a `results.tsv` and one
 export per file, so you can diff a regression directly, for example
-`git diff --no-index .test-baselines/30873a2-n20/ydr .test-baselines/current-n20/ydr`.
+`git diff --no-index .test-baselines/7f3c22e-n20/ydr .test-baselines/current-n20/ydr`.

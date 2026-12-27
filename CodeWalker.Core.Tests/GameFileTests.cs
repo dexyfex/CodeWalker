@@ -26,13 +26,13 @@ public class GameFileTests
     }
 
     [Theory, Trait("Category", "GameData")]
-    [MemberData(nameof(GameFormats.Names), MemberType = typeof(GameFormats))]
+    [MemberData(nameof(GameFormats.SaveableNames), MemberType = typeof(GameFormats))]
     public void Save_round_trip_is_stable(string format)
     {
         var run = FormatRun.Get(format);
         if (run.Files.Count > 0 && run.Files.All(f => f.ExportError != null || f.SaveRoundTrip == Outcome.NotRun))
         {
-            Assert.Skip($"{run.Format.FileType.Name} has no Save().");
+            Assert.Skip($"None of the sampled {run.Format.Name} files could be saved.");
         }
         Report(run, r => r.SaveRoundTripError, r => r.Baseline is { SaveRoundTrip: not Outcome.Ok });
     }

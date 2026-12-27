@@ -12,11 +12,11 @@ Baseline snapshots are cached in .test-baselines/ (gitignored); pass -Refresh to
 The GTA path comes from CODEWALKER_GTA_PATH or CodeWalker.Core.Tests/testsettings.local.json.
 
 .EXAMPLE
-./CodeWalker.Core.Tests/compare-versions.ps1                    # against the last .NET Framework version
-./CodeWalker.Core.Tests/compare-versions.ps1 -Baseline 7c92002  # against the .NET 8 port
+./CodeWalker.Core.Tests/compare-versions.ps1                    # against origin/master, as last fetched
+./CodeWalker.Core.Tests/compare-versions.ps1 -Baseline HEAD     # uncommitted changes against the last commit
 #>
 param(
-    [string]$Baseline = "30873a2",
+    [string]$Baseline = "origin/master",
     [int]$SampleSize = 20,
     [switch]$Refresh
 )
@@ -70,7 +70,8 @@ try {
     Remove-Item $currentDir -Recurse -Force -ErrorAction SilentlyContinue
     $env:CODEWALKER_SNAPSHOT_DIR = $currentDir
     $env:CODEWALKER_BASELINE_DIR = $baselineDir
-    dotnet test --project (Join-Path $repo "CodeWalker.Core.Tests")
+    # Only the tests the baseline ran too: others load strings (e.g. street names) that change what exports print.
+    dotnet test --project (Join-Path $repo "CodeWalker.Core.Tests") -- --filter-class "CodeWalker.Core.Tests.GameFileTests"
     $exitCode = $LASTEXITCODE
 }
 finally {
