@@ -5,6 +5,7 @@ using Microsoft.Extensions.ObjectPool;
 using CodeWalker.Mathematics;
 using System.Numerics;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -4356,29 +4357,110 @@ public sealed class DrawableModel : ResourceSystemBlock, IMetaXmlItem
         }
     }
 
-    private static readonly ObjectPool<StringBuilder> _stringBuilderPool =
-        new DefaultObjectPoolProvider().CreateStringBuilderPool();
     public void WriteXml(StringBuilder sb, int indent)
     {
+        // Rows are formatted straight into a buffer that's appended when it's nearly full: large models have
+        // hundreds of thousands of vertices, so this can't afford strings per component.
+        const int maxComponentLength = 4 * (NumberFormat.MaxFloatLength + 1) + 3;
+
         var flags = Info?.Flags ?? 0;
-        var row = _stringBuilderPool.Get();
+        var stride = Info?.Stride ?? 0;
+        Span<(VertexComponentType Type, int Offset, int Size)> components = stackalloc (VertexComponentType, int, int)[16];
+        var count = 0;
+        for (int k = 0; k < 16; k++)
+        {
+            if (((flags >> k) & 0x1) == 1)
+            {
+                var type = Info!.GetComponentType(k);
+                components[count++] = (type, Info.GetComponentOffset(k), VertexComponentTypes.GetSizeInBytes(type));
+            }
+        }
+        components = components[..count];
+
+        var newLine = Environment.NewLine;
+        var maxRowLength = indent + count * maxComponentLength + newLine.Length;
+        var buffer = ArrayPool<char>.Shared.Rent(Math.Max(8192, maxRowLength));
+        var pos = 0;
         for (int v = 0; v < VertexCount; v++)
         {
-            row.Clear();
-            for (int k = 0; k < 16; k++)
+            if (buffer.Length - pos < maxRowLength)
             {
-                if (((flags >> k) & 0x1) == 1)
-                {
-                    if (row.Length > 0) row.Append("   ");
-                    var str = GetString(v, k, " ");
-                    row.Append(str);
-                }
+                sb.Append(buffer, 0, pos);
+                pos = 0;
             }
-            YdrXml.Indent(sb, indent);
-            sb.Append(row);
-            sb.AppendLine();
+            buffer.AsSpan(pos, indent).Fill(' ');
+            pos += indent;
+            var rowStart = pos;
+            foreach (var (type, offset, size) in components)
+            {
+                if (pos > rowStart)
+                {
+                    buffer.AsSpan(pos, 3).Fill(' ');
+                    pos += 3;
+                }
+                var o = v * stride + offset;
+                // Components past the end of the data are written as their default value.
+                var data = (o + size <= VertexBytes!.Length) ? VertexBytes.AsSpan(o, size)
+                    : (type == VertexComponentType.Colour) ? [0, 0, 0, 255]
+                    : MissingComponent[..size];
+                pos += WriteComponent(buffer.AsSpan(pos), type, data);
+            }
+            newLine.CopyTo(buffer.AsSpan(pos));
+            pos += newLine.Length;
         }
-        _stringBuilderPool.Return(row);
+        sb.Append(buffer, 0, pos);
+        ArrayPool<char>.Shared.Return(buffer);
+    }
+
+    private static ReadOnlySpan<byte> MissingComponent => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    /// <summary>The 256 values an SNorm byte can have, as text. Indexed by the raw byte.</summary>
+    private static readonly string[] SNormStrings =
+        Enumerable.Range(0, 256).Select(i => FloatUtil.ToString((sbyte)i / 127.0f)).ToArray();
+
+    /// <summary>Writes the same text as <see cref="GetString"/> with a space as delimiter, and returns its length.</summary>
+    private static int WriteComponent(Span<char> dest, VertexComponentType type, ReadOnlySpan<byte> data)
+    {
+        var pos = 0;
+        switch (type)
+        {
+            case VertexComponentType.Float:
+            case VertexComponentType.Float2:
+            case VertexComponentType.Float3:
+            case VertexComponentType.Float4:
+                foreach (var f in MemoryMarshal.Cast<byte, float>(data))
+                {
+                    if (pos > 0) dest[pos++] = ' ';
+                    pos += NumberFormat.Write(dest[pos..], f);
+                }
+                break;
+            case VertexComponentType.Half2:
+            case VertexComponentType.Half4:
+                foreach (var h in MemoryMarshal.Cast<byte, Half>(data))
+                {
+                    if (pos > 0) dest[pos++] = ' ';
+                    pos += NumberFormat.Write(dest[pos..], (float)h);
+                }
+                break;
+            case VertexComponentType.RGBA8SNorm:
+                foreach (var b in data)
+                {
+                    if (pos > 0) dest[pos++] = ' ';
+                    var str = SNormStrings[b];
+                    str.CopyTo(dest[pos..]);
+                    pos += str.Length;
+                }
+                break;
+            case VertexComponentType.Colour:
+            case VertexComponentType.UByte4:
+                foreach (var b in data)
+                {
+                    if (pos > 0) dest[pos++] = ' ';
+                    pos += NumberFormat.Write(dest[pos..], (uint)b);
+                }
+                break;
+        }
+        return pos;
     }
     public void ReadXml(XmlNode node, VertexDeclaration info)
     {
@@ -5525,7 +5607,7 @@ public enum VertexDeclarationG9ElementFormat : byte
     {
         if (Indices != null)
         {
-            YdrXml.WriteRawArray(sb, Indices, indent, "Data", "", null, 24);
+            YdrXml.WriteRawArray(sb, Indices, indent, "Data", 24, 5, static (dest, i) => NumberFormat.Write(dest, (uint)i));
         }
     }
     public void ReadXml(XmlNode node)

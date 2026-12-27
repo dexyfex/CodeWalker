@@ -1199,7 +1199,7 @@ public enum BoundsType : byte
         }
         if (Vertices is not null)
         {
-            MetaXmlBase.WriteRawArray(sb, Vertices, indent, "Vertices", "", YbnXml.FormatVector3, 1);
+            MetaXmlBase.WriteRawArray(sb, Vertices, indent, "Vertices", 1, MetaXmlBase.MaxVector3Length, MetaXmlBase.WriteVector3);
         }
         if (VertexColours is not null)
         {
@@ -3830,17 +3830,8 @@ public enum BoundPolygonType : byte
     }
     public override void WriteXml(StringBuilder sb, int indent)
     {
-        var s = string.Format("{0} m=\"{1}\" v1=\"{2}\" v2=\"{3}\" v3=\"{4}\" f1=\"{5}\" f2=\"{6}\" f3=\"{7}\"", 
-            Type,
-            MaterialIndex,
-            vertIndex1, 
-            vertIndex2, 
-            vertIndex3,
-            vertFlag1 ? 1 : 0,
-            vertFlag2 ? 1 : 0,
-            vertFlag3 ? 1 : 0
-        );
-        YbnXml.SelfClosingTag(sb, indent, s);
+        YbnXml.Indent(sb, indent);
+        sb.AppendLine($"<{Type} m=\"{MaterialIndex}\" v1=\"{vertIndex1}\" v2=\"{vertIndex2}\" v3=\"{vertIndex3}\" f1=\"{(vertFlag1 ? 1 : 0)}\" f2=\"{(vertFlag2 ? 1 : 0)}\" f3=\"{(vertFlag3 ? 1 : 0)}\" />");
     }
     public override void ReadXml(XmlNode node)
     {
@@ -3954,13 +3945,8 @@ public enum BoundPolygonType : byte
     }
     public override void WriteXml(StringBuilder sb, int indent)
     {
-        var s = string.Format("{0} m=\"{1}\" v=\"{2}\" radius=\"{3}\"",
-            Type,
-            MaterialIndex,
-            sphereIndex,
-            FloatUtil.ToString(sphereRadius)
-        );
-        YbnXml.SelfClosingTag(sb, indent, s);
+        YbnXml.Indent(sb, indent);
+        sb.AppendLine($"<{Type} m=\"{MaterialIndex}\" v=\"{sphereIndex}\" radius=\"{FloatUtil.ToString(sphereRadius)}\" />");
     }
     public override void ReadXml(XmlNode node)
     {
@@ -4124,14 +4110,8 @@ public enum BoundPolygonType : byte
     }
     public override void WriteXml(StringBuilder sb, int indent)
     {
-        var s = string.Format("{0} m=\"{1}\" v1=\"{2}\" v2=\"{3}\" radius=\"{4}\"",
-            Type,
-            MaterialIndex,
-            capsuleIndex1,
-            capsuleIndex2,
-            FloatUtil.ToString(capsuleRadius)
-        );
-        YbnXml.SelfClosingTag(sb, indent, s);
+        YbnXml.Indent(sb, indent);
+        sb.AppendLine($"<{Type} m=\"{MaterialIndex}\" v1=\"{capsuleIndex1}\" v2=\"{capsuleIndex2}\" radius=\"{FloatUtil.ToString(capsuleRadius)}\" />");
     }
     public override void ReadXml(XmlNode node)
     {
@@ -4331,15 +4311,8 @@ public enum BoundPolygonType : byte
     }
     public override void WriteXml(StringBuilder sb, int indent)
     {
-        var s = string.Format("{0} m=\"{1}\" v1=\"{2}\" v2=\"{3}\" v3=\"{4}\" v4=\"{5}\"",
-            Type,
-            MaterialIndex,
-            boxIndex1,
-            boxIndex2,
-            boxIndex3,
-            boxIndex4
-        );
-        YbnXml.SelfClosingTag(sb, indent, s);
+        YbnXml.Indent(sb, indent);
+        sb.AppendLine($"<{Type} m=\"{MaterialIndex}\" v1=\"{boxIndex1}\" v2=\"{boxIndex2}\" v3=\"{boxIndex3}\" v4=\"{boxIndex4}\" />");
     }
     public override void ReadXml(XmlNode node)
     {
@@ -4505,14 +4478,8 @@ public enum BoundPolygonType : byte
     }
     public override void WriteXml(StringBuilder sb, int indent)
     {
-        var s = string.Format("{0} m=\"{1}\" v1=\"{2}\" v2=\"{3}\" radius=\"{4}\"",
-            Type,
-            MaterialIndex,
-            cylinderIndex1,
-            cylinderIndex2,
-            FloatUtil.ToString(cylinderRadius)
-        );
-        YbnXml.SelfClosingTag(sb, indent, s);
+        YbnXml.Indent(sb, indent);
+        sb.AppendLine($"<{Type} m=\"{MaterialIndex}\" v1=\"{cylinderIndex1}\" v2=\"{cylinderIndex2}\" radius=\"{FloatUtil.ToString(cylinderRadius)}\" />");
     }
     public override void ReadXml(XmlNode node)
     {

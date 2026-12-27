@@ -1,6 +1,7 @@
 using CodeWalker.Mathematics;
 using System.Numerics;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -2029,48 +2030,72 @@ public class MetaXmlBase
     }
 
 
-    public static void WriteRawArray<T>(StringBuilder sb, ReadOnlySpan<T> arr, int ind, string name, string typeName, Func<T, ReadOnlySpan<char>, ReadOnlySpan<char>> formatter = null, int arrRowSize = 10) where T : struct
+    /// <summary>Writes a value into a span with room for it, and returns the length of the text.</summary>
+    public delegate int SpanFormatter<T>(Span<char> dest, T value);
+
+    /// <summary>
+    /// WriteRawArray for large arrays: values are formatted straight into a buffer, without a string for each.
+    /// <paramref name="maxItemLength"/> is the longest text the formatter can write.
+    /// </summary>
+    public static void WriteRawArray<T>(StringBuilder sb, ReadOnlySpan<T> arr, int ind, string name, int arrRowSize, int maxItemLength, SpanFormatter<T> formatter)
     {
-        var aCount = arr.Length;
-        //var arrRowSize = 10;
+        if (arr.IsEmpty)
+        {
+            SelfClosingTag(sb, ind, name);
+            return;
+        }
+
+        var multiline = arr.Length > arrRowSize;
         var aind = ind + 1;
-        var arrTag = name;// + " itemType=\"" + typeName + "\"";
-        Span<char> buffer = stackalloc char[124];
-        if (aCount > 0)
+        var newLine = Environment.NewLine;
+        var maxLength = aind + maxItemLength + newLine.Length;
+        var buffer = ArrayPool<char>.Shared.Rent(Math.Max(8192, maxLength));
+        var pos = 0;
+
+        OpenTag(sb, ind, name, multiline);
+        var col = 0;
+        for (int n = 0; n < arr.Length; n++)
         {
-            if (aCount <= arrRowSize)
+            if (buffer.Length - pos < maxLength)
             {
-                OpenTag(sb, ind, arrTag, false);
-                for (int n = 0; n < aCount; n++)
-                {
-                    if (n > 0) sb.Append(' ');
-                    var str = (formatter != null) ? formatter(arr[n], buffer) : arr[n].ToString().AsSpan();
-                    sb.Append(str);
-                }
-                CloseTag(sb, 0, name);
+                sb.Append(buffer, 0, pos);
+                pos = 0;
             }
-            else
+            if (col > 0)
             {
-                OpenTag(sb, ind, arrTag);
-                for (int n = 0; n < aCount; n++)
-                {
-                    var col = n % arrRowSize;
-                    if (col == 0) Indent(sb, aind);
-                    if (col > 0) sb.Append(' ');
-                    var str = (formatter != null) ? formatter(arr[n], buffer) : arr[n].ToString().AsSpan();
-                    sb.Append(str);
-                    bool lastcol = (col == (arrRowSize - 1));
-                    bool lastn = (n == (aCount - 1));
-                    if (lastcol || lastn) sb.AppendLine();
-                }
-                CloseTag(sb, ind, name);
+                buffer[pos++] = ' ';
+            }
+            else if (multiline)
+            {
+                buffer.AsSpan(pos, aind).Fill(' ');
+                pos += aind;
+            }
+            pos += formatter(buffer.AsSpan(pos), arr[n]);
+            col++;
+            if (multiline && (col == arrRowSize || n == arr.Length - 1))
+            {
+                newLine.CopyTo(buffer.AsSpan(pos));
+                pos += newLine.Length;
+                col = 0;
             }
         }
-        else
-        {
-            SelfClosingTag(sb, ind, arrTag);
-        }
+        sb.Append(buffer, 0, pos);
+        ArrayPool<char>.Shared.Return(buffer);
+        CloseTag(sb, multiline ? ind : 0, name);
     }
+
+    /// <summary>Writes the same text as <see cref="FormatVector3"/>, for the WriteRawArray that takes a span formatter.</summary>
+    public static int WriteVector3(Span<char> dest, Vector3 v)
+    {
+        var pos = NumberFormat.Write(dest, v.X);
+        dest[pos++] = ',';
+        dest[pos++] = ' ';
+        pos += NumberFormat.Write(dest[pos..], v.Y);
+        dest[pos++] = ',';
+        dest[pos++] = ' ';
+        return pos + NumberFormat.Write(dest[pos..], v.Z);
+    }
+    public const int MaxVector3Length = 3 * NumberFormat.MaxFloatLength + 4;
 
     public static void WriteItemArray<T>(StringBuilder sb, T[] arr, int ind, string name, string typeName, Func<T, string> formatter) where T : struct
     {

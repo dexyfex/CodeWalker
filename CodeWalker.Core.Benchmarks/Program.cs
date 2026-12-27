@@ -18,6 +18,7 @@ using CodeWalker.Core.Tests;
 //   clamp [BenchmarkDotNet args]               Vector3.Clamp vs ClampNative vs CollisionMath's per-component comparisons
 //   boxtest [BenchmarkDotNet args]             CollisionMath box tests, scalar comparisons vs the current code
 //   readvector [BenchmarkDotNet args]          DataReader.ReadVector3/ReadVector4/ReadMatrix, one read vs float by float, both endianesses
+//   xmlexport [BenchmarkDotNet args]           exporting loaded ydr/yft files to XML, whole and vertex/index buffers only
 var mode = args.FirstOrDefault() ?? "";
 var rest = args.Skip(1).ToList();
 string? Option(string name)
@@ -120,6 +121,15 @@ switch (mode)
     case "readvector":
         BenchmarkSwitcher.FromTypes([typeof(ReadVectorBenchmarks)]).Run([.. rest, "--filter", "*"],
             DefaultConfig.Instance.AddJob(Job.ShortRun.WithToolchain(InProcessEmitToolchain.Instance)));
+        return 0;
+
+    case "xmlexport":
+        // In-process, so the game install is scanned once.
+        BenchmarkSwitcher.FromTypes([typeof(XmlExportBenchmarks)]).Run(rest.Contains("--filter") ? [.. rest] : [.. rest, "--filter", "*"],
+            DefaultConfig.Instance
+                .AddJob(Job.Default.WithToolchain(InProcessEmitToolchain.Instance)
+                    .WithWarmupCount(3).WithIterationCount(8).WithIterationTime(TimeInterval.FromMilliseconds(300)))
+                .WithOptions(ConfigOptions.DisableOptimizationsValidator));
         return 0;
 
     case "compare" when rest.Count == 2:

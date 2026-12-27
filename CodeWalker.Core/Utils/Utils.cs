@@ -196,12 +196,7 @@ public static class FloatUtil
 
     public static ReadOnlySpan<char> ToStringSpan(float f, Span<char> chars)
     {
-        if (f.TryFormat(chars, out int charsWritten, format: default, provider: CultureInfo.InvariantCulture))
-        {
-            return chars[..charsWritten];
-        }
-
-        return ToString(f);
+        return (chars.Length >= NumberFormat.MaxFloatLength) ? chars[..NumberFormat.Write(chars, f)] : ToString(f);
     }
 
 
@@ -227,7 +222,8 @@ public static class FloatUtil
     }
     public static string GetVector3XmlString(Vector3 v)
     {
-        return $"x=\"{v.X}\" y=\"{v.Y}\" z=\"{v.Z}\"";
+        Span<char> buffer = stackalloc char[122];
+        return $"x=\"{ToStringSpan(v.X, buffer)}\" y=\"{ToStringSpan(v.Y, buffer)}\" z=\"{ToStringSpan(v.Z, buffer)}\"";
     }
     public static string GetVector4String(in Vector4 v, string d = ", ")
     {
