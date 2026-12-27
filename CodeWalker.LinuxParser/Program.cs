@@ -1,6 +1,7 @@
 using CodeWalkerLinuxParser;
 using CodeWalkerLinuxParser.Commands;
 using CodeWalkerLinuxParser.Infrastructure;
+using CodeWalkerLinuxParser.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -12,6 +13,7 @@ var app = new CommandApp(registrar);
 
 app.Configure(config =>
 {
+    config.SetApplicationName("cwparser");
     config.SetExceptionHandler((ex, _) =>
     {
         AnsiConsole.WriteException(ex);
@@ -25,6 +27,11 @@ app.Configure(config =>
     config.AddCommand<PrintMemoryUsageCommand>("memory-usage");
     config.AddCommand<PrintLodDistancesCommand>("lod-distances");
     config.AddCommand<FindEntityCommand>("find-entity");
+    config.AddCommand<UpdateCommand>("update");
 });
 
-return await app.RunAsync(args);
+if (Standalone.IsStandalone && OperatingSystem.IsWindows()) Standalone.DeleteOldFile(Environment.ProcessPath!);
+
+return UpdateNotice.Create(args) is { } notice
+    ? await notice.RunAsync(() => app.RunAsync(args))
+    : await app.RunAsync(args);

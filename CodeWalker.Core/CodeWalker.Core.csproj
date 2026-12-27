@@ -8,6 +8,20 @@
     <Nullable>annotations</Nullable>
     <Features>runtime-async=on</Features>
   </PropertyGroup>
+  <PropertyGroup>
+    <!-- Published to nuget.org by release.yml. -->
+    <PackageId>Tedeapolis.CodeWalker.Core</PackageId>
+    <Description>Reads and writes GTA V game files (rpf, ydr, ydd, yft, ytd, ybn, ymap, ytyp and more), and converts them to and from XML. The library behind a fork of dexyfex's CodeWalker.</Description>
+    <PackageTags>gta;gtav;fivem;codewalker;rpf</PackageTags>
+    <Authors>Niek Schoemaker</Authors>
+    <PackageProjectUrl>https://github.com/niekschoemaker/CodeWalker</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/niekschoemaker/CodeWalker</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\Notice.txt" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="11.0.1" />
@@ -20,6 +34,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- See DataFile: embedded, and next to the program to be able to change them. -->
+    <EmbeddedResource Include="ShadersGen9Conversion.xml;strings.txt" LogicalName="%(Filename)%(Extension)" />
     <None Update="ShadersGen9Conversion.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

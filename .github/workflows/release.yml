@@ -8,6 +8,10 @@ name: Release
 # The release gets a Setup.exe, which installs CodeWalker and keeps it up to date (CodeWalker/Utils/UpdateChecker.cs),
 # and a zip to run it without installing. The .nupkg files and releases.win.json are what the updater downloads.
 #
+# CodeWalker.Core and the LinuxParser (a .NET tool) go to nuget.org, once the release is out. That uses trusted
+# publishing, so there's no API key: nuget.org has a policy for this repository and this file name. The repository
+# variable NUGET_USER is the nuget.org user who made that policy. Without it, publishing to nuget.org is skipped.
+#
 # A manual run only builds: the files end up as an artifact on the workflow run, without a release.
 # GitHub only offers manual runs once this file is on the default branch.
 on:
@@ -50,6 +54,29 @@ jobs:
       - name: Publish
         run: dotnet publish Publish.proj "-p:Version=$env:VERSION"
 
+      - name: Pack NuGet packages
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet pack CodeWalker.Core -c Release "-p:Version=$env:VERSION" --output nuget
+          dotnet pack CodeWalker.LinuxParser -c Release "-p:Version=$env:VERSION" --output nuget
+
+      # For systems without the .NET SDK. "cwparser update" looks for these names (ReleaseClient.AssetName).
+      - name: Publish standalone LinuxParser
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory dist | Out-Null
+          foreach ($rid in 'linux-x64', 'win-x64') {
+            dotnet publish CodeWalker.LinuxParser -c Release -r $rid --self-contained "-p:Version=$env:VERSION" -p:PublishSingleFile=true -p:DebugType=none --output "standalone/$rid"
+            $extension = if ($rid -eq 'win-x64') { '.exe' } else { '' }
+            Move-Item "standalone/$rid/CodeWalkerLinuxParser$extension" "dist/cwparser-$rid$extension"
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NuGet
+          path: nuget
+          if-no-files-found: error
+
       - name: Zip
         run: Compress-Archive -Path publish\* -DestinationPath "CodeWalker-$env:VERSION-win-x64.zip"
 
@@ -72,7 +99,6 @@ jobs:
             --runtime win-x64 --framework net11.0-x64-desktop --noPortable --outputDir releases
 
           # Only release the files of this version, not the previous one's.
-          New-Item -ItemType Directory dist | Out-Null
           Move-Item "CodeWalker-$env:VERSION-win-x64.zip" dist
           Move-Item releases/CodeWalker.App-win-Setup.exe "dist/CodeWalker-$env:VERSION-Setup.exe"
           Move-Item "releases/CodeWalker.App-$env:VERSION-*.nupkg" dist
@@ -108,3 +134,30 @@ jobs:
             args+=(--prerelease)
           fi
           gh release create "$GITHUB_REF_NAME" dist/* "${args[@]}"
+
+  nuget:
+    if: github.ref_type == 'tag' && vars.NUGET_USER != ''
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: NuGet
+          path: nuget
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Log in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Push
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "nuget/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
