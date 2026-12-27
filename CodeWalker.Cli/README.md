@@ -30,9 +30,23 @@ or another program, in CI, or with `CWPARSER_NO_UPDATE_CHECK=1`.
 | `pack-files` | Put the exported dds files back into their ytd, ydd and yft |
 | `check-bounds` | Collisions with a broken or slow BVH, that are worth resaving. Doesn't change any files |
 | `fix-invalid` | Resave every ybn and ydr. Overwrites the files |
+| `to-xml <paths>` | Convert game files to CodeWalker's XML, with their textures as dds in a folder next to it |
+| `from-xml <paths>` | Convert those XML files back to game files |
 | `update` | Update the standalone version. With `--check` it only tells whether there's a new one |
 
-All of them but `update` take `--path` (default: current directory) and `--search-pattern`. Escrowed files are skipped.
+All of them but `to-xml`, `from-xml` and `update` take `--path` (default: current directory) and `--search-pattern`. Escrowed files are skipped.
 
 `check-bounds` exits with 1 when it finds broken collisions, not for slow ones. A BVH is slow when searching it
 is estimated to cost more than `--threshold` (default 1.3) times what it would after resaving.
+
+## Editing files as XML
+
+    cwparser to-xml model.yft --output xml
+    cwparser from-xml xml/model.yft.xml --original model.yft --output new
+
+Both take files and folders, and put the result next to the input without `--output`. They don't replace existing files
+without `--overwrite`, and exit with 1 when a file couldn't be converted.
+
+Some models have bone matrices with an offset that isn't in the XML. Without it, parts of the model end up in the wrong
+place. `from-xml` copies the matrices from `--original` (a model, or a folder with models of the same name), or without
+that option from the model next to the XML or the one it replaces. Bones that were moved in the XML get new matrices.

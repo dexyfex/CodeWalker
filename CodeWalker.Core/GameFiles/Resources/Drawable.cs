@@ -1462,6 +1462,8 @@ public enum ShaderParamTypeG9 : byte
 
         BuildBonesMap();
 
+        TransformationsPose = GetPose();
+
         //BuildIndices();//testing!
         //BuildBoneTags();//testing!
         //BuildTransformations();//testing!
@@ -1563,7 +1565,7 @@ public enum ShaderParamTypeG9 : byte
 
     public override IResourceBlock[] GetReferences()
     {
-        BuildTransformations();
+        UpdateTransformations();
 
         var list = new List<IResourceBlock>();
         if (BoneTags != null) list.Add(BoneTags);
@@ -1925,7 +1927,104 @@ public enum ShaderParamTypeG9 : byte
 
         Transformations = (transforms.Count > 0) ? transforms.ToArray() : null;
         TransformationsInverted = (transformsinv.Count > 0) ? transformsinv.ToArray() : null;
+        TransformationsPose = GetPose();
 
+    }
+
+    private readonly record struct BonePose(Bone Bone, Bone? Parent, Quaternion Rotation, Vector3 Translation, Vector3 Scale, Vector4 TransformUnk);
+
+    private BonePose[]? TransformationsPose; //the bones that Transformations and TransformationsInverted belong to
+
+    private BonePose[]? GetPose() => Bones?.Items?.Select(b => new BonePose(b, b.Parent, b.Rotation, b.Translation, b.Scale, b.TransformUnk)).ToArray();
+
+    /// <summary>
+    /// Rebuilds the matrices of the bones that changed since the matrices were loaded or built, and of the bones below those.
+    /// The others are kept: some models have an offset in TransformationsInverted that isn't in the bones.
+    /// </summary>
+    public void UpdateTransformations()
+    {
+        var pose = GetPose();
+        var oldPose = TransformationsPose;
+        var oldTransforms = Transformations;
+        var oldInverted = TransformationsInverted;
+        var count = pose?.Length ?? 0;
+        if (pose == null || oldPose?.Length != count || oldTransforms?.Length != count || oldInverted?.Length != count)
+        {
+            BuildTransformations();
+            return;
+        }
+
+        var changed = new HashSet<Bone>();
+        for (int i = 0; i < count; i++)
+        {
+            if (pose[i] != oldPose[i]) changed.Add(pose[i].Bone);
+        }
+        if (changed.Count == 0) return;
+
+        BuildTransformations();
+        for (int i = 0; i < count; i++)
+        {
+            var bone = pose[i].Bone;
+            if (!changed.Contains(bone)) Transformations![i] = oldTransforms[i];
+
+            Bone? moved = bone;
+            while (moved != null && !changed.Contains(moved)) moved = moved.Parent;
+            if (moved == null) TransformationsInverted![i] = oldInverted[i];
+        }
+    }
+
+    /// <summary>
+    /// Copies the matrices from the skeleton this one was made from, for what an export to XML loses.
+    /// Skips bones that are in a different place in the original, or not in it at all.
+    /// </summary>
+    /// <returns>How many bones were skipped.</returns>
+    public int CopyTransformations(Skeleton original)
+    {
+        var bones = Bones?.Items;
+        var originalBones = original.Bones?.Items;
+        if (bones == null || originalBones == null || original.Transformations?.Length != originalBones.Length || original.TransformationsInverted?.Length != originalBones.Length)
+        {
+            return bones?.Length ?? 0;
+        }
+
+        // What the matrices would be without any offsets, to compare where the bones are.
+        var expected = original.Clone();
+        expected.BuildTransformations();
+        BuildTransformations();
+
+        var indices = new Dictionary<(string, ushort), int>();
+        for (int i = 0; i < originalBones.Length; i++) indices.TryAdd((originalBones[i].Name, originalBones[i].Tag), i);
+
+        int skipped = 0;
+        for (int i = 0; i < bones.Length; i++)
+        {
+            if (indices.TryGetValue((bones[i].Name, bones[i].Tag), out var o)
+                && NearEqual(Transformations![i], expected.Transformations![o]) && NearEqual(TransformationsInverted![i], expected.TransformationsInverted![o]))
+            {
+                Transformations[i] = original.Transformations[o];
+                TransformationsInverted[i] = original.TransformationsInverted[o];
+            }
+            else
+            {
+                skipped++;
+            }
+        }
+        BuildBonesMap();
+        TransformationsPose = GetPose();
+        return skipped;
+
+        // Without column 4, which isn't part of where the bone is.
+        static bool NearEqual(Matrix4x4 a, Matrix4x4 b)
+        {
+            for (int row = 0; row < 4; row++)
+            {
+                for (int column = 0; column < 3; column++)
+                {
+                    if (!(MathF.Abs(a[row, column] - b[row, column]) <= 0.0001f)) return false;
+                }
+            }
+            return true;
+        }
     }
 
 
@@ -2064,6 +2163,7 @@ public enum ShaderParamTypeG9 : byte
 
         skel.AssignBoneParents();
         skel.BuildBonesMap();
+        skel.TransformationsPose = skel.GetPose();
 
         return skel;
     }

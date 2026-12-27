@@ -27,6 +27,8 @@ app.Configure(config =>
     config.AddCommand<PrintMemoryUsageCommand>("memory-usage");
     config.AddCommand<PrintLodDistancesCommand>("lod-distances");
     config.AddCommand<FindEntityCommand>("find-entity");
+    config.AddCommand<ToXmlCommand>("to-xml");
+    config.AddCommand<FromXmlCommand>("from-xml");
     config.AddCommand<UpdateCommand>("update");
 });
 
