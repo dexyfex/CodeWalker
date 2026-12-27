@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -12,12 +14,12 @@ namespace CodeWalker.GameFiles;
 [TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class YedFile : GameFile, PackedFile
 {
-    public ExpressionDictionary ExpressionDictionary { get; set; }
+    public ExpressionDictionary? ExpressionDictionary { get; set; }
 
-    public string LoadException { get; set; }
+    public string? LoadException { get; set; }
 
 
-    public Dictionary<MetaHash, Expression> ExprMap { get; set; }
+    public Dictionary<MetaHash, Expression> ExprMap { get; set; } = new Dictionary<MetaHash, Expression>();
 
 
 
@@ -35,13 +37,13 @@ public sealed class YedFile : GameFile, PackedFile
         //Hash = entry.ShortNameHash;
 
 
-        RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
+        RpfResourceFileEntry? resentry = entry as RpfResourceFileEntry;
         if (resentry == null)
         {
             throw new Exception("File entry wasn't a resource! (is it binary data?)");
         }
 
-        ResourceDataReader rd = null;
+        ResourceDataReader? rd = null;
         try
         {
             rd = new ResourceDataReader(resentry, data);
@@ -60,6 +62,11 @@ public sealed class YedFile : GameFile, PackedFile
 
     public byte[] Save()
     {
+        if (ExpressionDictionary == null)
+        {
+            throw new InvalidOperationException("Can't save a yed without an expression dictionary.");
+        }
+
         byte[] data = ResourceBuilder.Build(ExpressionDictionary, 25); //yed is type/version 25...
 
         return data;
@@ -77,7 +84,7 @@ public sealed class YedFile : GameFile, PackedFile
 public sealed class YedXml : MetaXmlBase
 {
 
-    public static string GetXml(YedFile yed, string outputFolder = "")
+    public static string GetXml(YedFile? yed, string outputFolder = "")
     {
         StringBuilder sb = new StringBuilder();
         sb.AppendLine(XmlHeader);

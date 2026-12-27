@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -52,7 +54,7 @@ public static class StatsNames
 
     public static string GetString(uint hash)
     {
-        string res;
+        string? res;
         lock (syncRoot)
         {
             if (!Index.TryGetValue(hash, out res))
@@ -64,7 +66,7 @@ public static class StatsNames
     }
     public static string TryGetString(uint hash)
     {
-        string res;
+        string? res;
         lock (syncRoot)
         {
             if (!Index.TryGetValue(hash, out res))

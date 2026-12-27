@@ -1,3 +1,5 @@
+#nullable enable
+
 using CodeWalker.GameFiles;
 using CodeWalker.Mathematics;
 using System.Numerics;
@@ -10,26 +12,26 @@ namespace CodeWalker.World;
 public sealed class Watermaps : BasePathData
 {
     public volatile bool Inited = false;
-    public GameFileCache GameFileCache;
+    public GameFileCache? GameFileCache;
 
     public List<WatermapFile> WatermapFiles = new List<WatermapFile>();
 
 
-    public Vector4[] GetNodePositions()
+    public Vector4[]? GetNodePositions()
     {
         return NodePositions;
     }
-    public EditorVertex[] GetPathVertices()
+    public EditorVertex[]? GetPathVertices()
     {
         return null;
     }
-    public EditorVertex[] GetTriangleVertices()
+    public EditorVertex[]? GetTriangleVertices()
     {
         return TriangleVerts;
     }
 
-    public Vector4[] NodePositions;
-    public EditorVertex[] TriangleVerts;
+    public Vector4[]? NodePositions;
+    public EditorVertex[]? TriangleVerts;
 
 
     public void Init(GameFileCache gameFileCache)
@@ -42,7 +44,7 @@ public sealed class Watermaps : BasePathData
         WatermapFiles.Clear();
 
 
-        LoadWatermap("common.rpf\\data\\levels\\gta5\\waterheight.dat");
+        LoadWatermap(gameFileCache.RpfMan, "common.rpf\\data\\levels\\gta5\\waterheight.dat");
 
 
 
@@ -51,10 +53,13 @@ public sealed class Watermaps : BasePathData
         Inited = true;
     }
 
-    private void LoadWatermap(string filename)
+    private void LoadWatermap(RpfManager rpfman, string filename)
     {
-        var wmf = GameFileCache.RpfMan.GetFile<WatermapFile>(filename);
-        WatermapFiles.Add(wmf);
+        WatermapFile? wmf = rpfman.GetFile<WatermapFile>(filename);
+        if (wmf != null) //null when the file doesn't exist
+        {
+            WatermapFiles.Add(wmf);
+        }
     }
 
 

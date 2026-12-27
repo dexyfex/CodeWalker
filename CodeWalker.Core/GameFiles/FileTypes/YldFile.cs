@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -12,12 +14,12 @@ namespace CodeWalker.GameFiles;
 [TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class YldFile : GameFile, PackedFile
 {
-    public ClothDictionary ClothDictionary { get; set; }
+    public ClothDictionary? ClothDictionary { get; set; }
 
-    public Dictionary<uint, CharacterCloth> Dict { get; set; }
+    public Dictionary<uint, CharacterCloth>? Dict { get; set; }
 
 
-    public string LoadException { get; set; }
+    public string? LoadException { get; set; }
 
 
     public YldFile() : base(null, GameFileType.Yld)
@@ -34,13 +36,13 @@ public sealed class YldFile : GameFile, PackedFile
         //Hash = entry.ShortNameHash;
 
 
-        RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
+        RpfResourceFileEntry? resentry = entry as RpfResourceFileEntry;
         if (resentry == null)
         {
             throw new Exception("File entry wasn't a resource! (is it binary data?)");
         }
 
-        ResourceDataReader rd = null;
+        ResourceDataReader? rd = null;
         try
         {
             rd = new ResourceDataReader(resentry, data);
@@ -57,15 +59,12 @@ public sealed class YldFile : GameFile, PackedFile
         if (ClothDictionary != null)
         {
             Dict = new Dictionary<uint, CharacterCloth>();
-            int n = ClothDictionary.ClothNameHashes?.DataItems?.Length ?? 0;
+            var hashes = ClothDictionary.ClothNameHashes?.DataItems ?? [];
+            var clothes = ClothDictionary.Clothes?.DataItems ?? [];
+            int n = Math.Min(hashes.Length, clothes.Length);
             for (int i = 0; i < n; i++)
             {
-                if (i >= (ClothDictionary.Clothes?.DataItems?.Length ?? 0)) break;
-
-                var hash = ClothDictionary.ClothNameHashes.DataItems[i];
-                var cloth = ClothDictionary.Clothes.DataItems[i];
-
-                Dict[hash] = cloth;
+                Dict[hashes[i]] = clothes[i];
             }
         }
 
@@ -74,6 +73,11 @@ public sealed class YldFile : GameFile, PackedFile
 
     public byte[] Save()
     {
+        if (ClothDictionary == null)
+        {
+            throw new InvalidOperationException("Can't save a yld without a cloth dictionary.");
+        }
+
         byte[] data = ResourceBuilder.Build(ClothDictionary, 8); //yld is type/version 8...
 
         return data;
@@ -86,7 +90,7 @@ public sealed class YldFile : GameFile, PackedFile
 public sealed class YldXml : MetaXmlBase
 {
 
-    public static string GetXml(YldFile yld, string outputFolder = "")
+    public static string GetXml(YldFile? yld, string outputFolder = "")
     {
         StringBuilder sb = new StringBuilder();
         sb.AppendLine(XmlHeader);

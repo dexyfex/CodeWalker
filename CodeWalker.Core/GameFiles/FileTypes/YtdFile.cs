@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -74,10 +76,15 @@ public sealed class YtdFile : GameFile, PackedFile
 
     public byte[] Save()
     {
+        if (TextureDict == null)
+        {
+            throw new InvalidOperationException("Can't save a ytd without a texture dictionary.");
+        }
+
         var gen9 = RpfManager.IsGen9;
         if (gen9)
         {
-            TextureDict?.EnsureGen9();
+            TextureDict.EnsureGen9();
         }
 
         byte[] data = ResourceBuilder.Build(TextureDict, GetVersion(gen9), true, gen9);
@@ -98,7 +105,7 @@ public sealed class YtdFile : GameFile, PackedFile
 public sealed class YtdXml : MetaXmlBase
 {
 
-    public static string GetXml(YtdFile ytd, string outputFolder = "")
+    public static string GetXml(YtdFile? ytd, string outputFolder = "")
     {
         StringBuilder sb = new StringBuilder();
         sb.AppendLine(XmlHeader);

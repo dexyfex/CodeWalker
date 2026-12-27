@@ -1,6 +1,9 @@
+#nullable enable
+
 using CodeWalker.GameFiles;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -13,7 +16,7 @@ namespace CodeWalker.World;
 public sealed class Trains
 {
     public volatile bool Inited = false;
-    public GameFileCache GameFileCache;
+    public GameFileCache? GameFileCache;
 
     public List<TrainTrack> TrainTracks { get; set; } = new List<TrainTrack>();
 
@@ -26,19 +29,19 @@ public sealed class Trains
 
         string trainsfilename = "common.rpf\\data\\levels\\gta5\\trains.xml";
         XmlDocument trainsxml = rpfman.GetFileXml(trainsfilename);
-        XmlElement trainsdata = trainsxml.DocumentElement;
+        XmlElement? trainsdata = trainsxml.DocumentElement;
         //TODO: parse train_configs
 
 
         string tracksfilename = "common.rpf\\data\\levels\\gta5\\traintracks.xml";
         XmlDocument tracksxml = rpfman.GetFileXml(tracksfilename);
-        XmlElement tracksdata = tracksxml.DocumentElement;
+        XmlElement tracksdata = tracksxml.DocumentElement ?? throw new InvalidDataException($"{tracksfilename} is missing or empty.");
         XmlNodeList tracks = tracksdata.SelectNodesFast("train_track");
 
         TrainTracks.Clear();
         for (int i = 0; i < tracks.Count; i++)
         {
-            var trackxml = tracks[i];
+            var trackxml = tracks[i]!;
             TrainTrack tt = new TrainTrack();
             tt.Load(gameFileCache, trackxml);
             TrainTracks.Add(tt);
@@ -52,8 +55,8 @@ public sealed class Trains
 
 public sealed class TrainTrack : BasePathData
 {
-    public string filename { get; set; }
-    public string trainConfigName { get; set; }
+    public string filename { get; set; } = string.Empty;
+    public string? trainConfigName { get; set; }
     public bool isPingPongTrack { get; set; }
     public bool stopsAtStations { get; set; }
     public bool MPstopsAtStations { get; set; }
@@ -61,7 +64,7 @@ public sealed class TrainTrack : BasePathData
     public float brakingDist { get; set; }
 
 
-    public List<TrainTrackNode> Nodes { get; set; }
+    public List<TrainTrackNode> Nodes { get; set; } = new List<TrainTrackNode>();
     public int NodeCount { get; set; }
 
 
@@ -70,14 +73,11 @@ public sealed class TrainTrack : BasePathData
         get
         {
             int sc = 0;
-            if (Nodes != null)
+            foreach (var node in Nodes)
             {
-                foreach (var node in Nodes)
+                if ((node.NodeType == 1) || (node.NodeType == 2) || (node.NodeType == 5))
                 {
-                    if ((node.NodeType == 1) || (node.NodeType == 2) || (node.NodeType == 5))
-                    {
-                        sc++;
-                    }
+                    sc++;
                 }
             }
             return sc;
@@ -85,28 +85,28 @@ public sealed class TrainTrack : BasePathData
     }
 
 
-    public EditorVertex[] LinkedVerts { get; set; }
-    public Vector4[] NodePositions { get; set; }
+    public EditorVertex[]? LinkedVerts { get; set; }
+    public Vector4[]? NodePositions { get; set; }
 
-    public EditorVertex[] GetPathVertices()
+    public EditorVertex[]? GetPathVertices()
     {
         return LinkedVerts;
     }
-    public EditorVertex[] GetTriangleVertices()
+    public EditorVertex[]? GetTriangleVertices()
     {
         return null;
     }
-    public Vector4[] GetNodePositions()
+    public Vector4[]? GetNodePositions()
     {
         return NodePositions;
     }
 
-    public PathBVH BVH { get; set; }
+    public PathBVH? BVH { get; set; }
 
-    public string NodesString { get; set; }
-    public RpfFileEntry RpfFileEntry { get; set; }
-    public string Name { get; set; }
-    public string FilePath { get; set; }
+    public string? NodesString { get; set; }
+    public RpfFileEntry? RpfFileEntry { get; set; }
+    public string? Name { get; set; }
+    public string? FilePath { get; set; }
     public bool HasChanged { get; set; }
     public bool Loaded { get; set; }
 
@@ -117,7 +117,7 @@ public sealed class TrainTrack : BasePathData
     {
         //load from game file cache
 
-        filename = Xml.GetStringAttribute(node, "filename");
+        filename = Xml.GetStringAttribute(node, "filename") ?? throw new InvalidDataException("Train track has no filename.");
         trainConfigName = Xml.GetStringAttribute(node, "trainConfigName");
         isPingPongTrack = Xml.GetBoolAttribute(node, "isPingPongTrack");
         stopsAtStations = Xml.GetBoolAttribute(node, "stopsAtStations");
@@ -185,7 +185,7 @@ public sealed class TrainTrack : BasePathData
     }
 
 
-    public void Load(string trackstr)
+    public void Load(string? trackstr)
     {
         //load nodes from a text string...
         NodesString = trackstr;
@@ -215,10 +215,11 @@ public sealed class TrainTrack : BasePathData
                         ttnode.NodeType = nodetype;
                         ttnode.Track = this;
                         ttnode.Index = nodes.Count;
-                        ttnode.Links[0] = (nodes.Count > 0) ? nodes[nodes.Count - 1] : null;
-                        if (ttnode.Links[0] != null)
+                        if (nodes.Count > 0)
                         {
-                            ttnode.Links[0].Links[1] = ttnode;
+                            var prev = nodes[nodes.Count - 1];
+                            ttnode.Links[0] = prev;
+                            prev.Links[1] = ttnode;
                         }
                         nodes.Add(ttnode);
                     }
@@ -233,17 +234,12 @@ public sealed class TrainTrack : BasePathData
         else
         { }
 
-        if (Nodes == null)
-        {
-            Nodes = new List<TrainTrackNode>();
-        }
-
     }
 
 
     public void BuildVertices()
     {
-        if ((Nodes != null) && (Nodes.Count > 0))
+        if (Nodes.Count > 0)
         {
             var nc = Nodes.Count;
             var lc = nc - 1;
@@ -285,7 +281,7 @@ public sealed class TrainTrack : BasePathData
         BuildBVH();
 
         //also updates the NodePositions for the visible vertex
-        if (Nodes != null)
+        if (NodePositions != null)
         {
             for (int i = 0; i < Nodes.Count; i++)
             {
@@ -309,21 +305,16 @@ public sealed class TrainTrack : BasePathData
 
 
 
-    public TrainTrackNode AddNode(TrainTrackNode afternode = null)
+    public TrainTrackNode AddNode(TrainTrackNode? afternode = null)
     {
-        int cnt = Nodes?.Count ?? 0;
+        int cnt = Nodes.Count;
         TrainTrackNode tn = new TrainTrackNode();
         tn.Track = this;
         tn.Index = (afternode != null) ? afternode.Index + 1 : cnt;
 
-        if (Nodes == null)
-        {
-            Nodes = new List<TrainTrackNode>();
-        }
-
         if (afternode != null)
         {
-            TrainTrackNode aln = afternode.Links[1];
+            TrainTrackNode? aln = afternode.Links[1];
             if (aln != null) aln.Links[0] = tn;
             afternode.Links[1] = tn;
             tn.Links[0] = afternode;
@@ -404,9 +395,9 @@ public sealed class TrainTrackNode : BasePathNode
     public Vector3 Position { get; set; }
     public int NodeType { get; set; }
 
-    public TrainTrack Track { get; set; }
+    public TrainTrack? Track { get; set; }
     public int Index { get; set; }
-    public TrainTrackNode[] Links { get; set; } = new TrainTrackNode[2];
+    public TrainTrackNode?[] Links { get; set; } = new TrainTrackNode?[2];
 
     public int GetColour()
     {

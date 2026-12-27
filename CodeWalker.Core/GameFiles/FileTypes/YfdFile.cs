@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -11,9 +13,9 @@ namespace CodeWalker.GameFiles;
 [TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class YfdFile : GameFile, PackedFile
 {
-    public FrameFilterDictionary FrameFilterDictionary { get; set; }
+    public FrameFilterDictionary? FrameFilterDictionary { get; set; }
 
-    public string LoadException { get; set; }
+    public string? LoadException { get; set; }
 
 
     public YfdFile() : base(null, GameFileType.Yfd)
@@ -30,13 +32,13 @@ public sealed class YfdFile : GameFile, PackedFile
         //Hash = entry.ShortNameHash;
 
 
-        RpfResourceFileEntry resentry = entry as RpfResourceFileEntry;
+        RpfResourceFileEntry? resentry = entry as RpfResourceFileEntry;
         if (resentry == null)
         {
             throw new Exception("File entry wasn't a resource! (is it binary data?)");
         }
 
-        ResourceDataReader rd = null;
+        ResourceDataReader? rd = null;
         try
         {
             rd = new ResourceDataReader(resentry, data);
@@ -53,6 +55,11 @@ public sealed class YfdFile : GameFile, PackedFile
 
     public byte[] Save()
     {
+        if (FrameFilterDictionary == null)
+        {
+            throw new InvalidOperationException("Can't save a yfd without a frame filter dictionary.");
+        }
+
         byte[] data = ResourceBuilder.Build(FrameFilterDictionary, 4); //yfd is version 4...
 
         return data;
@@ -62,7 +69,7 @@ public sealed class YfdFile : GameFile, PackedFile
 
 public sealed class YfdXml : MetaXmlBase
 {
-    public static string GetXml(YfdFile yfd)
+    public static string GetXml(YfdFile? yfd)
     {
         StringBuilder sb = new StringBuilder();
         sb.AppendLine(XmlHeader);
@@ -90,7 +97,7 @@ public sealed class XmlYfd
     {
         YfdFile yfd = new YfdFile();
         yfd.FrameFilterDictionary = new FrameFilterDictionary();
-        yfd.FrameFilterDictionary.ReadXml(doc.DocumentElement);
+        yfd.FrameFilterDictionary.ReadXml(doc.DocumentElement ?? throw new ArgumentException("The XML document is empty.", nameof(doc)));
         return yfd;
     }
 }

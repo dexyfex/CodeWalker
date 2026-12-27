@@ -1,3 +1,5 @@
+#nullable enable
+
 using CodeWalker.GameFiles;
 using CodeWalker.Mathematics;
 using System.Numerics;
@@ -12,24 +14,24 @@ namespace CodeWalker.World;
 public sealed class PopZones : BasePathData
 {
     public volatile bool Inited = false;
-    public GameFileCache GameFileCache;
+    public GameFileCache? GameFileCache;
 
     public Dictionary<string, PopZone> Groups = new Dictionary<string, PopZone>();
 
-    public Vector4[] GetNodePositions()
+    public Vector4[]? GetNodePositions()
     {
         return null;
     }
-    public EditorVertex[] GetPathVertices()
+    public EditorVertex[]? GetPathVertices()
     {
         return null;
     }
-    public EditorVertex[] GetTriangleVertices()
+    public EditorVertex[]? GetTriangleVertices()
     {
         return TriangleVerts;
     }
 
-    public EditorVertex[] TriangleVerts;
+    public EditorVertex[]? TriangleVerts;
 
 
 
@@ -73,12 +75,12 @@ public sealed class PopZones : BasePathData
             {
                 PopZoneBox box = new PopZoneBox();
                 box.Init(linet);
+                if (box.NameLabel == null) continue; //not a zone line, e.g. blank
 
-                PopZone group;
+                PopZone? group;
                 if (!Groups.TryGetValue(box.NameLabel, out group))
                 {
-                    group = new PopZone();
-                    group.NameLabel = box.NameLabel;
+                    group = new PopZone(box.NameLabel);
                     Groups[box.NameLabel] = group;
                 }
 
@@ -158,10 +160,10 @@ public sealed class PopZones : BasePathData
 
 
 
-public sealed class PopZone
+public sealed class PopZone(string nameLabel)
 {
-    public string NameLabel { get; set; }
-    public string Name { get; set; } //lookup from gxt2 with label..?
+    public string NameLabel { get; set; } = nameLabel;
+    public string? Name { get; set; } //lookup from gxt2 with label..?
     public List<PopZoneBox> Boxes { get; set; } = new List<PopZoneBox>();
 
     public override string ToString()
@@ -173,9 +175,9 @@ public sealed class PopZone
 
 public sealed class PopZoneBox
 {
-    public string ID { get; set; }
+    public string? ID { get; set; }
     public BoundingBox Box { get; set; }
-    public string NameLabel { get; set; }
+    public string? NameLabel { get; set; } //null when the line had too few values
     public float UnkVal { get; set; }
 
 
