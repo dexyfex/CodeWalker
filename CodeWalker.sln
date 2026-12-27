@@ -33,7 +33,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeWalker.Gen9Converter", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeWalker.Tests", "CodeWalker.Tests\CodeWalker.Tests.csproj", "{965F8D75-33FE-48E1-B034-D5325BC549DF}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeWalker.LinuxParser", "CodeWalker.LinuxParser\CodeWalker.LinuxParser.csproj", "{56076E22-12DD-4D4D-98E8-D4E05B54EF59}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeWalker.Cli", "CodeWalker.Cli\CodeWalker.Cli.csproj", "{56076E22-12DD-4D4D-98E8-D4E05B54EF59}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

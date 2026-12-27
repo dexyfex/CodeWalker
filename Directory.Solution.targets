@@ -13,7 +13,7 @@
   <Target Name="CodeWalker_Core_Tests:Restore"><MSBuild Projects="CodeWalker.Core.Tests/CodeWalker.Core.Tests.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
   <Target Name="CodeWalker_ErrorReport:Restore"><MSBuild Projects="CodeWalker.ErrorReport/CodeWalker.ErrorReport.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
   <Target Name="CodeWalker_Gen9Converter:Restore"><MSBuild Projects="CodeWalker.Gen9Converter/CodeWalker.Gen9Converter.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
-  <Target Name="CodeWalker_LinuxParser:Restore"><MSBuild Projects="CodeWalker.LinuxParser/CodeWalker.LinuxParser.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
+  <Target Name="CodeWalker_Cli:Restore"><MSBuild Projects="CodeWalker.Cli/CodeWalker.Cli.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
   <Target Name="CodeWalker_ModManager:Restore"><MSBuild Projects="CodeWalker.ModManager/CodeWalker.ModManager.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
   <Target Name="CodeWalker_Peds:Restore"><MSBuild Projects="CodeWalker.Peds/CodeWalker.Peds.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>
   <Target Name="CodeWalker_RPFExplorer:Restore"><MSBuild Projects="CodeWalker.RPFExplorer/CodeWalker.RPFExplorer.csproj" Targets="Restore" Properties="$(_ProjectRestoreProperties)" /></Target>

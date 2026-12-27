@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Text;
 using System.Xml;
 using CodeWalker.GameFiles;
-using CodeWalkerLinuxParser;
+using CodeWalker.Cli;
 
 namespace CodeWalker.Core.Tests;
 

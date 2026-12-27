@@ -8,7 +8,7 @@ name: Release
 # The release gets a Setup.exe, which installs CodeWalker and keeps it up to date (CodeWalker/Utils/UpdateChecker.cs),
 # and a zip to run it without installing. The .nupkg files and releases.win.json are what the updater downloads.
 #
-# CodeWalker.Core and the LinuxParser (a .NET tool) go to nuget.org, once the release is out. That uses trusted
+# CodeWalker.Core and CodeWalker.Cli (a .NET tool) go to nuget.org, once the release is out. That uses trusted
 # publishing, so there's no API key: nuget.org has a policy for this repository and this file name. The repository
 # variable NUGET_USER is the nuget.org user who made that policy. Without it, publishing to nuget.org is skipped.
 #
@@ -58,17 +58,17 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           dotnet pack CodeWalker.Core -c Release "-p:Version=$env:VERSION" --output nuget
-          dotnet pack CodeWalker.LinuxParser -c Release "-p:Version=$env:VERSION" --output nuget
+          dotnet pack CodeWalker.Cli -c Release "-p:Version=$env:VERSION" --output nuget
 
       # For systems without the .NET SDK. "cwparser update" looks for these names (ReleaseClient.AssetName).
-      - name: Publish standalone LinuxParser
+      - name: Publish standalone CodeWalker.Cli
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           New-Item -ItemType Directory dist | Out-Null
           foreach ($rid in 'linux-x64', 'win-x64') {
-            dotnet publish CodeWalker.LinuxParser -c Release -r $rid --self-contained "-p:Version=$env:VERSION" -p:PublishSingleFile=true -p:DebugType=none --output "standalone/$rid"
+            dotnet publish CodeWalker.Cli -c Release -r $rid --self-contained "-p:Version=$env:VERSION" -p:PublishSingleFile=true -p:DebugType=none --output "standalone/$rid"
             $extension = if ($rid -eq 'win-x64') { '.exe' } else { '' }
-            Move-Item "standalone/$rid/CodeWalkerLinuxParser$extension" "dist/cwparser-$rid$extension"
+            Move-Item "standalone/$rid/CodeWalker.Cli$extension" "dist/cwparser-$rid$extension"
           }
 
       - uses: actions/upload-artifact@v7

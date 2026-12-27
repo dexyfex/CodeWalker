@@ -9,7 +9,7 @@
   <Project Path="CodeWalker.Core/CodeWalker.Core.csproj" />
   <Project Path="CodeWalker.ErrorReport/CodeWalker.ErrorReport.csproj" />
   <Project Path="CodeWalker.Gen9Converter/CodeWalker.Gen9Converter.csproj" />
-  <Project Path="CodeWalker.LinuxParser/CodeWalker.LinuxParser.csproj" />
+  <Project Path="CodeWalker.Cli/CodeWalker.Cli.csproj" />
   <Project Path="CodeWalker.ModManager/CodeWalker.ModManager.csproj" />
   <Project Path="CodeWalker.Peds/CodeWalker.Peds.csproj" />
   <Project Path="CodeWalker.RPFExplorer/CodeWalker.RPFExplorer.csproj" />

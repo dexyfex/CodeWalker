@@ -14,8 +14,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CodeWalker.Core\CodeWalker.Core.csproj" />
-    <!-- For LinuxParserTests. Not in the baseline harness: older Cores don't have the APIs it uses. -->
-    <ProjectReference Include="..\CodeWalker.LinuxParser\CodeWalker.LinuxParser.csproj" Condition="'$(BaselineHarness)' != 'true'" />
+    <!-- For CliTests. Not in the baseline harness: older Cores don't have the APIs it uses. -->
+    <ProjectReference Include="..\CodeWalker.Cli\CodeWalker.Cli.csproj" Condition="'$(BaselineHarness)' != 'true'" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
