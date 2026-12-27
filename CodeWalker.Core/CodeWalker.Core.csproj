@@ -2,11 +2,8 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <TieredPGO>true</TieredPGO>
     <LangVersion>preview</LangVersion>
-    <PublishReadyToRun>true</PublishReadyToRun>
     <Nullable>annotations</Nullable>
-    <Features>runtime-async=on</Features>
   </PropertyGroup>
   <PropertyGroup>
     <!-- Published to nuget.org by release.yml. -->
@@ -14,8 +11,6 @@
     <Description>Reads and writes GTA V game files (rpf, ydr, ydd, yft, ytd, ybn, ymap, ytyp and more), and converts them to and from XML. The library behind a fork of dexyfex's CodeWalker.</Description>
     <PackageTags>gta;gtav;fivem;codewalker;rpf</PackageTags>
     <Authors>Niek Schoemaker</Authors>
-    <PackageProjectUrl>https://github.com/niekschoemaker/CodeWalker</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/niekschoemaker/CodeWalker</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>

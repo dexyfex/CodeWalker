@@ -17,7 +17,6 @@
          platforms, one for any other platform, and a small one that installs the right one of those. The workflow also
          publishes a standalone version, for systems without the .NET SDK. -->
     <RuntimeIdentifiers>linux-x64;win-x64;any</RuntimeIdentifiers>
-    <PublishReadyToRun>true</PublishReadyToRun>
     <PublishSelfContained>false</PublishSelfContained>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>cwparser</ToolCommandName>
@@ -25,8 +24,6 @@
     <Description>Checks and fixes the streamed assets (ydr, ydd, yft, ytd, ybn, ytyp, ymap) of a FiveM server: memory use, polygon counts, LOD distances, textures and collisions.</Description>
     <PackageTags>gta;gtav;fivem;codewalker</PackageTags>
     <Authors>Niek Schoemaker</Authors>
-    <PackageProjectUrl>https://github.com/niekschoemaker/CodeWalker</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/niekschoemaker/CodeWalker</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 

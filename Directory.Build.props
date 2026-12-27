@@ -1,0 +1,13 @@
+<Project>
+  <!-- Properties for every project. A project can still override them. -->
+  <PropertyGroup>
+    <!-- Let the runtime suspend async methods, instead of a state machine from the compiler. -->
+    <Features>$(Features);runtime-async=on</Features>
+    <TieredPGO>true</TieredPGO>
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+  <PropertyGroup>
+    <PackageProjectUrl>https://github.com/niekschoemaker/CodeWalker</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/niekschoemaker/CodeWalker</RepositoryUrl>
+  </PropertyGroup>
+</Project>

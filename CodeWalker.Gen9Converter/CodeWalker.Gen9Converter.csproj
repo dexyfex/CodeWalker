@@ -10,9 +10,6 @@
     <Company>dexyfex software</Company>
     <Authors>dexyfex</Authors>
     <AssemblyName>CodeWalker Gen9 Converter</AssemblyName>
-    <TieredPGO>true</TieredPGO>
-    <PublishReadyToRun>true</PublishReadyToRun>
-    <Features>runtime-async=on</Features>
     <Nullable>enable</Nullable>
   </PropertyGroup>
 

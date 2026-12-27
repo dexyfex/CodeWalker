@@ -10,9 +10,6 @@
     <Company>dexyfex software</Company>
     <Authors>dexyfex</Authors>
     <AssemblyName>CodeWalker Mod Manager</AssemblyName>
-    <TieredPGO>true</TieredPGO>
-    <PublishReadyToRun>true</PublishReadyToRun>
-    <Features>runtime-async=on</Features>
     <Nullable>annotations</Nullable>
   </PropertyGroup>
 
