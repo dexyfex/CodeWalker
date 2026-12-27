@@ -1,6 +1,7 @@
 #define TRACE
 
 using CodeWalker.Properties;
+using CodeWalker.Utils;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -11,6 +12,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Windows.Shell;
+using Velopack;
 
 [module: SkipLocalsInit]
 
@@ -35,6 +37,15 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Has to come first: the installer and updater run this exe with arguments that Velopack handles, and then
+        // exits. Updates are only installed when the user agrees (UpdateChecker), as installing one also stops the
+        // other CodeWalker programs.
+        var firstRun = false;
+        VelopackApp.Build()
+            .SetAutoApplyOnStartup(false)
+            .OnFirstRun(_ => firstRun = true)
+            .Run();
+
         StartupTrace.Mark("Main");
         var mode = ApplicationMode.Default;
         if (args.Length > 0)
@@ -64,7 +75,7 @@ internal static class Program
             }
         }
 
-        using (StartupTrace.Phase("Program: EnsureJumpList")) EnsureJumpList();
+        using (StartupTrace.Phase("Program: EnsureJumpList")) EnsureJumpList(firstRun);
 
         //Application.SetHighDpiMode(HighDpiMode.SystemAware);
         Application.SetColorMode(SystemColorMode.System);
@@ -84,27 +95,17 @@ internal static class Program
         try
         {
 #endif
-            switch (mode)
+            Form form = mode switch
             {
-                case ApplicationMode.Menu:
-                    Application.Run(new MenuForm());
-                    break;
-                case ApplicationMode.Explorer:
-                    Application.Run(new ExploreForm());
-                    break;
-                case ApplicationMode.Project:
-                    Application.Run(new Project.ProjectForm());
-                    break;
-                case ApplicationMode.Vehicles:
-                    Application.Run(new VehicleForm());
-                    break;
-                case ApplicationMode.Peds:
-                    Application.Run(new PedsForm());
-                    break;
-                default:
-                    Application.Run(new WorldForm());
-                    break;
-            }
+                ApplicationMode.Menu => new MenuForm(),
+                ApplicationMode.Explorer => new ExploreForm(),
+                ApplicationMode.Project => new Project.ProjectForm(),
+                ApplicationMode.Vehicles => new VehicleForm(),
+                ApplicationMode.Peds => new PedsForm(),
+                _ => new WorldForm(),
+            };
+            UpdateChecker.CheckWhenShown(form);
+            Application.Run(form);
 #if !DEBUG
         }
         catch (Exception ex)
@@ -113,12 +114,15 @@ internal static class Program
             //this can happen if folder wasn't chosen, or in some other catastrophic error. meh.
         }
 #endif
+
+        UpdateChecker.ApplyPendingUpdate(args);
     }
 
 
-    static void EnsureJumpList()
+    static void EnsureJumpList(bool firstRun)
     {
-        if (Settings.Default.JumpListInitialised)
+        // The settings are shared with copies from the zip, but an installed CodeWalker has its own jump list.
+        if (Settings.Default.JumpListInitialised && !firstRun)
             return;
 
         try

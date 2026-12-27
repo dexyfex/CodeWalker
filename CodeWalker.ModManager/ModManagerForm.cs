@@ -380,9 +380,7 @@ namespace CodeWalker.ModManager
         private string ModCacheDirName = "ModCache";
         private string GetModCacheDir()
         {
-            var path = Assembly.GetExecutingAssembly().Location;
-            var dir = Path.GetDirectoryName(path);
-            return Path.Combine(dir, ModCacheDirName, Settings.GameModCache);
+            return Path.Combine(DataFolder.Path, ModCacheDirName, Settings.GameModCache);
         }
         private string GetModCacheDir(string modname)
         {

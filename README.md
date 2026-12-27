@@ -7,8 +7,13 @@
 - PC version of GTA:V;
 - 4GB RAM (8+ recommended);
 - Windows 7 and above, x64 processor;
-- .NET framework 4.5 or newer from [Microsoft](https://www.microsoft.com/net/download/thank-you/net471);
+- .NET 11 Desktop Runtime (x64) from [Microsoft](https://dotnet.microsoft.com/download/dotnet/11.0) (the installer adds it if it's missing);
 - DirectX 11 and Shader Model 4.0 capable graphics.
+
+# Installing:
+Download one of these from the [releases page](https://github.com/niekschoemaker/CodeWalker/releases):
+- `CodeWalker-<version>-Setup.exe` installs CodeWalker for the current user, and offers new versions when you start it.
+- `CodeWalker-<version>-win-x64.zip` runs without installing. Extract it to a folder of its own. It doesn't update itself.
 
 # App Usage:
 On first startup, the app will prompt to browse for the GTA:V game folder. If you have the Steam version installed

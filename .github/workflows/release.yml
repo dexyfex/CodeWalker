@@ -5,7 +5,10 @@ name: Release
 #   git push origin v1.2.3
 # A tag with a suffix (v1.2.3-beta1) becomes a pre-release.
 #
-# A manual run only builds: the zip ends up as an artifact on the workflow run, without a release.
+# The release gets a Setup.exe, which installs CodeWalker and keeps it up to date (CodeWalker/Utils/UpdateChecker.cs),
+# and a zip to run it without installing. The .nupkg files and releases.win.json are what the updater downloads.
+#
+# A manual run only builds: the files end up as an artifact on the workflow run, without a release.
 # GitHub only offers manual runs once this file is on the default branch.
 on:
   push:
@@ -40,7 +43,7 @@ jobs:
               exit 1
             fi
           else
-            version="0.0.0-dev.$GITHUB_RUN_NUMBER"
+            version="0.1.0-dev.$GITHUB_RUN_NUMBER" # Velopack needs at least 0.0.1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
@@ -50,10 +53,37 @@ jobs:
       - name: Zip
         run: Compress-Archive -Path publish\* -DestinationPath "CodeWalker-$env:VERSION-win-x64.zip"
 
+      # The package id is also the install folder in %LocalAppData%. Don't change it to "CodeWalker": that folder
+      # holds the user settings, which uninstalling would then delete.
+      - name: Build installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $vpkVersion = ([xml](Get-Content CodeWalker/CodeWalker.csproj)).SelectSingleNode("//PackageReference[@Include='Velopack']").Version
+          dotnet tool install vpk --version $vpkVersion --tool-path tools
+
+          # The previous release, to build a small delta update from. There's none to find for the first release.
+          $pre = @(if ($env:VERSION.Contains('-')) { '--pre' })
+          tools/vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir releases @pre
+
+          tools/vpk pack --packId CodeWalker.App --packVersion $env:VERSION --packDir publish --mainExe CodeWalker.exe `
+            --packTitle CodeWalker --packAuthors dexyfex --icon CodeWalker/CW.ico `
+            --runtime win-x64 --framework net11.0-x64-desktop --noPortable --outputDir releases
+
+          # Only release the files of this version, not the previous one's.
+          New-Item -ItemType Directory dist | Out-Null
+          Move-Item "CodeWalker-$env:VERSION-win-x64.zip" dist
+          Move-Item releases/CodeWalker.App-win-Setup.exe "dist/CodeWalker-$env:VERSION-Setup.exe"
+          Move-Item "releases/CodeWalker.App-$env:VERSION-*.nupkg" dist
+          $feed = Get-Content releases/releases.win.json -Raw | ConvertFrom-Json
+          $feed.Assets = @($feed.Assets | Where-Object Version -eq $env:VERSION)
+          $feed | ConvertTo-Json -Depth 10 | Set-Content dist/releases.win.json
+
       - uses: actions/upload-artifact@v7
         with:
           name: CodeWalker
-          path: CodeWalker-*.zip
+          path: dist
           if-no-files-found: error
 
   release:
@@ -66,6 +96,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: CodeWalker
+          path: dist
 
       - name: Create release
         env:
@@ -76,4 +107,4 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             args+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" CodeWalker-*.zip "${args[@]}"
+          gh release create "$GITHUB_REF_NAME" dist/* "${args[@]}"

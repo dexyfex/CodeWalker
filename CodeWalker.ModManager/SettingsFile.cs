@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -36,7 +35,8 @@ namespace CodeWalker.ModManager
             OnlySaveIfFileExists = true;//only try and overwrite an existing settings file, as it is used to check if the exe is running in the correct directory!
             try
             {
-                FilePath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), FileName);
+                FilePath = Path.Combine(DataFolder.Path, FileName);
+                DataFolder.EnsureFile(FileName);
                 Load();
             }
             catch (Exception ex)
