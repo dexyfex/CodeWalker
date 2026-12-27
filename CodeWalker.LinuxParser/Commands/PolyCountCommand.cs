@@ -50,7 +50,7 @@ internal class PolyCountCommand : AsyncCommand<PolyCountCommand.Settings>
         var vertexCounts = new VertexCounts(resultsOrdered.Where(p => p.VertexCounts != null).Select(p => p.VertexCounts ?? new VertexCounts()));
 
         AnsiConsole.WriteLine();
-        AnsiConsole.WriteLine($"{"Totale vertices".PadRight(maxLength)}: {vertexCounts}");
+        AnsiConsole.WriteLine($"{"Total vertices".PadRight(maxLength)}: {vertexCounts}");
 
         return 0;
     }

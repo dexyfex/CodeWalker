@@ -40,12 +40,12 @@ internal class ExtractFilesCommand : AsyncCommand<ExtractFilesCommand.Settings>
         public string? OutputPath { get; set; }
 
         [CommandOption("--no-error-file")]
-        [Description("Genereer geen error bestanden")]
+        [Description("Don't write error files")]
         [DefaultValue(true)]
         public bool NoErrorFiles { get; set; }
 
         [CommandOption("--dry-run")]
-        [Description("Extract files niet maar run statistics")]
+        [Description("Only show statistics, without extracting files")]
         [DefaultValue(false)]
         public bool DryRun { get; set; }
     }
@@ -86,7 +86,7 @@ internal class ExtractFilesCommand : AsyncCommand<ExtractFilesCommand.Settings>
             {
                 if (ex.Message == "Invalid slice pitch.")
                 {
-                    InvalidFiles.Add($"{Path.GetRelativePath(Directory.GetCurrentDirectory(), fileEntry?.Path ?? dirInfo)} ({texture.Name}) is ongeldig (invalid slice pitch)");
+                    InvalidFiles.Add($"{Path.GetRelativePath(Directory.GetCurrentDirectory(), fileEntry?.Path ?? dirInfo)} ({texture.Name}) is invalid (invalid slice pitch)");
                 }
                 else
                 {
@@ -227,7 +227,7 @@ internal class ExtractFilesCommand : AsyncCommand<ExtractFilesCommand.Settings>
 
         AnsiConsole.WriteLine();
 
-        AnsiConsole.WriteLine($"{scannedFiles} bestanden gecontroleerd en {count} bestanden uitgepakt. Veel plezier met de grind");
+        AnsiConsole.WriteLine($"Checked {scannedFiles} files and extracted {count} files. Have fun with the grind");
 
         return 0;
     }

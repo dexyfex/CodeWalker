@@ -155,7 +155,7 @@ internal class ActualPolyCountCommand : AsyncCommand<ActualPolyCountCommand.Sett
         //var vertexCounts = new VertexCounts(resultsOrdered.Where(p => p.VertexCounts != null).Select(p => p.VertexCounts ?? new VertexCounts()));
 
         //AnsiConsole.WriteLine();
-        //AnsiConsole.WriteLine($"{"Totale vertices".PadRight(maxLength)}: {vertexCounts}");
+        //AnsiConsole.WriteLine($"{"Total vertices".PadRight(maxLength)}: {vertexCounts}");
 
         //var maxLength = gameFilesList.Max((p) => p.Name.Length);
 

@@ -51,8 +51,8 @@ internal class PrintMemoryUsageCommand : AsyncCommand<PrintMemoryUsageCommand.Se
         var totalVirtual = results.Sum(p => p.VirtualMemoryUsage);
         var possibleImprovement = results.Sum(p => p.PossibleImprovement);
         AnsiConsole.WriteLine(
-            $"Totaal geheugen gebruik: {totalMemory / 1024f / 1024f:0.00}MB; Virtual: {totalVirtual / 1024f / 1024f:0.00}MB; Physical: {totalPhysical / 1024f / 1024f:0.00}MB;\n\n" +
-            $"mogelijke verbetering: {possibleImprovement / 1024f / 1024f:0.00}MB");
+            $"Total memory usage: {totalMemory / 1024f / 1024f:0.00}MB; Virtual: {totalVirtual / 1024f / 1024f:0.00}MB; Physical: {totalPhysical / 1024f / 1024f:0.00}MB;\n\n" +
+            $"Possible improvement: {possibleImprovement / 1024f / 1024f:0.00}MB");
 
         return 0;
     }

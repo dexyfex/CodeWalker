@@ -18,11 +18,11 @@ public static class FixInvalid
 
         if (fxap.Length > 0)
         {
-            Console.WriteLine("Dit is een escrowed resource, als je zeker weet dat je deze wilt fixen type dan Y in:");
+            Console.WriteLine("This is an escrowed resource. If you're sure you want to fix it, type Y:");
             var input = Console.ReadLine();
             if (!string.Equals(input, "y", StringComparison.InvariantCultureIgnoreCase))
             {
-                Console.WriteLine("Actie geannulleerd!");
+                Console.WriteLine("Cancelled!");
                 return;
             }
         }

@@ -162,7 +162,7 @@ internal class PackFilesCommand : AsyncCommand<PackFilesCommand.Settings>
             AnsiConsole.WriteLine(invalidFile);
         }
 
-        AnsiConsole.WriteLine($"{count} bestanden uitgepakt. Veel plezier met de grind");
+        AnsiConsole.WriteLine($"Packed {count} files. Have fun with the grind");
 
         return 0;
     }
