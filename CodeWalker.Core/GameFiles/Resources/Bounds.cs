@@ -2154,7 +2154,7 @@ public enum BoundsType : byte
 
     public void CalculateQuantum()
     {
-        Quantum = (BoxMax - BoxMin) * 0.5f / 32767.0f;
+        var quantum = (BoxMax - BoxMin) * 0.5f / 32767.0f;
 
         //vertices are stored relative to CenterGeom, which BuildBVH doesn't move when it replaces the box with
         //the BVH bounds. So make sure every vertex fits in +-32767 quanta, or it gets clamped onto the edge.
@@ -2167,7 +2167,20 @@ public enum BoundsType : byte
         {
             foreach (var v in VerticesShrunk) extent = Vector3.Max(extent, v.Abs());
         }
-        Quantum = Vector3.Max(Quantum, extent / 32767.0f);
+        var needed = extent / 32767.0f;
+        quantum = Vector3.Max(quantum, needed);
+
+        //keep the current quantum when it's still suitable, since vertices from a file only stay exactly where they are with that
+        Quantum = new Vector3(
+            KeepOrReplace(Quantum.X, needed.X, quantum.X),
+            KeepOrReplace(Quantum.Y, needed.Y, quantum.Y),
+            KeepOrReplace(Quantum.Z, needed.Z, quantum.Z));
+
+        static float KeepOrReplace(float current, float needed, float replacement)
+        {
+            var fits = current >= needed * (1.0f - 1e-6f); //the vertices themselves have some float error
+            return ((current > 0.0f) && fits && (current <= replacement * 2.0f)) ? current : replacement;
+        }
 
 
         //var min = new Vector3(float.MaxValue);
@@ -2653,6 +2666,7 @@ public enum BoundsType : byte
 
     public override IResourceBlock[] GetReferences()
     {
+        MoveDistantCenter();
         BuildBVH(false);
 
         var list = new List<IResourceBlock>(base.GetReferences());
@@ -2662,6 +2676,33 @@ public enum BoundsType : byte
 
 
 
+
+    /// <summary>
+    /// Moves CenterGeom to the middle of the vertices when it's so far from them that they'd be stored inaccurately.
+    /// They're stored in 32767 steps from CenterGeom, so 2 km away a step is 6 cm. The geometry itself stays in place.
+    /// </summary>
+    private void MoveDistantCenter()
+    {
+        const float maxStep = 0.005f;
+
+        if ((Vertices == null) || (Vertices.Length == 0)) return;
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        foreach (var v in Vertices)
+        {
+            min = Vector3.Min(min, v);
+            max = Vector3.Max(max, v);
+        }
+        var extent = Vector3.Max(min.Abs(), max.Abs());
+        var size = (max - min) * 0.5f;
+        bool IsDistant(float extent, float size) => (extent / 32767.0f > maxStep) && (extent > size * 2.0f);
+        if (!IsDistant(extent.X, size.X) && !IsDistant(extent.Y, size.Y) && !IsDistant(extent.Z, size.Z)) return;
+
+        var offset = (min + max) * 0.5f;
+        CenterGeom += offset;
+        for (int i = 0; i < Vertices.Length; i++) Vertices[i] -= offset;
+        for (int i = 0; i < (VerticesShrunk?.Length ?? 0); i++) VerticesShrunk[i] -= offset;
+    }
 
     /// <summary>
     /// The polygons with the boxes to build a BVH from. Like the vertices, these don't include this bound's Transform.
@@ -4562,9 +4603,9 @@ public enum BoundPolygonType : byte
 
     public BoundVertex_s(Vector3 v)
     {
-        X = (short)Math.Min(Math.Max(v.X, -32767f), 32767f);
-        Y = (short)Math.Min(Math.Max(v.Y, -32767f), 32767f);
-        Z = (short)Math.Min(Math.Max(v.Z, -32767f), 32767f);
+        X = Quantize(v.X);
+        Y = Quantize(v.Y);
+        Z = Quantize(v.Z);
     }
 
     public Vector3 Vector
@@ -4572,11 +4613,14 @@ public enum BoundPolygonType : byte
         get { return new Vector3(X, Y, Z); }
         set
         {
-            X = (short)Math.Min(Math.Max(value.X, -32767f), 32767f);
-            Y = (short)Math.Min(Math.Max(value.Y, -32767f), 32767f);
-            Z = (short)Math.Min(Math.Max(value.Z, -32767f), 32767f);
+            X = Quantize(value.X);
+            Y = Quantize(value.Y);
+            Z = Quantize(value.Z);
         }
     }
+
+    //rounded, since a vertex read back from a file can be just under the whole number it was, and would move a whole step
+    private static short Quantize(float f) => (short)MathF.Round(Math.Min(Math.Max(f, -32767f), 32767f));
 }
 
 [TC(typeof(EXP))] public sealed class BoundGeomOctants : ResourceSystemBlock, IResourceBlock<ulong>
