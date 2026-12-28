@@ -43,8 +43,13 @@ internal static class Program
         var firstRun = false;
         VelopackApp.Build()
             .SetAutoApplyOnStartup(false)
+            .OnAfterInstallFastCallback(_ => InstalledPrograms.UpdateShortcuts())
             .OnFirstRun(_ => firstRun = true)
+            // Not OnAfterUpdateFastCallback: that runs before Velopack changes the shortcuts.
+            .OnRestarted(_ => InstalledPrograms.UpdateShortcuts())
             .Run();
+
+        if (InstalledPrograms.TryOpen(args)) return;
 
         StartupTrace.Mark("Main");
         var mode = ApplicationMode.Default;
@@ -78,9 +83,10 @@ internal static class Program
         using (StartupTrace.Phase("Program: EnsureJumpList")) EnsureJumpList(firstRun);
 
         //Application.SetHighDpiMode(HighDpiMode.SystemAware);
+        // Before SetColorMode: that can create a window when another .NET program is open, and this then throws.
+        Application.SetCompatibleTextRenderingDefault(false);
         Application.SetColorMode(SystemColorMode.System);
         Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
 
 
         // Always check the GTA folder first thing

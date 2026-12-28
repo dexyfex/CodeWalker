@@ -1,5 +1,6 @@
 using CodeWalker.GameFiles;
 using CodeWalker.Properties;
+using CodeWalker.Utils;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -22,12 +23,16 @@ namespace CodeWalker.RPFExplorer
 
             // logging (CodeWalker.log and View > Console) is set up by CodeWalker's module initializer
 
+            // Before SetColorMode: that can create a window when another .NET program is open, and this then throws.
+            Application.SetCompatibleTextRenderingDefault(false);
             Application.SetColorMode(SystemColorMode.System);
             Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new ExploreForm());
+            var form = new ExploreForm();
+            UpdateChecker.CheckWhenShown(form);
+            Application.Run(form);
 
             GTAFolder.UpdateSettings();
+            UpdateChecker.ApplyPendingUpdate([]);
         }
     }
 }

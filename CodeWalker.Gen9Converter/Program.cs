@@ -12,9 +12,10 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        // Before SetColorMode: that can create a window when another .NET program is open, and this then throws.
+        Application.SetCompatibleTextRenderingDefault(false);
         Application.SetColorMode(SystemColorMode.System);
         Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new ConvertAssetsForm());
     }
 }

@@ -12,9 +12,10 @@ internal static class Program
     private static void Main()
     {
         //Application.SetHighDpiMode(HighDpiMode.SystemAware);
+        // Before SetColorMode: that can create a window when another .NET program is open, and this then throws.
+        Application.SetCompatibleTextRenderingDefault(false);
         Application.SetColorMode(SystemColorMode.System);
         Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new ReportForm());
     }
 }

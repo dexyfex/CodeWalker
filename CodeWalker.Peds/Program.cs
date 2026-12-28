@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Forms;
+using CodeWalker.Utils;
 
 namespace CodeWalker.Peds;
 
@@ -13,11 +14,15 @@ internal static class Program
     {
         //Process.Start("CodeWalker.exe", "peds");
 
+        // Before SetColorMode: that can create a window when another .NET program is open, and this then throws.
+        Application.SetCompatibleTextRenderingDefault(false);
         Application.SetColorMode(SystemColorMode.System);
         Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new PedsForm());
+        var form = new PedsForm();
+        UpdateChecker.CheckWhenShown(form);
+        Application.Run(form);
 
         GTAFolder.UpdateSettings();
+        UpdateChecker.ApplyPendingUpdate([]);
     }
 }

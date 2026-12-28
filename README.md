@@ -12,7 +12,7 @@
 
 # Installing:
 Download one of these from the [releases page](https://github.com/niekschoemaker/CodeWalker/releases):
-- `CodeWalker-<version>-Setup.exe` installs CodeWalker for the current user, and offers new versions when you start it.
+- `CodeWalker-<version>-Setup.exe` installs CodeWalker for the current user, and offers new versions when you start it. The RPF Explorer, Ped Viewer, Vehicle Viewer, Mod Manager and Gen9 Converter get their own shortcuts in the start menu, and the RPF Explorer also on the desktop.
 - `CodeWalker-<version>-win-x64.zip` runs without installing. Extract it to a folder of its own. It doesn't update itself.
 
 # App Usage:

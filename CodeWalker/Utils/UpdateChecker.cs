@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Velopack;
+using Velopack.Locators;
 using Velopack.Sources;
 
 namespace CodeWalker.Utils;
@@ -16,7 +17,7 @@ namespace CodeWalker.Utils;
 /// Offers new GitHub releases at startup. Only does something when CodeWalker was installed with the Setup.exe:
 /// copies from the zip, and development builds, don't check for updates.
 /// </summary>
-internal static class UpdateChecker
+public static class UpdateChecker
 {
     private const string RepositoryUrl = "https://github.com/niekschoemaker/CodeWalker";
 
@@ -61,7 +62,7 @@ internal static class UpdateChecker
     }
 
     /// <summary>
-    /// Installs the update the user agreed to, if any, and starts CodeWalker again with the same arguments.
+    /// Installs the update the user agreed to, if any, and starts the same program again with the same arguments.
     /// Doesn't return in that case.
     /// </summary>
     public static void ApplyPendingUpdate(string[] args)
@@ -69,7 +70,7 @@ internal static class UpdateChecker
         if (pendingUpdate == null || manager == null) return;
         try
         {
-            manager.ApplyUpdatesAndRestart(pendingUpdate, args);
+            manager.ApplyUpdatesAndRestart(pendingUpdate, InstalledPrograms.GetRestartArguments(args));
         }
         catch (Exception ex)
         {
@@ -80,9 +81,12 @@ internal static class UpdateChecker
 
     private static UpdateManager CreateManager()
     {
+        // Only CodeWalker.exe runs VelopackApp, which sets the locator. The other programs have to create it.
+        var locator = VelopackLocator.IsCurrentSet ? VelopackLocator.Current : VelopackLocator.CreateDefaultForPlatform();
+
         // Pre-releases are only offered to people who already run one.
-        var isPrerelease = new UpdateManager(RepositoryUrl).CurrentVersion is { IsPrerelease: true };
-        return new UpdateManager(new GithubSource(RepositoryUrl, null, isPrerelease));
+        var isPrerelease = locator.CurrentlyInstalledVersion is { IsPrerelease: true };
+        return new UpdateManager(new GithubSource(RepositoryUrl, null, isPrerelease), null, locator);
     }
 
     /// <summary>Asks whether to update, and downloads the update if so. True once it's downloaded.</summary>
