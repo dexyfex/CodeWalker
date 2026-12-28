@@ -986,5 +986,17 @@ namespace CodeWalker.Properties {
                 this["GTAGen9"] = value;
             }
         }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool UpdateOnQuit {
+            get {
+                return ((bool)(this["UpdateOnQuit"]));
+            }
+            set {
+                this["UpdateOnQuit"] = value;
+            }
+        }
     }
 }

@@ -3,10 +3,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using CodeWalker.Properties;
 using Velopack;
 using Velopack.Locators;
 using Velopack.Sources;
@@ -21,13 +23,42 @@ public static class UpdateChecker
 {
     private const string RepositoryUrl = "https://github.com/niekschoemaker/CodeWalker";
 
-    /// <summary>The downloaded update that <see cref="ApplyPendingUpdate"/> installs once the main form has closed.</summary>
+    private const string AfterQuitUpdateArgument = "--after-quit-update";
+
+    private enum Choice { NotNow, OnQuit, Restart }
+
+    /// <summary>The downloaded update to install and restart with, once the main form has closed.</summary>
     private static VelopackAsset? pendingUpdate;
     private static UpdateManager? manager;
+    private static bool windowsIsShuttingDown;
+
+    /// <summary>
+    /// Holds the version that the user agreed to install when quitting. It's a file, as another CodeWalker program
+    /// can be the last one to close, or the download can still have to finish the next time.
+    /// It's in the folder that updates leave alone, and that uninstalling removes.
+    /// </summary>
+    private static string QuitUpdateFile => Path.Combine(AppContext.BaseDirectory, "..", "update-on-quit.txt");
+
+    /// <summary>True when installed with the Setup.exe, which is when updates are possible.</summary>
+    public static bool IsInstalled { get; } = File.Exists(Path.Combine(AppContext.BaseDirectory, "sq.version"));
+
+    /// <summary>Whether to install every update when quitting, without asking.</summary>
+    public static bool UpdateOnQuit
+    {
+        get => Settings.Default.UpdateOnQuit;
+        set
+        {
+            Settings.Default.UpdateOnQuit = value;
+            Settings.Default.Save();
+            if (!value && IsInstalled) SetQuitUpdate(null);
+        }
+    }
 
     /// <summary>Checks for an update in the background, once <paramref name="mainForm"/> is on screen.</summary>
     public static void CheckWhenShown(Form mainForm)
     {
+        if (!IsInstalled) return;
+        mainForm.FormClosed += (_, e) => windowsIsShuttingDown = e.CloseReason == CloseReason.WindowsShutDown;
         mainForm.Shown += async (_, _) =>
         {
             try
@@ -50,8 +81,16 @@ public static class UpdateChecker
         var update = await Task.Run(manager.CheckForUpdatesAsync);
         if (update == null || mainForm.IsDisposed) return;
 
-        if (!ShowUpdateDialog(mainForm, manager, update)) return;
-        if (!WaitForOtherProcesses(mainForm)) return;
+        var version = update.TargetFullRelease.Version.ToString();
+        var choice = UpdateOnQuit || GetQuitUpdate() == version ? Choice.OnQuit : ShowUpdateDialog(mainForm, manager, update);
+        if (choice == Choice.OnQuit)
+        {
+            // When this doesn't finish before quitting, the next start continues with it.
+            SetQuitUpdate(version);
+            await Task.Run(() => manager.DownloadUpdatesAsync(update));
+            return;
+        }
+        if (choice != Choice.Restart || !WaitForOtherProcesses(mainForm)) return;
 
         // Close everything the normal way, so windows with unsaved changes can still ask about them.
         pendingUpdate = update.TargetFullRelease;
@@ -62,14 +101,20 @@ public static class UpdateChecker
     }
 
     /// <summary>
-    /// Installs the update the user agreed to, if any, and starts the same program again with the same arguments.
-    /// Doesn't return in that case.
+    /// Installs the update the user agreed to, if any. Has to be called last, after the main form has closed.
+    /// Doesn't return when the same program has to start again, with the same arguments.
     /// </summary>
     public static void ApplyPendingUpdate(string[] args)
     {
-        if (pendingUpdate == null || manager == null) return;
+        if (!IsInstalled) return;
         try
         {
+            if (pendingUpdate == null || manager == null)
+            {
+                ApplyQuitUpdate();
+                return;
+            }
+            SetQuitUpdate(null);
             manager.ApplyUpdatesAndRestart(pendingUpdate, InstalledPrograms.GetRestartArguments(args));
         }
         catch (Exception ex)
@@ -77,6 +122,38 @@ public static class UpdateChecker
             Trace.TraceError("Installing the update failed: " + ex);
             MessageBox.Show("The update could not be installed.\n" + ex.Message, "CodeWalker update", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private static void ApplyQuitUpdate()
+    {
+        // Windows would stop the updater halfway.
+        if (windowsIsShuttingDown || GetQuitUpdate() is not { } version) return;
+
+        manager ??= CreateManager();
+        if (manager.UpdatePendingRestart is not { } update || update.Version.ToString() != version) return;
+
+        // Updating stops all programs, so leave it to the last one that closes.
+        if (GetOtherProcesses().Count > 0) return;
+
+        // Only try once: if it fails, the next start asks again.
+        SetQuitUpdate(null);
+
+        // The updater changes the shortcuts last. Restarting is the only way to run something after that.
+        manager.WaitExitThenApplyUpdates(update, silent: false, restart: true, [AfterQuitUpdateArgument]);
+    }
+
+    /// <summary>
+    /// True if CodeWalker.exe was only started to finish an update that was installed when quitting. Velopack's
+    /// OnRestarted hook has done that by then, so it should exit without showing anything.
+    /// </summary>
+    internal static bool IsAfterQuitUpdate(string[] args) => args is [AfterQuitUpdateArgument];
+
+    private static string? GetQuitUpdate() => File.Exists(QuitUpdateFile) ? File.ReadAllText(QuitUpdateFile).Trim() : null;
+
+    private static void SetQuitUpdate(string? version)
+    {
+        if (version == null) File.Delete(QuitUpdateFile);
+        else File.WriteAllText(QuitUpdateFile, version);
     }
 
     private static UpdateManager CreateManager()
@@ -89,8 +166,8 @@ public static class UpdateChecker
         return new UpdateManager(new GithubSource(RepositoryUrl, null, isPrerelease), null, locator);
     }
 
-    /// <summary>Asks whether to update, and downloads the update if so. True once it's downloaded.</summary>
-    private static bool ShowUpdateDialog(Form owner, UpdateManager manager, UpdateInfo update)
+    /// <summary>Asks whether to update. With <see cref="Choice.Restart"/>, the update is downloaded by then.</summary>
+    private static Choice ShowUpdateDialog(Form owner, UpdateManager manager, UpdateInfo update)
     {
         using var cancellation = new CancellationTokenSource();
         var downloaded = false;
@@ -130,22 +207,37 @@ public static class UpdateChecker
             }
         };
 
-        var updateButton = new TaskDialogButton("Update and restart") { AllowCloseDialog = false };
+        var quitButton = new TaskDialogButton("Update when I quit");
+        var restartButton = new TaskDialogButton("Update and restart") { AllowCloseDialog = false };
+        var alwaysCheckBox = new TaskDialogVerificationCheckBox("Always update when I quit, without asking");
         var askPage = new TaskDialogPage
         {
             Caption = "CodeWalker update",
             Heading = $"CodeWalker {update.TargetFullRelease.Version} is available",
-            Text = $"You have version {manager.CurrentVersion}.",
+            Text = $"You have version {manager.CurrentVersion}. You can keep working, and have the update installed once you close CodeWalker.",
             Icon = TaskDialogIcon.Information,
             AllowCancel = true,
-            Buttons = { updateButton, new TaskDialogButton("Not now") },
-            DefaultButton = updateButton,
+            Buttons = { quitButton, restartButton, new TaskDialogButton("Not now") },
+            DefaultButton = quitButton,
+            Verification = alwaysCheckBox,
         };
-        updateButton.Click += (_, _) => askPage.Navigate(downloadPage);
+        quitButton.Click += (_, _) => SaveAlways();
+        restartButton.Click += (_, _) =>
+        {
+            SaveAlways();
+            askPage.Navigate(downloadPage);
+        };
 
-        TaskDialog.ShowDialog(owner, askPage);
-        if (!downloaded) cancellation.Cancel();
-        return downloaded;
+        var result = TaskDialog.ShowDialog(owner, askPage);
+        if (result == quitButton) return Choice.OnQuit;
+        if (downloaded) return Choice.Restart;
+        cancellation.Cancel();
+        return Choice.NotNow;
+
+        void SaveAlways()
+        {
+            if (alwaysCheckBox.Checked) UpdateOnQuit = true;
+        }
     }
 
     /// <summary>

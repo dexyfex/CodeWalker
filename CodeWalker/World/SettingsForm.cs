@@ -72,6 +72,8 @@ namespace CodeWalker.World
         }
         private void LoadAdvancedSettings()
         {
+            UpdateOnQuitCheckBox.Visible = UpdateChecker.IsInstalled;
+            UpdateOnQuitCheckBox.Checked = UpdateChecker.UpdateOnQuit;
             FolderTextBox.Text = GTAFolder.CurrentGTAFolder;
             ExcludeFoldersTextBox.Text = Settings.Default.ExcludeFolders;
             ShadowCascadesUpDown.Value = Settings.Default.ShadowCascades;
@@ -275,6 +277,11 @@ namespace CodeWalker.World
         {
             GTAFolder.UpdateGTAFolder(false);
             FolderTextBox.Text = GTAFolder.CurrentGTAFolder;
+        }
+
+        private void UpdateOnQuitCheckBox_Click(object sender, EventArgs e)
+        {
+            UpdateChecker.UpdateOnQuit = UpdateOnQuitCheckBox.Checked;
         }
 
         private void ExcludeFoldersTextBox_TextChanged(object sender, EventArgs e)

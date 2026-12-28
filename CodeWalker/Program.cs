@@ -49,7 +49,7 @@ internal static class Program
             .OnRestarted(_ => InstalledPrograms.UpdateShortcuts())
             .Run();
 
-        if (InstalledPrograms.TryOpen(args)) return;
+        if (UpdateChecker.IsAfterQuitUpdate(args) || InstalledPrograms.TryOpen(args)) return;
 
         StartupTrace.Mark("Main");
         var mode = ApplicationMode.Default;

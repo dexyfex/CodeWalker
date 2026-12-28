@@ -84,6 +84,7 @@ namespace CodeWalker
             this.ToolsAssetConverterMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.OptionsMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.OptionsStartInEditModeMenu = new System.Windows.Forms.ToolStripMenuItem();
+            this.OptionsUpdateOnQuitMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.OptionsStartInFolderMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.OptionsStartInFolderValueMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator12 = new System.Windows.Forms.ToolStripSeparator();
@@ -595,10 +596,19 @@ namespace CodeWalker
             // 
             this.OptionsMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.OptionsStartInEditModeMenu,
+            this.OptionsUpdateOnQuitMenu,
             this.OptionsStartInFolderMenu});
             this.OptionsMenu.Name = "OptionsMenu";
             this.OptionsMenu.Size = new System.Drawing.Size(61, 20);
             this.OptionsMenu.Text = "Options";
+            this.OptionsMenu.DropDownOpening += new System.EventHandler(this.OptionsMenu_DropDownOpening);
+            // 
+            // OptionsUpdateOnQuitMenu
+            // 
+            this.OptionsUpdateOnQuitMenu.Name = "OptionsUpdateOnQuitMenu";
+            this.OptionsUpdateOnQuitMenu.Size = new System.Drawing.Size(168, 22);
+            this.OptionsUpdateOnQuitMenu.Text = "Always update when quitting";
+            this.OptionsUpdateOnQuitMenu.Click += new System.EventHandler(this.OptionsUpdateOnQuitMenu_Click);
             // 
             // OptionsStartInEditModeMenu
             // 
@@ -1528,6 +1538,7 @@ namespace CodeWalker
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator7;
         private System.Windows.Forms.ToolStripMenuItem OptionsMenu;
         private System.Windows.Forms.ToolStripMenuItem OptionsStartInEditModeMenu;
+        private System.Windows.Forms.ToolStripMenuItem OptionsUpdateOnQuitMenu;
         private System.Windows.Forms.ToolStripSeparator TreeContextCloseFolderSeparator;
         private System.Windows.Forms.ToolStripMenuItem TreeContextCloseFolderMenu;
         private System.Windows.Forms.ToolStripMenuItem OptionsStartInFolderMenu;

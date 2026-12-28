@@ -47,6 +47,7 @@ namespace CodeWalker.World
             this.KeyBindButton = new System.Windows.Forms.Button();
             this.label1 = new System.Windows.Forms.Label();
             this.AdvancedTabPage = new System.Windows.Forms.TabPage();
+            this.UpdateOnQuitCheckBox = new System.Windows.Forms.CheckBox();
             this.label22 = new System.Windows.Forms.Label();
             this.CollisionCacheSizeUpDown = new System.Windows.Forms.NumericUpDown();
             this.label23 = new System.Windows.Forms.Label();
@@ -296,6 +297,7 @@ namespace CodeWalker.World
             // 
             // AdvancedTabPage
             // 
+            this.AdvancedTabPage.Controls.Add(this.UpdateOnQuitCheckBox);
             this.AdvancedTabPage.Controls.Add(this.label22);
             this.AdvancedTabPage.Controls.Add(this.CollisionCacheSizeUpDown);
             this.AdvancedTabPage.Controls.Add(this.label23);
@@ -333,6 +335,17 @@ namespace CodeWalker.World
             this.AdvancedTabPage.TabIndex = 1;
             this.AdvancedTabPage.Text = "Advanced";
             this.AdvancedTabPage.UseVisualStyleBackColor = true;
+            // 
+            // UpdateOnQuitCheckBox
+            // 
+            this.UpdateOnQuitCheckBox.AutoSize = true;
+            this.UpdateOnQuitCheckBox.Location = new System.Drawing.Point(9, 371);
+            this.UpdateOnQuitCheckBox.Name = "UpdateOnQuitCheckBox";
+            this.UpdateOnQuitCheckBox.Size = new System.Drawing.Size(270, 17);
+            this.UpdateOnQuitCheckBox.TabIndex = 77;
+            this.UpdateOnQuitCheckBox.Text = "Always update CodeWalker when quitting";
+            this.UpdateOnQuitCheckBox.UseVisualStyleBackColor = true;
+            this.UpdateOnQuitCheckBox.Click += new System.EventHandler(this.UpdateOnQuitCheckBox_Click);
             // 
             // label22
             // 
@@ -883,5 +896,6 @@ namespace CodeWalker.World
         private System.Windows.Forms.NumericUpDown TextureCacheSizeUpDown;
         private System.Windows.Forms.Label label21;
         private System.Windows.Forms.CheckBox MouseInvertCheckBox;
+        private System.Windows.Forms.CheckBox UpdateOnQuitCheckBox;
     }
 }

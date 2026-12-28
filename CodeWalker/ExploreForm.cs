@@ -4751,6 +4751,18 @@ namespace CodeWalker
             Settings.Default.RPFExplorerStartInEditMode = OptionsStartInEditModeMenu.Checked;
         }
 
+        private void OptionsMenu_DropDownOpening(object sender, EventArgs e)
+        {
+            // the update prompt can change it as well
+            OptionsUpdateOnQuitMenu.Visible = UpdateChecker.IsInstalled;
+            OptionsUpdateOnQuitMenu.Checked = UpdateChecker.UpdateOnQuit;
+        }
+
+        private void OptionsUpdateOnQuitMenu_Click(object sender, EventArgs e)
+        {
+            UpdateChecker.UpdateOnQuit = !UpdateChecker.UpdateOnQuit;
+        }
+
         private void OptionsStartInFolderDefaultMenu_Click(object sender, EventArgs e)
         {
             Settings.Default.RPFExplorerStartFolder = string.Empty;
